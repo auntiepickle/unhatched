@@ -1,0 +1,17 @@
+# Raw disk/flash images: multi-GB and may contain Wi-Fi creds / AWS IoT certs+keys
+backups/*.img
+backups/*.bin
+backups/*.img.*
+*.img
+*.bin
+# Extracted card contents / secrets — never commit
+extracted/
+secrets/
+*.pem
+*.key
+*.crt
+*.der
+*.p12
+*.pfx
+wifi*.json
+*.mnt/
