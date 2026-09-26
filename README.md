@@ -27,3 +27,4 @@
 
 ## Log
 - 2026-09-26: Repo created on cutter. Card reader (Realtek 0bda:0301, slots sda–sde) reported no media; backup not yet taken. Added `scripts/backup-sd.sh`.
+- 2026-09-26: backup blocked, no microSD reader/adapter on cutter (USB reader and built-in slot are full-size SD only); card returned to the Hatch for bedtime. Resume with `sudo scripts/backup-sd.sh` once a reader is available.
