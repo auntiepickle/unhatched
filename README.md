@@ -26,3 +26,4 @@
 - Never commit images, certs, keys, Wi-Fi creds. Never push images anywhere.
 
 ## Log
+- 2026-09-26: Repo created on cutter. Card reader (Realtek 0bda:0301, slots sda–sde) reported no media; backup not yet taken. Added `scripts/backup-sd.sh`.
