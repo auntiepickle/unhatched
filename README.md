@@ -28,3 +28,6 @@
 ## Log
 - 2026-09-26: Repo created on cutter. Card reader (Realtek 0bda:0301, slots sda–sde) reported no media; backup not yet taken. Added `scripts/backup-sd.sh`.
 - 2026-09-26: backup blocked, no microSD reader/adapter on cutter (USB reader and built-in slot are full-size SD only); card returned to the Hatch for bedtime. Resume with `sudo scripts/backup-sd.sh` once a reader is available.
+- 2026-09-26 15:48: Card read via the CalDigit TS4 dock's microSD slot (the Realtek USB reader kept dropping the USB link with the card inserted). 16 GB card, MBR, one FAT32 partition (label "NO NAME", 32 KiB clusters), ~7.7 GB used.
+  ddrescue hit read errors ("Aborted Command / Incompatible medium installed") in the ~5.60–5.67 GB zone, which is exactly where the device's frequently rewritten files live (`RDL_data.ini`, `.tmpwav`, `Logs/`, `Downloaded/`). Possible worn card; watch for this.
+  Contents (from the partial image, `scripts/fat32_ls.py`): `RestMini_Sounds/` (134 mp3), `Restore_Sounds/` (273 mp3, 4.6 GB), `Sleep_Sounds/`, `Rest_Sounds/`, `Alarm_Sounds/`, `Downloaded/{COLOR,FW}/`, `Logs/`, `RDL_data.ini`, `Release_date.txt`. Sounds are plain MP3 (ID3v2.3, MPEG-1 L3 128 kbps 44.1 kHz) named like `Amber_20201201.mp3`; a few `.wav` in `Downloaded/`.
