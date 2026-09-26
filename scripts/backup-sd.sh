@@ -6,7 +6,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 DEV="${1:-}"
 if [[ -z "$DEV" ]]; then
-  mapfile -t CANDS < <(lsblk -dnpo NAME,SIZE,RM,TRAN | awk '$3==1 && $4=="usb" && $2!="0B"{print $1}')
+  # Candidates: non-empty removable USB disks, or the laptop's built-in SD slot (mmcblkN)
+  mapfile -t CANDS < <(lsblk -dnpo NAME,SIZE,RM,TRAN | awk '(($3==1 && $4=="usb") || $1 ~ /mmcblk/) && $2!="0B"{print $1}')
   if [[ ${#CANDS[@]} -ne 1 ]]; then
     echo "Expected exactly one non-empty removable USB disk, found: ${CANDS[*]:-none}" >&2; exit 1
   fi
