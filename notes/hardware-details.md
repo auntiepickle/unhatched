@@ -1,5 +1,8 @@
 # Hardware details — AW9110B pin map, buttons, LED topology, touch (fw 7.1.641)
 
+> **READ THE CORRECTIONS FIRST.** GPIO33 is INPUT + PULL-**DOWN** (body says pull-up); GPIO32-low = panic hook only; the Rest's user power-off does not deep-sleep (see notes/recovery-reset.md); analysis/segments.txt offsets ARE correct for the .bin (§7's 'stale' note applies only to the ELF). Independent review: notes/review-2.md (CLEAN).
+
+
 Static RE of `analysis/riot.elf` (stock Hatch Rest 2nd gen "RIoT" app image). Nothing measured on
 hardware yet. Addresses are image vaddrs; "fn" = `entry` of a function, "site" = the instruction.
 Companion to `notes/gpio-map.md` and `notes/audio-init.md`; **where this file differs from

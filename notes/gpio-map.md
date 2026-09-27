@@ -1,5 +1,8 @@
 # ESP32 GPIO map — Hatch Rest 2nd gen ("RIoT"), firmware 7.1.641
 
+> **READ THE CORRECTIONS FIRST.** Body text below predates later traces. Superseded items: GPIO33 is INPUT + PULL-**DOWN** (not pull-up); there is **no I2C-configured amp** and **no I2C1 on GPIO13/23 on the Rest** (13/23/32 = indicator-LED PWM). Authoritative: the 'Corrections' sections at the end, notes/hardware-details.md, notes/audio-init.md, notes/audit.md, notes/review-2.md (independent blind review: CLEAN).
+
+
 Static reverse-engineering of the stock app image (`riot_DFU_7_1_641.bin`, rebuilt as
 `analysis/riot.elf`). Read-only; nothing here was measured on hardware yet. Addresses are
 vaddrs in the image. "fn" = function entry (`entry a1,N`), "site" = the call instruction.

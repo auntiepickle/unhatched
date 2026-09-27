@@ -237,3 +237,5 @@ Confirm on hardware (in this order):
 - Whether the state machine clears the expander enables before `state_shutdown`.
 
 **Post-audit correction (notes/recovery-reset.md):** "no hardware factory-reset combo" was true for the APP only. Hatch's documented 10 s connect-button recovery reset lives in the custom BOOTLOADER (boots the `factory`/TEST partition; RTC magic SKIP/FIRE/EVAL). Not visible in the app-only OTA image; read it from the flash dump.
+
+**review-2 note:** the ULP/GPIO36 deep-sleep path exists in the Rest-shaped (hw_type≠2) branch but is reachable only via a table-dispatched console wrapper or the Plus power task, so 'the only thing that wakes a sleeping Rest' overstates it: the Rest's touch-hold power-off is a soft off, not deep sleep (notes/recovery-reset.md).

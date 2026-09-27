@@ -1,5 +1,8 @@
 # Audio output bring-up — Hatch Rest 2nd gen ("RIoT"), stock firmware 7.1.641
 
+> **Note (review-2):** in §1 the AW9110B set-level function is **0x401c63d0**; 0x401c67f0 is the AW9523B variant — the two addresses are mislabelled in the body. Everything else in this note was independently re-verified (notes/review-2.md: PASS).
+
+
 Static RE of `riot_DFU_7_1_641.bin` (rebuilt as `analysis/riot.elf`, ESP-IDF v5.5.4). Read-only;
 nothing measured on hardware yet. Addresses are image vaddrs; "fn" = `entry` of a function,
 "site" = the call instruction. Companion to `notes/gpio-map.md`.
