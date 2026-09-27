@@ -75,3 +75,8 @@ The SD-card sound-swap path (validated) needs no flashing at all. ESPHome is the
 - `espefuse summary`: a **non-zero BLOCK3** is possible and benign (stock uses it as a WPA-Enterprise salt). The gate only cares about FLASH_CRYPT_CNT / ABS_DONE_0 / ABS_DONE_1.
 - Rollback = the FULL 16 MB image (it restores `otadata`, which picks the live OTA slot). Never restore just an app slot.
 - First light-on: the config caps LED duty at the stock ceilings (R 50 / G 37.5 / B 25 / W 25 %). Colour→pin order is unverified: test at low brightness and expect to permute R/G/B.
+
+## Bench warnings from Hatch's own docs (notes/manual-spec.md)
+- **Do NOT hold the "two arrows" (Bluetooth connect) button = GPIO36 while applying power.** Hatch documents a 10 s hold at power-up as a "recovery reset" (re-provisioning path). Until notes/recovery-reset.md says exactly what it erases, treat it as potentially wiping Wi-Fi creds / cloud identity. Take the full 16 MB backup FIRST regardless.
+- Input is **5 V ⎓ 1 A** at the base-board port (label). If bench-powering the assembled unit, a 5 V/≥1 A supply on that port is the stock condition; the 3.3 V for the WROVER is regulated on-board.
+- Stock power-off = touch ring held ≈3 s (goes to deep sleep, wake on GPIO36). A unit that looks "dead" may just be asleep: press the connect button briefly (not 10 s) or power-cycle.
