@@ -52,7 +52,7 @@ We EXPECT all protections off (unsigned, hash-only OTA image — see flash-paths
 - Optional: parse the partition table for documentation:
     esptool --port /dev/ttyUSB0 read-flash 0x8000 0xc00 dumps/parttable.bin
     python3 -m esptool ... (or `gen_esp32part.py dumps/parttable.bin`) → dumps/partitions.csv
-- Also worth keeping: `esptool read-flash 0x9000 0x6000 backups/nvs-stock.bin` (the NVS holding creds), same secrecy rules — handy if you ever want the certs without re-dumping all 16 MB.
+- **What's in the dump (from notes/flash-layout-nvs.md):** the live app runs from an OTA slot (`ota_0`/`ota_1`, active one chosen by `otadata`), NOT from `factory` (that slot is subtype TEST). The AWS IoT identity is in NVS namespace **`NVSC`** as blobs **`PEM`** (device cert), **`PRV`** (private key), **`PUB`**; Wi-Fi creds are plaintext strings **`WFS`/`WFP`** (+ `SSID2/PASS2`, `SSID3/PASS3`). To extract: `dumps/partitions.txt` (from the script) gives the real `nvs` offset/size → slice it from the 16 MB image → IDF `nvs_tool.py` (or `esp-idf/components/nvs_flash/nvs_partition_tool`) → read `NVSC:PEM/PRV/PUB/WFS/WFP`. All of that is SECRET. NVS is expected plaintext unless the eFuse gate shows flash encryption (no `nvs_key` partition is referenced by the app).
 
 ## 4.5 secrets.yaml
 `secrets.yaml` already exists in the repo dir (gitignored, 0600) with a freshly generated `api_encryption_key`, `ota_password` and `ap_password`; only the two Wi-Fi lines are placeholders — fill `wifi_ssid`/`wifi_password` before `esphome run`. When HA adopts `nursery-hatch` it will ask for the API key: paste `api_encryption_key` from this file.
