@@ -444,6 +444,12 @@ script:
 #       num_channels: 1
 
 # --- Other identified pins (gpio-map.md), not used yet -----------------------
+# GPIO13 / GPIO32 / GPIO23 = the two status indicator LEDs (ls-ledc-group.md):
+#   GPIO13 = Wi-Fi/cloud indicator, GPIO32 = toddler-lock indicator, GPIO23 = fixed
+#   171 Hz 50 % reference for a two-colour differential drive. Left unconfigured
+#   (LEDs stay dark). To use: three ledc outputs on one 171 Hz timer, GPIO23 held at
+#   0.5; indicator 0.5 = off, 1.0 = colour A, 0.0 = colour B, 0.5 + phase 180 = amber.
+#   Verify colours with a scope before exposing them.
 # GPIO35  ADC1_CH7 hardware-ID sense (read while an expander ID_OUT pin toggles)
 # GPIO39  ADC1_CH3 second analog sense (meaning unknown)
 # GPIO36  "CONNECT" input (base/charger detect?), floating input-only pad

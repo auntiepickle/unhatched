@@ -268,3 +268,6 @@ Same as gpio-map.md/audio-init.md (unique string → literal → `l32r` → `ent
 without `aaa`). Data tables (pin config, pin mask, LEDC structs, scheduler table) were read directly
 from the ELF using the program-header file offsets. Scratch scripts: `scan.py`, `r2d.sh` in the
 session scratchpad (not committed).
+
+## Correction (see notes/ls-ledc-group.md — authoritative for GPIO13/23/32)
+The low-speed LEDC group is the Rest's **status-indicator LED drive**, not a display/backlight: GPIO13 = Wi-Fi/cloud indicator, GPIO32 = toddler-lock indicator, GPIO23 = fixed 171 Hz/50 % reference (never rewritten) for a two-colour differential LED (in-phase 50 % = off, 100 % = colour A/green, 0 % = colour B/red, anti-phase 50 % = amber). Indicators are forced off whenever the DA213 accelerometer reports the unit upright. GPIO32 "driven low in power-off prep" was wrong: that fn's only caller is the panic handler (crash safe-state), not user power-off (which goes to deep sleep).
