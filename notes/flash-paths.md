@@ -34,8 +34,12 @@ Despite the "DFU" name, this is a **sound-pack container**, not an ESP image (no
 **Not available in this firmware.** Updates come over HTTPS, not from `Downloaded/FW/`. No unsigned SD-side firmware channel to exploit. (If an older/other firmware read FW from SD, that would need its own analysis.)
 
 ### Path 2 — UART, no solder (PREFERRED, to be mapped)
-ESP32 enters serial download by holding **GPIO0 low at reset** (EN low→high). If the base board's 2×5 header (with the Q9/Q10 auto-program transistors, i.e. the classic DTR/RTS auto-reset pair next to the module) breaks out EN, IO0, TXD0, RXD0, GND at test points/pads, then a 3.3 V USB-UART (the YP-05 FT232RL set to 3.3 V) can `esptool` it with no soldering.
-- **Next step:** buzz out the 2×5 header / TP01/TP02/J5/P1 with a multimeter against module pins EN, IO0, TX0(GPIO1), RX0(GPIO3), GND, and 3V3. Then `esptool.py --port … chip_id / flash_id / read_flash` at 3.3 V.
+ESP32 enters serial download by holding **GPIO0 low at reset** (EN low→high). A 3.3 V USB-UART (YP-05 FT232RL set to 3.3 V) can then `esptool` it with no soldering — IF a header/pad exposes EN, IO0, TXD0, RXD0, GND.
+
+**Hands-on findings (2026-09-26, Chris's meter) — narrows the search:**
+- The **2×6 header** is NOT the programming port for UART: continuity shows only GND and one pin → module pin 11 (**GPIO26 = DAC2**); **TXD0 (module pin 35) is NOT on it**. (Correction: Q9/Q10 are marked "702" = **2N7002 MOSFETs** sitting by S5/TVS8, so they're button/level-shift parts, not the classic NPN auto-reset pair. Don't rely on auto-reset.)
+- **Remaining UART candidates to buzz out:** **J5** (the unplugged 4-pin JST on the LED side), **TP01/TP02** beside it, and **P1** (unpopulated 2×2 pad block, top-right by R1–R3).
+- **Next step:** meter each of J5 / TP01 / TP02 / P1 against module pins EN(3), IO0(25), TX0/GPIO1(35), RX0/GPIO3(34), GND, 3V3. Then `esptool.py --port … chip_id / flash_id` at 3.3 V. Manual EN+IO0 reset if no auto-reset line is found.
 - **First action once connected (do this before anything else):** `espefuse.py summary` to read `FLASH_CRYPT_CNT`, `ABS_DONE_0/1` (secure boot), `JTAG disable`, and read-protect bits. That answers (b)/(c) definitively and tells us whether a full backup + reflash is even possible.
 - If secure boot/flash-encryption eFuses are **unset** (expected, given the unsigned image): back up the whole 16 MB (`esptool.py read_flash 0 0x1000000 stock-full.bin`), then flash ESPHome.
 
