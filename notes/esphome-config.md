@@ -248,3 +248,8 @@ Both configs compile clean, no source changes needed:
 - `hatch-rest-minimal.yaml` — RAM 25.9 % (46,736 B), flash 11.7 % (949,883 B of the 8 MB app slot).
 - `hatch-rest.yaml` (full, with I2S speaker/media_player + AW9110B lambdas) — RAM 27.3 % (49,328 B), flash 14.0 % (1,138,115 B).
 So risk "validated ≠ compiled" is retired; tomorrow's first flash is a known-good build. Build dir `.esphome/` and `logs/` are gitignored.
+
+## Build check after the audit fixes (2026-09-27)
+Both configs recompile clean with the stock-mirroring AW9110B bring-up (adds an I2C read for the CTL RMW) and the LED duty caps:
+- minimal: RAM 25.9 %, flash 949,983 B.
+- full: RAM: [=== ] 27.3% (used 49328 bytes from 180736 bytes) Flash: [= ] 14.0% (used 1138207 bytes from 8126464 bytes) 
