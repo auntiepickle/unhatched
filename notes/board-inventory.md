@@ -69,3 +69,15 @@ Also record which U2 pin goes to the expander/enable line.
 
 ## Correction (see notes/hardware-details.md)
 The "I2C1 = GPIO13/23 (Plus battery)" note above is Rest+-only. On the plain **Rest**, GPIO13/23/32 are a **low-speed LEDC PWM group** (171 Hz, function unconfirmed — suspected indicator/backlight), not an I2C bus. The 0x01/0x4C NAKs at boot are the Rest+ probe. AW9110B OUT1 (SD power) is active-high.
+
+## U2 continuity probe, targeted (NS4168-family pinout, ESOP-8)
+NS4188 isn't documented publicly, but "NS4188 2145" follows Nsiway's NS4168 silkscreen scheme (part + YYWW = week 45 of 2021) and the same ESOP-8 outline. NS4168 datasheet (ChipSourceTek V1.3) pinout: **1 CTRL** (L/R channel select **and chip on/off**), **2 LRCLK**, **3 BCLK**, **4 SDATA**, **5 VoN**, **6 VDD**, **7 GND**, **8 VoP**. Pin 1 is the dot/notch corner.
+If U2 is NS4168-family, expect (meter, power off):
+| ESP32 pad | signal | → U2 pin |
+|---|---|---|
+| GPIO26 (module pin 11) | I2S BCLK | **3** |
+| GPIO25 (module pin 10) | I2S WS/LRCLK | **2** |
+| GPIO21 (module pin 33) | I2S DOUT | **4** |
+| AW9110B OUT2 (via a resistor) | amp enable | **1 CTRL** |
+| speaker + / − | | **8 VoP / 5 VoN** |
+All three I2S lines landing on 2/3/4 = I2S-input amp confirmed and the audio config is right. CTRL doubling as "chip on/off" matches the firmware toggling ONE line (`audio_amp ENABLED`), and CTRL also picking left-vs-right explains the firmware's mono `slot_mask=RIGHT`: the amp plays whichever slot CTRL selects, so in ESPHome `channel: mono` (sample in both slots) is safe either way. No crystal needed: the NS4168 clocks itself from BCLK (internal oscillator/DAC), consistent with "no crystal seen".

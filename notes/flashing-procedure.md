@@ -6,6 +6,12 @@ Order matters: **confirm comms → read eFuses (gate) → full backup → only t
 - `esptool` (5.3.1) and `esphome` (2026.7.4) from pacman. esptool 5.x commands are `esptool`, `espefuse`, `espsecure` (subcommands use dashes, e.g. `flash-id`, `read-flash`).
 - Serial access: add the user to the `uucp` group (Arch serial group) and re-login, or run the tools with sudo. FT232RL uses the in-kernel `ftdi_sio` (loads on plug-in) → shows up as /dev/ttyUSB0.
 
+## 0.5 Decide the power source BEFORE soldering
+The WROVER must be powered while flashing. Two options:
+- **Assembled (main board + base board), powered from the base board's DC jack.** Simplest and what the runbook assumes. Only GND/TX/RX/IO0 go to the UART adapter.
+- **Main board alone on the bench:** feed a solid **3.3 V** (≥500 mA; Wi-Fi bursts later need more) to the module's 3V3/GND. Do NOT rely on the FT232's own 3.3 V pin (tens of mA).
+Also: set the YP-05's voltage jumper to **3.3 V** and double-check it before connecting — 5 V logic on TX would damage the ESP32.
+
 ## 1. Wiring (4 wires soldered to the WROVER-E module)
 | Module pin | Signal | To USB-UART (YP-05 @ **3.3 V**) |
 |---|---|---|
@@ -27,6 +33,10 @@ Record the base MAC (= Wi-Fi STA MAC) for the DHCP reservation before flashing E
 
 ## 3. eFuse GATE — read before writing anything
     espefuse --port /dev/ttyUSB0 summary
+The gate logic in `scripts/backup-and-gate.sh` was **validated against real espefuse output** using esptool's virtual-eFuse mode (`espefuse --virt`): it passes a clean ESP32 and hard-stops one with `FLASH_CRYPT_CNT=1` / `ABS_DONE_1=True`. A clean chip shows exactly:
+    FLASH_CRYPT_CNT (BLOCK0) ... = 0 R/W (0b0000000)
+    ABS_DONE_0 (BLOCK0)      ... = False R/W (0b0)
+    ABS_DONE_1 (BLOCK0)      ... = False R/W (0b0)
 CHECK and record:
 - **FLASH_CRYPT_CNT** = 0 (flash encryption OFF). If ON → a dump is ciphertext and a plain ESPHome flash may not boot. STOP and reassess.
 - **ABS_DONE_0 / ABS_DONE_1** = 0 (secure boot v1/v2 OFF). If ON → cannot boot unsigned ESPHome. STOP.
@@ -37,11 +47,15 @@ We EXPECT all protections off (unsigned, hash-only OTA image — see flash-paths
 ## 4. FULL BACKUP (before any write)
     esptool --port /dev/ttyUSB0 --baud 460800 read-flash 0 0x1000000 backups/stock-flash-16MB.bin
     sha256sum backups/stock-flash-16MB.bin | tee -a dumps/sha256sums.txt
+- **Verify the backup is real** (the rollback depends on it): `scripts/backup-and-gate.sh` can re-read and compare — run it with `VERIFY=1` to do a second full 16 MB read and `cmp` against the first (≈6 min at 460800). At minimum re-read the first 1 MB and cmp.
 - **SECRET**: this image holds Wi-Fi creds + the AWS IoT device cert/private key. It is gitignored (backups/ + *.bin). NEVER commit or push it. Keep TWO copies (laptop + off-laptop), like the SD image.
 - Optional: parse the partition table for documentation:
     esptool --port /dev/ttyUSB0 read-flash 0x8000 0xc00 dumps/parttable.bin
     python3 -m esptool ... (or `gen_esp32part.py dumps/parttable.bin`) → dumps/partitions.csv
 - Also worth keeping: `esptool read-flash 0x9000 0x6000 backups/nvs-stock.bin` (the NVS holding creds), same secrecy rules — handy if you ever want the certs without re-dumping all 16 MB.
+
+## 4.5 secrets.yaml
+`secrets.yaml` already exists in the repo dir (gitignored, 0600) with a freshly generated `api_encryption_key`, `ota_password` and `ap_password`; only the two Wi-Fi lines are placeholders — fill `wifi_ssid`/`wifi_password` before `esphome run`. When HA adopts `nursery-hatch` it will ask for the API key: paste `api_encryption_key` from this file.
 
 ## 5. Flash ESPHome
     esphome run hatch-rest.yaml            # first flash over serial (choose /dev/ttyUSB0); OTA afterwards

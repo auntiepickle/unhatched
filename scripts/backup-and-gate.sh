@@ -42,6 +42,10 @@ OUT="backups/stock-flash-16MB-$(date +%Y%m%d).bin"
 esptool --port "$PORT" --baud 460800 read-flash 0 0x1000000 "$OUT" || { echo "!! read-flash failed"; exit 1; }
 sha256sum "$OUT" | tee -a dumps/sha256sums.txt
 ls -l "$OUT"
+if [ "${VERIFY:-0}" = "1" ]; then
+  say "4b. VERIFY: second full read + cmp (≈6 min)"
+  esptool --port "$PORT" --baud 460800 read-flash 0 0x1000000 "$OUT.verify" && cmp "$OUT" "$OUT.verify" && { echo "VERIFY OK — two independent reads identical"; rm -f "$OUT.verify"; } || { echo "!! VERIFY MISMATCH — do not trust this backup; re-run"; exit 3; }
+fi
 # Partition table (real offsets live HERE, not in the OTA image) -> parse -> dump NVS at its REAL offset.
 esptool --port "$PORT" read-flash 0x8000 0xc00 dumps/parttable.bin
 python3 - <<'PY' | tee dumps/partitions.txt
