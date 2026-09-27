@@ -1,0 +1,25 @@
+# Mapfile. Created by GNU ddrescue version 1.30
+# Command line: ddrescue -r3 -b 512 /dev/sdb backups/hatch-sd-20260926.img backups/hatch-sd-20260926.img.map
+# Start time:   2026-09-26 16:28:24
+# Current time: 2026-09-26 18:32:56
+# Scraping failed blocks... (forwards)
+# current_pos  current_status  current_pass
+0x151A78E00     /               1
+#      pos        size  status
+0x00000000  0x14E28B000  +
+0x14E28B000  0x00003000  -
+0x14E28E000  0x0293A000  +
+0x150BC8000  0x00002A00  -
+0x150BCAA00  0x00001600  +
+0x150BCC000  0x00004000  -
+0x150BD0000  0x00010000  +
+0x150BE0000  0x00004000  -
+0x150BE4000  0x0000BE00  +
+0x150BEFE00  0x00000200  -
+0x150BF0000  0x00E6D000  +
+0x151A5D000  0x00004000  -
+0x151A61000  0x00014000  +
+0x151A75000  0x00004000  -
+0x151A79000  0x0002FE00  /
+0x151AA8E00  0x00000200  -
+0x151AA9000  0x263ED7000  +
