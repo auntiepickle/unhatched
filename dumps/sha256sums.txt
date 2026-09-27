@@ -1,1 +1,2 @@
 d140d94dda6c997bfade714f6afbdd4d759097fe0183df235d5cf4b001280b16  backups/hatch-sd-20260926.img
+bc71440d3bb2bd0359eaff0a883e39afbc648fb918fc62470f85b18a911393e1  firmware/riot_DFU_7_1_641.bin

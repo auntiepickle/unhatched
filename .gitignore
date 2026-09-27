@@ -16,3 +16,8 @@ secrets/
 wifi*.json
 *.mnt/
 backups/*.map
+logs/
+
+# Hatch's copyrighted firmware — obtain your own, never commit/redistribute
+firmware/
+*.bin
