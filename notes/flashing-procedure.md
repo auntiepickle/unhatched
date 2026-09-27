@@ -22,6 +22,9 @@ Order matters: **confirm comms → read eFuses (gate) → full backup → only t
     esptool --port /dev/ttyUSB0 flash-id      # expect 16 MB, GigaDevice (id 0xC84018)
 If this fails: check TX/RX not swapped, 3.3 V logic, IO0 low at reset, common GND.
 
+    esptool --port /dev/ttyUSB0 read-mac      # capture the base/STA MAC → expect 34:94:54:4F:22:28 (BT = ...:2A)
+Record the base MAC (= Wi-Fi STA MAC) for the DHCP reservation before flashing ESPHome.
+
 ## 3. eFuse GATE — read before writing anything
     espefuse --port /dev/ttyUSB0 summary
 CHECK and record:
@@ -29,7 +32,7 @@ CHECK and record:
 - **ABS_DONE_0 / ABS_DONE_1** = 0 (secure boot v1/v2 OFF). If ON → cannot boot unsigned ESPHome. STOP.
 - **JTAG / DL-mode disable, UART download** not disabled.
 - **BLK1/BLK2/BLK3 read-protect** state.
-We EXPECT all protections off (the stock OTA image is unsigned, hash-only — see flash-paths.md), but verify on the chip. Save the full summary to dumps/efuse-summary.txt.
+We EXPECT all protections off (unsigned, hash-only OTA image — see flash-paths.md), but VERIFY on the chip. **HARD GATE: if flash-encryption OR secure-boot reads ON, STOP — do not flash ESPHome, do not proceed — and report.** Save the full summary to dumps/efuse-summary.txt.
 
 ## 4. FULL BACKUP (before any write)
     esptool --port /dev/ttyUSB0 --baud 460800 read-flash 0 0x1000000 backups/stock-flash-16MB.bin
