@@ -56,9 +56,10 @@ esphome:
             // Port mapping: P1 bits 0-3 = OUT0..OUT3, P0 bits 0-5 = OUT4..OUT9.
             //
             // Expander pin roles (gpio-map.md / audio-init.md):
-            //   OUT0 = LED/boost enable (med conf.)  OUT1 = SD power (polarity unknown)
-            //   OUT2 = audio amp enable (high conf.) OUT9 = touch-IC enable (med conf.)
-            //   buttons S1-S5 = expander INPUTS, exact pins TODO (hardware-details.md)
+            //   OUT0 = LED/boost enable   OUT1 = SD power (ACTIVE-HIGH)   OUT2 = amp enable
+            //   OUT3 = ID_OUT (hw-ID sense w/ GPIO35)   OUT9 = touch-IC enable   (all confirmed)
+            //   OUT4-8 = 5 buttons: expander INPUTS on P0 (reg 0x00), active-low, INT->GPIO34
+            //     bit0=OUT4 vol   bit1=OUT5 bright   bit2=OUT6 nightlight   bit3=OUT7 vol   bit4=OUT8 bright
             //
             // Policy for this first draft: only OUT0 and OUT2 are driven as
             // outputs. Everything else stays INPUT (high-Z) so an unknown
@@ -148,8 +149,10 @@ i2c:
     scl: GPIO22
     frequency: 400kHz
     scan: true
-  # Bus 1 (SDA GPIO13 / SCL GPIO23) hosts only the Rest+ battery gauge/charger
-  # (0x01 / 0x4C NAK on the plain Rest) - see the stretch section at the end.
+  # NOTE: the plain Rest has NO I2C bus 1. On this unit GPIO13/23/32 are a
+  # low-speed LEDC group (171 Hz, function unconfirmed); an I2C bus on 13/23 and
+  # the 0x01/0x4C devices exist only on the Rest+ (hardware-details.md).
+  # Do NOT add an i2c bus on GPIO13/23 on a Rest.
 
 globals:
   # Shadow copy of AW9110B OUTPUT_P1 (reg 0x03), bits 0-3 = OUT0..OUT3.
@@ -325,27 +328,31 @@ script:
 #       inverted: true
 #     on_press:
 #       - lambda: |-
-#           uint8_t reg = 0x00, p0 = 0, p1 = 0;
-#           id(i2c_bus0)->write_readv(0x58, &reg, 1, &p0, 1);   // INPUT_P0: OUT4..9 -> bits 0..5
-#           reg = 0x01;
-#           id(i2c_bus0)->write_readv(0x58, &reg, 1, &p1, 1);   // INPUT_P1: OUT0..3 -> bits 0..3
-#           // TODO(hardware-details.md): which bit is which button, and polarity
-#           // id(btn_s1).publish_state(!(p0 & (1 << N)));
+#           uint8_t reg = 0x00, p0 = 0;
+#           id(i2c_bus0)->write_readv(0x58, &reg, 1, &p0, 1);   // INPUT_P0, active-low
+#           // Confirmed bit -> button (hardware-details.md); direction (up/down) still TODO:
+#           id(btn_bright_a ).publish_state(!(p0 & 0x02));  // bit1 = OUT5  (brightness pair)
+#           id(btn_bright_b ).publish_state(!(p0 & 0x10));  // bit4 = OUT8  (brightness pair)
+#           id(btn_vol_a    ).publish_state(!(p0 & 0x01));  // bit0 = OUT4  (volume pair)
+#           id(btn_vol_b    ).publish_state(!(p0 & 0x08));  // bit3 = OUT7  (volume pair)
+#           id(btn_nightlight).publish_state(!(p0 & 0x04)); // bit2 = OUT6  (nightlight)
+#     # Also: GPIO33 = touch top (active-HIGH, needs OUT9 high), GPIO36 = connect/BT (active-low)
+#     # Unmask these in on_boot: wr(0x06, 0x00) to enable INT on OUT4-8.
 #   - platform: template
-#     id: btn_s1
-#     name: Button S1          # TODO pin
+#     id: btn_bright_a
+#     name: Button Brightness A     # OUT5 (up/down = TODO meter)
 #   - platform: template
-#     id: btn_s2
-#     name: Button S2          # TODO pin
+#     id: btn_bright_b
+#     name: Button Brightness B     # OUT8
 #   - platform: template
-#     id: btn_s3
-#     name: Button S3          # TODO pin
+#     id: btn_vol_a
+#     name: Button Volume A         # OUT4
 #   - platform: template
-#     id: btn_s4
-#     name: Button S4          # TODO pin
+#     id: btn_vol_b
+#     name: Button Volume B         # OUT7
 #   - platform: template
-#     id: btn_s5
-#     name: Button S5          # TODO pin
+#     id: btn_nightlight
+#     name: Button Nightlight       # OUT6
 
 # --- Touch: SGL8022K output on GPIO33 (gpio-map.md), IC enable = AW9110B OUT9 --
 # Needs OUT9 configured as output and driven high (CONFIG_P0 bit5 -> 0,
@@ -387,8 +394,9 @@ script:
 # --- SD card: SDMMC slot 1, 1-bit: CLK=GPIO14, CMD=GPIO15, D0=GPIO2 ----------
 # Not in core ESPHome; the community `sd_mmc_card` external component
 # (github.com/n-serrette/esphome_sd_mmc_card) supports ESP-IDF SDMMC 1-bit.
-# Card power is AW9110B OUT1 (polarity unconfirmed - stock writes 1 for OFF,
-# so probably active-low P-FET). Keep 1-bit: D1-D3 (GPIO4/12/13) are used elsewhere.
+# Card power is AW9110B OUT1, ACTIVE-HIGH (drive OUT1 high to power the card;
+# stock drives it low = off). To use SD: set OUT1 as output in on_boot (CONFIG_P1
+# bit1 -> 0) and drive it high. Keep 1-bit; GPIO4 is the white LED, GPIO12 free.
 #
 # external_components:
 #   - source: github://n-serrette/esphome_sd_mmc_card

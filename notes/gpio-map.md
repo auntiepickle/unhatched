@@ -102,3 +102,8 @@ The firmware's "GPIOE" layer (`gpioe_get_device(0)` 0x401c5e70, `gpioe_set_level
    address; confirm no separate mute/enable line.
 6. TM1652: scope GPIO27 for the 19200 8O1 frames (`0x08 …`, `0x18 …`) to confirm.
 7. Confirm I2C1 SCL is 23 (vs the GPIO32 alt probed at boot) on the Rest (non-Plus) board.
+
+## Corrections from the full expander/button trace (see notes/hardware-details.md — authoritative)
+- **There is NO I2C bus 1 on the plain Rest.** GPIO13/23/32 are a **low-speed LEDC group** (171 Hz) on the Rest; the I2C1 bus + the 0x01/0x4C devices exist only on the Rest+. (Corrects the earlier "I2C1 = GPIO13/23" line.)
+- **AW9110B OUT1 (SD power) is ACTIVE-HIGH** (drive high = on). (Corrects the earlier "active-low?".)
+- Full AW9110B map: OUT0=LED/boost enable, OUT1=SD power, OUT2=amp, OUT3=ID_OUT, OUT4-8=5 button inputs (active-low, INT→GPIO34), OUT9=touch-IC enable. Buttons: OUT5/OUT8=brightness pair, OUT4/OUT7=volume pair, OUT6=nightlight; GPIO33=touch top (active-high), GPIO36=connect/BT (active-low). All enables active-high (level enum 1=LOW/2=HIGH, callers pass enable+1).

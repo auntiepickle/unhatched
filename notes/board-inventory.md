@@ -66,3 +66,6 @@ Base board = **RIoT_Base_V1.5** (has the power jack). Chris's continuity test: m
 - If all three reach U2 → NS4188 is an NS4168-style **I2S-input** class-D amp; its EN/CTRL pin = the `audio_amp ENABLED` line (likely driven by the AW9110B expander). ESPHome audio = I2S speaker on 26/25/21 + assert enable.
 - If they do NOT reach U2 → an I2S→analog DAC sits between (possibly on the base board); find it.
 Also record which U2 pin goes to the expander/enable line.
+
+## Correction (see notes/hardware-details.md)
+The "I2C1 = GPIO13/23 (Plus battery)" note above is Rest+-only. On the plain **Rest**, GPIO13/23/32 are a **low-speed LEDC PWM group** (171 Hz, function unconfirmed — suspected indicator/backlight), not an I2C bus. The 0x01/0x4C NAKs at boot are the Rest+ probe. AW9110B OUT1 (SD power) is active-high.

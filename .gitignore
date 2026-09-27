@@ -25,3 +25,9 @@ firmware/
 # ESPHome secrets — never commit
 secrets.yaml
 .esphome/
+
+# Whole dirs that must never publish
+backups/
+analysis/
+__pycache__/
+*.pyc
