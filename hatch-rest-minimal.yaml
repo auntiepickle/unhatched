@@ -117,6 +117,7 @@ wifi:
 captive_portal:
 
 api:
+  reboot_timeout: 0s   # BENCH ONLY (no reboot loop while HA can't reach it). Remove/restore default before the final config.
   encryption:
     key: !secret api_encryption_key
   # reboot_timeout defaults to 15min without an HA connection; set to 0s while
@@ -223,7 +224,7 @@ switch:
     name: Amp Enable
     output: aw_out2_amp_enable
     restore_mode: ALWAYS_OFF     # driven automatically by the media_player below
-    entity_category: diagnostic
+    entity_category: config
 
 # -----------------------------------------------------------------------------
 # Light: ONE RGBW light (8x RGB D1-D8 + 12x warm-white W1-W12), not addressable

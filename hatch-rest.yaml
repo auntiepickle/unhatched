@@ -223,7 +223,7 @@ switch:
     name: Amp Enable
     output: aw_out2_amp_enable
     restore_mode: ALWAYS_OFF     # driven automatically by the media_player below
-    entity_category: diagnostic
+    entity_category: config
 
 # -----------------------------------------------------------------------------
 # Light: ONE RGBW light (8x RGB D1-D8 + 12x warm-white W1-W12), not addressable
