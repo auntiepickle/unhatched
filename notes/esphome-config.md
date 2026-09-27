@@ -242,3 +242,9 @@ Rollback to stock: `esptool --port /dev/ttyUSB0 write-flash 0 backups/stock-flas
   https://esphome.io/components/speaker/i2s_audio.html,
   https://esphome.io/components/media_player/speaker.html,
   https://esphome.io/components/output/ledc.html, https://esphome.io/components/light/rgbw.html.
+
+## Build check (2026-09-26, cutter, ESPHome 2026.7.4, esp-idf)
+Both configs compile clean, no source changes needed:
+- `hatch-rest-minimal.yaml` — RAM 25.9 % (46,736 B), flash 11.7 % (949,883 B of the 8 MB app slot).
+- `hatch-rest.yaml` (full, with I2S speaker/media_player + AW9110B lambdas) — RAM 27.3 % (49,328 B), flash 14.0 % (1,138,115 B).
+So risk "validated ≠ compiled" is retired; tomorrow's first flash is a known-good build. Build dir `.esphome/` and `logs/` are gitignored.
