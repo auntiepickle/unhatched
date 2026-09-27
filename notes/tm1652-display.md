@@ -203,3 +203,6 @@ indicators, and try `18 xx` values to confirm the brightness order.
 - Exact TM1652 control-byte field semantics (§3.3 is a structural inference; the tables themselves are exact).
 - Tick rate (10-tick delay = 10 or 100 ms).
 - Whether the board wires SEG1..8 = a..g,dp in the standard order (font suggests yes: '0'=0x3f).
+
+
+**Audit note:** any brightness example using `0x04` as the control byte was wrong — valid control bytes are the table values `0x88..0xFE` (dim→bright) or `0x00` = off (notes/audit.md).

@@ -103,7 +103,7 @@ sibling of the AW9523B anyway: 10 channels split as P0 = OUT4-9 (6 bits), P1 = O
 from lambdas (`id(i2c_bus0)->write(0x58, buf, 2)`, verified in `i2c/i2c_bus.h`).
 
 Register map used (Awinic AW9110B, cross-checked against the Linux driver
-`drivers/gpio/gpio-aw9110.c` in github.com/axelera-ai-hub/aisbc.linux-rockchip — the LCSC
+**(audit correction: that Linux driver reference does not exist; the register usage below is taken from the stock firmware's own gpioe_aw9110b driver as re-verified in notes/audit.md)** — the LCSC
 datasheet PDF could not be fetched from this machine, so the datasheet itself is
 **unverified**; the driver is the source):
 

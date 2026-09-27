@@ -107,3 +107,11 @@ The firmware's "GPIOE" layer (`gpioe_get_device(0)` 0x401c5e70, `gpioe_set_level
 - **There is NO I2C bus 1 on the plain Rest.** GPIO13/23/32 are a **low-speed LEDC group** (171 Hz) on the Rest; the I2C1 bus + the 0x01/0x4C devices exist only on the Rest+. (Corrects the earlier "I2C1 = GPIO13/23" line.)
 - **AW9110B OUT1 (SD power) is ACTIVE-HIGH** (drive high = on). (Corrects the earlier "active-low?".)
 - Full AW9110B map: OUT0=LED/boost enable, OUT1=SD power, OUT2=amp, OUT3=ID_OUT, OUT4-8=5 button inputs (active-low, INT→GPIO34), OUT9=touch-IC enable. Buttons: OUT5/OUT8=brightness pair, OUT4/OUT7=volume pair, OUT6=nightlight; GPIO33=touch top (active-high), GPIO36=connect/BT (active-low). All enables active-high (level enum 1=LOW/2=HIGH, callers pass enable+1).
+
+## Audit corrections (notes/audit.md — independent re-derivation, 2026-09-27)
+- **GPIO33 (touch out) is configured INPUT + PULL-DOWN**, not pull-up (helper 0x401c4118 → pull_down_en). Active-high.
+- **GPIO36 = the power/connect button** and the **deep-sleep wake source**: state_shutdown loads a ULP program (38 words @0x3f485cb3) that averages 4× ADC1_CH0 (GPIO36) samples and wakes when < 666 (~0.5 V), thresholds in RTC_SLOW_MEM[35/36]; `esp_sleep_enable_ulp_wakeup`. Also digital button 7 (2 s hold → BT).
+- **GPIO12** is in the map after all: `rtc_gpio_isolate(0,2,12,15,36)` before sleep, `rtc_gpio_hold_dis` at boot (SD D2 pad on slot 1; unused in 1-bit mode).
+- **Stock LED duty ceilings** (fade helper 0x401392fc): R(5) = v>>5 → 50 %, G(18) = v*3>>7 → 37.5 %, B(19) = v>>6 → 25 %, W(4) = v>>6 → 25 % of 12-bit. ESPHome max_power set to exactly these.
+- Full app-level GPIO census: 0,1,3,2,4,5,12,13,14,15,18,19,21,22,23,25,26,27,32,33,34,35,36,39. No rmt/dac/touch_pad/spi/pcnt/twai/mcpwm/adc2/sdspi APIs in the image.
+- Colour→channel order (R/G/B) COULD NOT be verified statically (chain through fn 0x40139748 unresolved) — confirm on hardware at ≤25 % brightness.

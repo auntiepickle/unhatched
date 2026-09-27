@@ -46,7 +46,7 @@ esphome:
         - lambda: |-
             // ---- AW9110B GPIO expander bring-up (I2C0 @ 7-bit 0x58) ----
             // Register map (Awinic AW9110B; cross-checked with the Linux
-            // gpio-aw9110.c driver, see notes/esphome-config.md):
+            // register writes of the stock firmware's own gpioe_aw9110b driver, notes/audit.md):
             //   0x00/0x01 INPUT_P0/P1   0x02/0x03 OUTPUT_P0/P1
             //   0x04/0x05 CONFIG_P0/P1  (bit=1 -> input, 0 -> output)
             //   0x06/0x07 INT_P0/P1     (bit=1 -> interrupt masked)
@@ -72,18 +72,18 @@ esphome:
               }
               return err == i2c::ERROR_OK;
             };
-            wr(0x7F, 0x00);            // soft reset -> defaults
-            delay(2);
-            wr(0x11, 0x10);            // CTL: OUT4-9 push-pull, ISEL=0
-            wr(0x12, 0x3F);            // GPMD_P0: OUT4-9 plain GPIO (not LED mode)
-            wr(0x13, 0x0F);            // GPMD_P1: OUT0-3 plain GPIO
-            wr(0x06, 0x3F);            // INT_P0: all masked (buttons not yet mapped)
-            wr(0x07, 0x0F);            // INT_P1: all masked
-            id(aw_out_p1) = 0x00;      // shadow of OUTPUT_P1: OUT0 low, OUT2 low
-            wr(0x03, id(aw_out_p1));   // OUTPUT_P1 (amp off; LED enable set by the switch below)
-            wr(0x02, 0x00);            // OUTPUT_P0 (nothing driven yet)
-            wr(0x05, 0x0A);            // CONFIG_P1: OUT0,OUT2 outputs; OUT1,OUT3 inputs (0b1010)
-            wr(0x04, 0x3F);            // CONFIG_P0: OUT4-9 all inputs (touch enable OUT9 left high-Z)
+            // Mirror the STOCK gpioe_aw9110b bring-up exactly (notes/audit.md): stock never
+            // touches 0x7F (soft reset) or 0x12/0x13 (GPMD), so neither do we. Dir reg: 1=input.
+            uint8_t ctl = 0;
+            { uint8_t r = 0x11; id(i2c_bus0)->write_readv(0x58, &r, 1, &ctl, 1); }
+            wr(0x11, ctl | 0x10);      // CTL |= 0x10: OUT4-9 push-pull (stock RMW)
+            wr(0x06, 0x3F);            // INT_P0 masked - buttons unused in this config (GPIO34 idle)
+            wr(0x07, 0x0F);            // INT_P1 masked
+            id(aw_out_p1) = 0x00;      // shadow of OUTPUT_P1: OUT0..3 all LOW (amp off, LED enable off)
+            wr(0x03, id(aw_out_p1));   // OUTPUT_P1 = 0   (stock drives OUT0-3 low at init)
+            wr(0x02, 0x00);            // OUTPUT_P0 = 0   (OUT9 touch-enable low, like stock)
+            wr(0x05, 0x00);            // CONFIG_P1: OUT0-3 ALL outputs (stock; OUT1 SD-power & OUT3 ID_OUT driven low, not floating)
+            wr(0x04, 0x1F);            // CONFIG_P0: OUT4-8 inputs (buttons), OUT9 output (stock)
             ESP_LOGI("aw9110b", "expander configured");
 
 # -----------------------------------------------------------------------------
@@ -172,19 +172,22 @@ output:
     id: pwm_red
     pin: GPIO5                   # LEDC ch0 - red   (gpio-map.md)
     frequency: 19531Hz           # -> 12-bit resolution, matches stock 19.5 kHz
+    max_power: 50%               # STOCK CEILING (audit.md): fade helper drives red at v>>5. Do not raise.
   - platform: ledc
     id: pwm_green
     pin: GPIO18                  # LEDC ch1 - green (gpio-map.md)
     frequency: 19531Hz
-    max_power: 75%               # stock scales green x0.75 (white balance); tune/remove
+    max_power: 37.5%             # STOCK CEILING (audit.md): green driven at v*3>>7. Do not raise.
   - platform: ledc
     id: pwm_blue
     pin: GPIO19                  # LEDC ch2 - blue  (gpio-map.md)
     frequency: 19531Hz
+    max_power: 25%               # STOCK CEILING (audit.md): blue driven at v>>6. Do not raise.
   - platform: ledc
     id: pwm_white
     pin: GPIO4                   # LEDC ch3 - warm-white W1-W12 (gpio-map.md)
     frequency: 19531Hz
+    max_power: 25%               # STOCK CEILING (audit.md): white driven at v>>6. Do not raise.
 
   # --- AW9110B OUT0: LED / boost-converter (U1) enable. Nothing lights
   #     without it (gpio-map.md hal_enable_leds, med conf.).
@@ -357,7 +360,7 @@ script:
 # --- Touch: SGL8022K output on GPIO33 (gpio-map.md), IC enable = AW9110B OUT9 --
 # Needs OUT9 configured as output and driven high (CONFIG_P0 bit5 -> 0,
 # OUTPUT_P0 bit5 -> 1 in the on_boot lambda). Output polarity of the SGL8022K
-# is not yet known - TODO hardware-details.md.
+# = active-HIGH with pull-DOWN (audit.md). With OUT9 low the IC is off and the pin reads 0.
 #
 # binary_sensor:
 #   - platform: gpio
@@ -366,7 +369,7 @@ script:
 #       number: GPIO33
 #       mode:
 #         input: true
-#         pullup: true
+#         pulldown: true          # stock configures GPIO33 INPUT + PULL-DOWN (audit.md); active-HIGH
 #       # inverted: true         # TODO: confirm active level
 
 # --- Display: TM1652 (U6) on UART1 TX GPIO27, 19200 8O1 (gpio-map.md) --------
@@ -443,6 +446,16 @@ script:
 #       sample_rate: 44100
 #       num_channels: 1
 
+# --- GPIO36 = POWER / CONNECT button (audit.md, new) ---------------------------
+# Digital button 7 (active-low, 2 s hold -> BT pairing in stock) AND the deep-sleep
+# wake source: stock loads a ULP program that samples GPIO36 via ADC1_CH0 and wakes
+# on < ~0.5 V. Before sleep stock isolates RTC GPIOs 0,2,12,15,36.
+#
+# binary_sensor:
+#   - platform: gpio
+#     name: Power Button
+#     pin: { number: GPIO36, mode: input, inverted: true }   # input-only, no internal pull
+#
 # --- Other identified pins (gpio-map.md), not used yet -----------------------
 # GPIO13 / GPIO32 / GPIO23 = the two status indicator LEDs (ls-ledc-group.md):
 #   GPIO13 = Wi-Fi/cloud indicator, GPIO32 = toddler-lock indicator, GPIO23 = fixed

@@ -60,3 +60,8 @@ USB-UART = YP-05 FT232RL set to **3.3 V**. Then the esptool/espefuse flow: `espe
 4. `espefuse.py summary` FIRST — record secure boot / flash encryption state.
 5. Full `read_flash` backup of the 16 MB (this holds Wi-Fi creds + AWS device cert/key in NVS — treat as secret, never commit).
 6. Flash ESPHome; keep the stock flash backup to restore if needed.
+
+## Audit corrections (notes/audit.md)
+- "App partition `factory`" above is wrong: `factory` is only hash-checked at boot (subtype TEST); the **running app lives in an OTA slot** (`ota_0`/`ota_1`, selected by `otadata`). Rollback support (`esp_ota_mark_app_valid_cancel_rollback` after cloud connect) is compiled in → **restore the FULL 16 MB dump including `otadata`**, never just an app slot.
+- The app reads the flash-encryption state (0x400e496c) but only logs it; there are **no secure-boot or secure_version/anti-rollback checks** anywhere.
+- The app can **burn eFuse BLK3** (fn 0x401d517c) with 16 random bytes as a WPA-Enterprise credential-encryption salt (only via the enterprise-credential wrappers; not used on this unit). A non-zero BLK3 on some units is therefore normal — never "fix" it. Harmless to ESPHome.

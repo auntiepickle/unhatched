@@ -70,3 +70,8 @@ The device comes back as a normal cloud Hatch. (De-clouding stays reversible as 
 
 ## Non-destructive alternative
 The SD-card sound-swap path (validated) needs no flashing at all. ESPHome is the bigger step; the flash backup makes it reversible.
+
+## Audit notes for the bench (notes/audit.md)
+- `espefuse summary`: a **non-zero BLOCK3** is possible and benign (stock uses it as a WPA-Enterprise salt). The gate only cares about FLASH_CRYPT_CNT / ABS_DONE_0 / ABS_DONE_1.
+- Rollback = the FULL 16 MB image (it restores `otadata`, which picks the live OTA slot). Never restore just an app slot.
+- First light-on: the config caps LED duty at the stock ceilings (R 50 / G 37.5 / B 25 / W 25 %). Colour→pin order is unverified: test at low brightness and expect to permute R/G/B.
