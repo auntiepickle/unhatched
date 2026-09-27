@@ -38,13 +38,20 @@ ESP32 enters serial download by holding **GPIO0 low at reset** (EN low→high). 
 
 **Hands-on findings (2026-09-26, Chris's meter) — narrows the search:**
 - The **2×6 header** is NOT the programming port for UART: continuity shows only GND and one pin → module pin 11 (**GPIO26 = DAC2**); **TXD0 (module pin 35) is NOT on it**. (Correction: Q9/Q10 are marked "702" = **2N7002 MOSFETs** sitting by S5/TVS8, so they're button/level-shift parts, not the classic NPN auto-reset pair. Don't rely on auto-reset.)
-- **Remaining UART candidates to buzz out:** **J5** (the unplugged 4-pin JST on the LED side), **TP01/TP02** beside it, and **P1** (unpopulated 2×2 pad block, top-right by R1–R3).
+- **J5 ruled OUT (2026-09-26):** comparing Rest+ 2nd gen FCC internal photos (FCC IDs 2AFYZ-HBRESTPLUS2 + 2AFYZ-HBRESTBASE2) — same main board — shows the Plus populates J5 (3-pin JST) as the **battery connector** in its vertical housing; it's just unpopulated on the Rest. So J5 is power, not UART.
+- **Remaining no-solder UART candidates:** **TP01/TP02** and **P1** (unpopulated 2×2 pads, top-right by R1–R3) — buzz these out; but the working plan is now Path 3 (solder).
 - **Next step:** meter each of J5 / TP01 / TP02 / P1 against module pins EN(3), IO0(25), TX0/GPIO1(35), RX0/GPIO3(34), GND, 3V3. Then `esptool.py --port … chip_id / flash_id` at 3.3 V. Manual EN+IO0 reset if no auto-reset line is found.
 - **First action once connected (do this before anything else):** `espefuse.py summary` to read `FLASH_CRYPT_CNT`, `ABS_DONE_0/1` (secure boot), `JTAG disable`, and read-protect bits. That answers (b)/(c) definitively and tells us whether a full backup + reflash is even possible.
 - If secure boot/flash-encryption eFuses are **unset** (expected, given the unsigned image): back up the whole 16 MB (`esptool.py read_flash 0 0x1000000 stock-full.bin`), then flash ESPHome.
 
-### Path 3 — Solder to module pads (fallback)
-If the header doesn't expose the needed lines, solder directly to the WROVER castellations: **EN (pin 3), IO0 (pin 25), TXD0/GPIO1 (pin 35), RXD0/GPIO3 (pin 34), GND**, plus 3V3 or power the board normally. Same esptool/espefuse flow as Path 2.
+### Path 3 — Solder to module pads (CHOSEN plan, 2026-09-26)
+No no-solder point exposes TXD0, so the plan is 4 jumpers to the WROVER-E castellations:
+- **GND**
+- **TXD0 / GPIO1 (module pin 35)** → UART adapter RX
+- **RXD0 / GPIO3 (module pin 34)** → UART adapter TX
+- **IO0 / GPIO0 (module pin 25)** → hold LOW at power-up to enter serial-download mode
+- **EN not needed** — power-cycle the board with IO0 held low instead of toggling EN.
+USB-UART = YP-05 FT232RL set to **3.3 V**. Then the esptool/espefuse flow: `espefuse.py summary` first, then full 16 MB `read_flash` backup, then ESPHome.
 
 ## Reproducible-guide checklist (for the public repo)
 1. Each owner reads their **own** OTA URL from `Logs/Debug-1.log` and downloads their own firmware copy (we never redistribute Hatch's binary).

@@ -41,3 +41,9 @@ Source: FCC internal photos + Chris's hands-on inspection (2026-09-26). Module =
 
 ## For ESPHome
 Need to map, before writing a config: RGB (D1–D8) + white (W1–W12) LED drive (via U1/Q2–Q8 — is it PWM per channel, or a serial LED driver?), speaker path (NS4188 enable + I2S/DAC pins), 3 buttons (via SGL8022K touch), and TM1652 display. The DAC2/GPIO26 line and the I2C devices are the first things to scope with the RP2040 logic analyzer.
+
+## Cross-model note (Rest vs Rest+ 2nd gen)
+Rest+ 2nd gen (FCC 2AFYZ-HBRESTPLUS2 + base 2AFYZ-HBRESTBASE2) uses the **same main board** as the Rest 2nd gen. Differences:
+- **J5** (3-pin JST) is **populated on the Plus = battery connector** (vertical housing); unpopulated on the Rest. → J5 is power, not UART.
+- The unidentified **I2C devices at 0x01 and 0x4C** (seen not-ACKing at boot on the Rest, which has no battery) are most likely the **Plus's battery fuel-gauge / charger** — absent on the Rest, hence the boot NAKs.
+- Implication: one ESPHome config can target both models, with the battery gauge/charger as a **Plus-only optional** component.
