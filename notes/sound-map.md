@@ -46,6 +46,8 @@ All: RIFF PCM, **stereo, 16-bit, 44100 Hz**, chunks `fmt`/`data`.
 Note: `.tmpwav` in the root is 7,351,756 B — identical size to `Steady_Rain_20210412.wav`, so it's most likely an in-progress (re)download of that track. `/Downloaded/` holds `Forest_Lake_20220214.wav` (newer 2022 version of Forest Lake, same 44.1 k stereo format) and `RIOT_BrownNoise_CGV3_20240115.wav`, i.e. the app's download staging area.
 
 ## Proposed first swap test (on the NEW cloned card only; original = golden master)
+**Update 2026-09-26 evening:** the debug log confirms playback is by URL basename from a card-wide filename cache (see `boot-log-findings.md`), so the swap should work. Caveat: small tracks like 002/003 get copied into an 8 MiB flash cache ~15 s after start; prefer a large Sleep_Sounds track for the first test.
+
 1. Make custom audio **mono, 16-bit PCM, 32000 Hz**, WAV with plain `fmt`+`data` chunks (e.g. `ffmpeg -i in.wav -ac 1 -ar 32000 -sample_fmt s16 -map_metadata -1 -fflags +bitexact out.wav`), roughly the same length (~56 s) to be safe.
 2. Replace `Rest_Sounds/WAV/002_waterstreamsmallclose16.wav` with it (same name). Optionally also replace the BIN twin with an 8-bit unsigned raw version (`ffmpeg -i out.wav -f u8 -ac 1 -ar 32000 002_waterstreamsmallclose16___32000`) in case the firmware plays the BIN, not the WAV.
 3. Boot the Hatch from the clone, select Water, observe: plays custom? reverts/re-downloads? Check whether `RDL_data.ini` (zero-filled on the clone; consider deleting it first) is regenerated, and what appears in `Logs/`.
