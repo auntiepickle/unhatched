@@ -58,3 +58,11 @@ Static disassembly of fw 7.1.641 (SUPERSEDED by gpio-map.md where they differ):
 - **LEDs via LEDC** (4 PWM ch, 12-bit ~19.5 kHz): R=GPIO5, G=GPIO18, B=GPIO19, W=GPIO4 (colour→pin order med-confidence).
 - **Display:** TM1652 on GPIO27 via UART1 TX, 19200 8O1.
 - **Console:** UART0 default GPIO1(TX)/GPIO3(RX), 115200 8N1.
+
+## Audio path — open question + physical test plan (2026-09-26)
+Confirmed chip markings (Chris's photos): U2 = **NS4188** SOIC-8 (Nsiway), by the 2×6 board-to-board header with FB1–FB3 ferrites + C7/C8. No public NS4188 datasheet is indexed; the family is analog-in (NS4148/4150/4158) or I2S-in (NS4168), none with I2C/PLL. Firmware never runs the "amp init/PLL lock" path on the Rest; it only logs `audio_amp: ENABLED/DISABLED` at play start/stop.
+Base board = **RIoT_Base_V1.5** (has the power jack). Chris's continuity test: module **pin 11 = GPIO26 (I2S BCLK)** goes to a pin of the 2×6 header → the I2S clock leaves the main board, so part of the speaker path may run through the base board.
+**Decisive meter test (Hatch open, power OFF):** continuity from module pads **GPIO21 (pin 33, I2S DOUT)**, **GPIO25 (pin 10, I2S WS)**, **GPIO26 (pin 11, I2S BCLK)** to U2 (NS4188) pins.
+- If all three reach U2 → NS4188 is an NS4168-style **I2S-input** class-D amp; its EN/CTRL pin = the `audio_amp ENABLED` line (likely driven by the AW9110B expander). ESPHome audio = I2S speaker on 26/25/21 + assert enable.
+- If they do NOT reach U2 → an I2S→analog DAC sits between (possibly on the base board); find it.
+Also record which U2 pin goes to the expander/enable line.
