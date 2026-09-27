@@ -30,8 +30,8 @@
 # =============================================================================
 
 substitutions:
-  name: hatch-rest
-  friendly_name: Hatch Rest
+  name: nursery-hatch
+  friendly_name: Nursery Hatch
 
 esphome:
   name: ${name}
