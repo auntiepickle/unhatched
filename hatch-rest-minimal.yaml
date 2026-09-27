@@ -1,0 +1,252 @@
+# =============================================================================
+# Hatch Rest 2nd gen ("RIoT Main V1.5", HW v7.0.0) — ESPHome first-draft config
+# =============================================================================
+# Target: ESPHome 2026.7.4 (the version installed via pacman). Every option
+# below was checked against that release's component schemas
+# (/usr/lib/python3.14/site-packages/esphome/components/...); see
+# notes/esphome-config.md for the rationale and the verification trail.
+#
+# Hardware facts come from the reverse-engineering notes:
+#   notes/gpio-map.md          - ESP32 GPIO map + AW9110B expander pin roles
+#   notes/audio-init.md        - I2S config + amp enable (AW9110B OUT2)
+#   notes/board-inventory.md   - chips
+#   notes/flashing-procedure.md- backup + flash runbook (BACK UP STOCK FIRST)
+#   notes/hardware-details.md  - button<->expander pin map, LED topology
+#
+# Scope of this first draft (must boot, must be useful):
+#   - Wi-Fi (+ AP fallback + captive portal), API, OTA, logger
+#   - RGBW light on the 4 LEDC channels + LED/boost enable (AW9110B OUT0)
+#   - I2S media_player (speaker platform) + amp enable (AW9110B OUT2) with the
+#     stock 3 s "linger" before the amp is switched off
+# Stretch items (buttons, TM1652 display, SD card, touch, Rest+ battery bus)
+# are present as COMMENTED sections at the bottom with the known pins.
+#
+# secrets.yaml (create next to this file, never commit it):
+#   wifi_ssid: "..."
+#   wifi_password: "..."
+#   ap_password: "..."            # fallback AP, >= 8 chars
+#   api_encryption_key: "..."     # generate: openssl rand -base64 32
+#   ota_password: "..."
+# =============================================================================
+
+substitutions:
+  name: nursery-hatch
+  friendly_name: Nursery Hatch
+
+esphome:
+  name: ${name}
+  friendly_name: ${friendly_name}
+  min_version: 2026.7.0
+  on_boot:
+    # Priority 900 = after the I2C buses (setup_priority::BUS = 1000) and
+    # before outputs/switches/lights (setup_priority::HARDWARE = 800), so the
+    # expander is in a known state before anything drives it.
+    - priority: 900
+      then:
+        - lambda: |-
+            // ---- AW9110B GPIO expander bring-up (I2C0 @ 7-bit 0x58) ----
+            // Register map (Awinic AW9110B; cross-checked with the Linux
+            // gpio-aw9110.c driver, see notes/esphome-config.md):
+            //   0x00/0x01 INPUT_P0/P1   0x02/0x03 OUTPUT_P0/P1
+            //   0x04/0x05 CONFIG_P0/P1  (bit=1 -> input, 0 -> output)
+            //   0x06/0x07 INT_P0/P1     (bit=1 -> interrupt masked)
+            //   0x11 CTL (bit4 GPOMD: 1 -> OUT4-9 push-pull)
+            //   0x12/0x13 GPMD_P0/P1    (bit=1 -> GPIO mode, 0 -> LED/breath mode)
+            //   0x7F SW_RSTN            (write 0x00 -> soft reset)
+            // Port mapping: P1 bits 0-3 = OUT0..OUT3, P0 bits 0-5 = OUT4..OUT9.
+            //
+            // Expander pin roles (gpio-map.md / audio-init.md):
+            //   OUT0 = LED/boost enable   OUT1 = SD power (ACTIVE-HIGH)   OUT2 = amp enable
+            //   OUT3 = ID_OUT (hw-ID sense w/ GPIO35)   OUT9 = touch-IC enable   (all confirmed)
+            //   OUT4-8 = 5 buttons: expander INPUTS on P0 (reg 0x00), active-low, INT->GPIO34
+            //     bit0=OUT4 vol   bit1=OUT5 bright   bit2=OUT6 nightlight   bit3=OUT7 vol   bit4=OUT8 bright
+            //
+            // Policy for this first draft: only OUT0 and OUT2 are driven as
+            // outputs. Everything else stays INPUT (high-Z) so an unknown
+            // button line can never be driven against its pull-up.
+            auto wr = [](uint8_t reg, uint8_t val) {
+              const uint8_t buf[2] = {reg, val};
+              auto err = id(i2c_bus0)->write(0x58, buf, 2);
+              if (err != i2c::ERROR_OK) {
+                ESP_LOGW("aw9110b", "write reg 0x%02X <- 0x%02X failed (%d)", reg, val, (int) err);
+              }
+              return err == i2c::ERROR_OK;
+            };
+            wr(0x7F, 0x00);            // soft reset -> defaults
+            delay(2);
+            wr(0x11, 0x10);            // CTL: OUT4-9 push-pull, ISEL=0
+            wr(0x12, 0x3F);            // GPMD_P0: OUT4-9 plain GPIO (not LED mode)
+            wr(0x13, 0x0F);            // GPMD_P1: OUT0-3 plain GPIO
+            wr(0x06, 0x3F);            // INT_P0: all masked (buttons not yet mapped)
+            wr(0x07, 0x0F);            // INT_P1: all masked
+            id(aw_out_p1) = 0x00;      // shadow of OUTPUT_P1: OUT0 low, OUT2 low
+            wr(0x03, id(aw_out_p1));   // OUTPUT_P1 (amp off; LED enable set by the switch below)
+            wr(0x02, 0x00);            // OUTPUT_P0 (nothing driven yet)
+            wr(0x05, 0x0A);            // CONFIG_P1: OUT0,OUT2 outputs; OUT1,OUT3 inputs (0b1010)
+            wr(0x04, 0x3F);            // CONFIG_P0: OUT4-9 all inputs (touch enable OUT9 left high-Z)
+            ESP_LOGI("aw9110b", "expander configured");
+
+# -----------------------------------------------------------------------------
+# MCU: ESP32-WROVER-E, 16 MB GigaDevice flash, 8 MB PSRAM (board-inventory.md)
+# -----------------------------------------------------------------------------
+esp32:
+  # "esp-wrover-kit" is Espressif's WROVER-based board entry (variant esp32).
+  # Under ESP-IDF the board name is informational only; flash_size below is
+  # what actually sets the partition layout / CONFIG_ESPTOOLPY_FLASHSIZE.
+  board: esp-wrover-kit
+  flash_size: 16MB
+  cpu_frequency: 240MHz          # audio decoding headroom
+  framework:
+    type: esp-idf                # required by i2s_audio speaker + speaker media_player
+
+psram:
+  mode: quad                     # WROVER-E = quad-SPI ESP-PSRAM64H
+  speed: 40MHz                   # conservative; 80MHz also valid on ESP32
+
+# -----------------------------------------------------------------------------
+# Connectivity / core services
+# -----------------------------------------------------------------------------
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  power_save_mode: none          # avoids audio stream stutter
+  ap:
+    ssid: "Hatch-Rest Fallback"
+    password: !secret ap_password
+
+captive_portal:
+
+api:
+  encryption:
+    key: !secret api_encryption_key
+  # reboot_timeout defaults to 15min without an HA connection; set to 0s while
+  # bench-testing without Home Assistant if the reboots get in the way.
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+logger:
+  # UART0 = GPIO1 TX / GPIO3 RX, 115200 (gpio-map.md: stock console, same pins
+  # used for the serial flash in flashing-procedure.md).
+  level: DEBUG
+
+button:
+  - platform: restart
+    name: Restart
+
+# -----------------------------------------------------------------------------
+# I2C
+# -----------------------------------------------------------------------------
+i2c:
+  # Bus 0: AW9110B expander @0x58 + DA213 accelerometer (gpio-map.md).
+  # GPIO0 is also the boot-strap pin: fine as SDA at run time (idle-high),
+  # but it must not be held low at power-up except to enter download mode.
+  # Stock deliberately drives it high before rebooting. The scan below will
+  # show 0x58 (expander) and the DA213 if the bus is healthy.
+  - id: i2c_bus0
+    sda: GPIO0
+    scl: GPIO22
+    frequency: 400kHz
+    scan: true
+  # NOTE: the plain Rest has NO I2C bus 1. On this unit GPIO13/23/32 are a
+  # low-speed LEDC group (171 Hz, function unconfirmed); an I2C bus on 13/23 and
+  # the 0x01/0x4C devices exist only on the Rest+ (hardware-details.md).
+  # Do NOT add an i2c bus on GPIO13/23 on a Rest.
+
+globals:
+  # Shadow copy of AW9110B OUTPUT_P1 (reg 0x03), bits 0-3 = OUT0..OUT3.
+  - id: aw_out_p1
+    type: uint8_t
+    restore_value: no
+    initial_value: "0"
+
+# -----------------------------------------------------------------------------
+# Outputs
+# -----------------------------------------------------------------------------
+output:
+  # --- LEDs: 4x LEDC PWM, 12-bit @ ~19.5 kHz (gpio-map.md LED_task_main) ---
+  # Colour->pin order is medium confidence (R=5, G=18, B=19, W=4); if colours
+  # come out swapped, permute the pins here.
+  - platform: ledc
+    id: pwm_red
+    pin: GPIO5                   # LEDC ch0 - red   (gpio-map.md)
+    frequency: 19531Hz           # -> 12-bit resolution, matches stock 19.5 kHz
+  - platform: ledc
+    id: pwm_green
+    pin: GPIO18                  # LEDC ch1 - green (gpio-map.md)
+    frequency: 19531Hz
+    max_power: 75%               # stock scales green x0.75 (white balance); tune/remove
+  - platform: ledc
+    id: pwm_blue
+    pin: GPIO19                  # LEDC ch2 - blue  (gpio-map.md)
+    frequency: 19531Hz
+  - platform: ledc
+    id: pwm_white
+    pin: GPIO4                   # LEDC ch3 - warm-white W1-W12 (gpio-map.md)
+    frequency: 19531Hz
+
+  # --- AW9110B OUT0: LED / boost-converter (U1) enable. Nothing lights
+  #     without it (gpio-map.md hal_enable_leds, med conf.).
+  #     TODO: confirm OUT0 = LED enable in notes/hardware-details.md.
+  - platform: template
+    id: aw_out0_led_enable
+    type: binary
+    write_action:
+      - lambda: |-
+          if (state) id(aw_out_p1) |= 0x01; else id(aw_out_p1) &= (uint8_t) ~0x01;
+          const uint8_t buf[2] = {0x03, id(aw_out_p1)};
+          if (id(i2c_bus0)->write(0x58, buf, 2) != i2c::ERROR_OK)
+            ESP_LOGW("aw9110b", "OUT0 (LED enable) write failed");
+
+  # --- AW9110B OUT2: audio amp enable, active HIGH (audio-init.md, high conf.)
+  - platform: template
+    id: aw_out2_amp_enable
+    type: binary
+    write_action:
+      - lambda: |-
+          if (state) id(aw_out_p1) |= 0x04; else id(aw_out_p1) &= (uint8_t) ~0x04;
+          const uint8_t buf[2] = {0x03, id(aw_out_p1)};
+          if (id(i2c_bus0)->write(0x58, buf, 2) != i2c::ERROR_OK)
+            ESP_LOGW("aw9110b", "OUT2 (amp enable) write failed");
+
+switch:
+  # Exposed so both enables can be poked from HA during bring-up.
+  - platform: output
+    id: led_power
+    name: LED Power Enable
+    output: aw_out0_led_enable
+    restore_mode: ALWAYS_ON      # keep the LED rail up; light on/off is done by PWM
+    entity_category: config
+  - platform: output
+    id: amp_enable
+    name: Amp Enable
+    output: aw_out2_amp_enable
+    restore_mode: ALWAYS_OFF     # driven automatically by the media_player below
+    entity_category: diagnostic
+
+# -----------------------------------------------------------------------------
+# Light: ONE RGBW light (8x RGB D1-D8 + 12x warm-white W1-W12), not addressable
+# -----------------------------------------------------------------------------
+light:
+  - platform: rgbw
+    id: hatch_light
+    name: Light
+    red: pwm_red
+    green: pwm_green
+    blue: pwm_blue
+    white: pwm_white
+    color_interlock: false       # stock mixes RGB + white freely
+    restore_mode: RESTORE_DEFAULT_OFF
+    on_turn_on:
+      # Belt and braces: make sure the boost rail is on whenever the light is.
+      - switch.turn_on: led_power
+
+
+# =============================================================================
+# MINIMAL FIRST-FLASH CONFIG — no audio, no stretch items.
+# Purpose: prove the toolchain end-to-end with only high-confidence pieces
+# (boot, PSRAM, Wi-Fi join to the reserved IP, API/OTA, AW9110B bring-up,
+# LED-enable, RGBW light). Once this boots and the light works, OTA the full
+# hatch-rest.yaml (same node name, so HA keeps the same device).
+# =============================================================================

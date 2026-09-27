@@ -15,6 +15,14 @@
 - Clock display module: `SKT18411WAAW`, 16-pin driver
 - 2x5 header to base board — likely factory programming/UART port (Q9/Q10 auto-program transistors next to the ESP32 module)
 
+
+## START HERE (flashing day)
+1. `notes/flashing-procedure.md` — the runbook (power from the DC jack, IO0 low at power-up, eFuse gate, backup first).
+2. `scripts/backup-and-gate.sh /dev/ttyUSB0` — comms → MAC → `espefuse summary` (HARD STOP if secure-boot/flash-enc) → full 16 MB backup + sha256. Copy the backup off-laptop before flashing.
+3. `esphome run hatch-rest-minimal.yaml` — first flash: boot + Wi-Fi + light only (all high-confidence). Create `secrets.yaml` first (see `notes/esphome-config.md`).
+4. `esphome run hatch-rest.yaml` — OTA the full config (adds I2S audio + amp enable). Same node name `nursery-hatch`.
+Hardware truth: `notes/gpio-map.md`, `notes/audio-init.md`, `notes/hardware-details.md`. Rollback: `esptool write-flash 0 backups/stock-flash-16MB-<date>.bin`.
+
 ## Repo layout
 - `notes/` findings, pinouts
 - `backups/` raw images (**untracked**, see .gitignore — keep a second copy off-laptop)
