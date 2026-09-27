@@ -47,3 +47,14 @@ Rest+ 2nd gen (FCC 2AFYZ-HBRESTPLUS2 + base 2AFYZ-HBRESTBASE2) uses the **same m
 - **J5** (3-pin JST) is **populated on the Plus = battery connector** (vertical housing); unpopulated on the Rest. → J5 is power, not UART.
 - The unidentified **I2C devices at 0x01 and 0x4C** (seen not-ACKing at boot on the Rest, which has no battery) are most likely the **Plus's battery fuel-gauge / charger** — absent on the Rest, hence the boot NAKs.
 - Implication: one ESPHome config can target both models, with the battery gauge/charger as a **Plus-only optional** component.
+
+
+## Corrections from firmware RE (see notes/gpio-map.md — authoritative)
+Static disassembly of fw 7.1.641 (SUPERSEDED by gpio-map.md where they differ):
+- **Audio is I2S, not DAC.** No `dac_*` code in the image. I2S BCLK=GPIO26, WS=GPIO25, DOUT=GPIO21. So the 2×6-header pin (GPIO26) is the I2S bit clock, not DAC2. The amp is configured over I2C (log: "Audio amp init failed / PLL lock failed"), i.e. an I2S codec/amp with I2C control rather than the simple NS4188-from-DAC path assumed earlier.
+- **Buttons/touch go through an I2C GPIO expander.** An **AW9110B** (I2C0 @0x58) provides the button inputs and enable lines (LED/boost enable, SD power, touch-controller enable) via its OUT pins; its INT is on GPIO34. A **DA213 accelerometer** is also on I2C0. The SGL8022K touch output lands on GPIO33.
+- **Two I2C buses:** I2C0 = GPIO0(SDA)/GPIO22(SCL) [AW9110B + DA213]; I2C1 = GPIO13(SDA)/GPIO23(SCL) [the 0x01/0x4C devices that NAK on the Rest = Plus battery gauge/charger; amp init also runs here].
+- **SD is SDMMC 1-bit:** CLK=GPIO14, CMD=GPIO15, D0=GPIO2 (D1-3 unused; GPIO12 free).
+- **LEDs via LEDC** (4 PWM ch, 12-bit ~19.5 kHz): R=GPIO5, G=GPIO18, B=GPIO19, W=GPIO4 (colour→pin order med-confidence).
+- **Display:** TM1652 on GPIO27 via UART1 TX, 19200 8O1.
+- **Console:** UART0 default GPIO1(TX)/GPIO3(RX), 115200 8N1.
