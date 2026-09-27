@@ -42,8 +42,30 @@ OUT="backups/stock-flash-16MB-$(date +%Y%m%d).bin"
 esptool --port "$PORT" --baud 460800 read-flash 0 0x1000000 "$OUT" || { echo "!! read-flash failed"; exit 1; }
 sha256sum "$OUT" | tee -a dumps/sha256sums.txt
 ls -l "$OUT"
-# Also grab NVS alone (creds) for convenience — same secrecy.
-esptool --port "$PORT" read-flash 0x9000 0x6000 "backups/nvs-stock-$(date +%Y%m%d).bin" 2>/dev/null && echo "(NVS dumped too)"
+# Partition table (real offsets live HERE, not in the OTA image) -> parse -> dump NVS at its REAL offset.
+esptool --port "$PORT" read-flash 0x8000 0xc00 dumps/parttable.bin
+python3 - <<'PY' | tee dumps/partitions.txt
+import struct
+d=open('dumps/parttable.bin','rb').read()
+print(f"{'label':<16} {'type':>4} {'sub':>4} {'offset':>10} {'size':>10}")
+nvs=None
+for i in range(0,len(d),32):
+    e=d[i:i+32]
+    if e[:2]!=b'\xaa\x50': break
+    t,st,off,sz=e[2],e[3],struct.unpack_from('<I',e,4)[0],struct.unpack_from('<I',e,8)[0]
+    lab=e[12:28].split(b'\0')[0].decode(errors='replace')
+    print(f"{lab:<16} {t:>4} {st:>4} {off:>#10x} {sz:>#10x}")
+    if t==1 and st==2 and nvs is None: nvs=(off,sz,lab)   # data/nvs
+if nvs: print(f"NVS -> {nvs[2]} @ {nvs[0]:#x} size {nvs[1]:#x}")
+open('dumps/.nvs_range','w').write(f"{nvs[0]:#x} {nvs[1]:#x}" if nvs else "")
+PY
+read -r NVS_OFF NVS_SZ < dumps/.nvs_range 2>/dev/null || true
+if [ -n "${NVS_OFF:-}" ]; then
+  esptool --port "$PORT" read-flash "$NVS_OFF" "$NVS_SZ" "backups/nvs-stock-$(date +%Y%m%d).bin" && echo "(NVS dumped from its real offset $NVS_OFF — SECRET: Wi-Fi creds / cert material)"
+else
+  echo "(no data/nvs partition found in table — see dumps/partitions.txt)"
+fi
+rm -f dumps/.nvs_range
 echo
 echo "NEXT: copy $OUT off-laptop, THEN flash ESPHome:  esphome run hatch-rest.yaml"
 echo "Rollback if needed:  esptool --port $PORT write-flash 0 $OUT"
