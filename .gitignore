@@ -21,3 +21,7 @@ logs/
 # Hatch's copyrighted firmware — obtain your own, never commit/redistribute
 firmware/
 *.bin
+
+# ESPHome secrets — never commit
+secrets.yaml
+.esphome/
