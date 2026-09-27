@@ -235,3 +235,5 @@ Confirm on hardware (in this order):
 - LS-LEDC indicator semantics (ls-ledc-group.md) beyond the init values (23/13/32, 171 Hz, 0x800).
 - Which button logical numbers map to which physical switch, and up/down directions.
 - Whether the state machine clears the expander enables before `state_shutdown`.
+
+**Post-audit correction (notes/recovery-reset.md):** "no hardware factory-reset combo" was true for the APP only. Hatch's documented 10 s connect-button recovery reset lives in the custom BOOTLOADER (boots the `factory`/TEST partition; RTC magic SKIP/FIRE/EVAL). Not visible in the app-only OTA image; read it from the flash dump.

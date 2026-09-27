@@ -41,3 +41,9 @@ Firmware (notes/ls-ledc-group.md): indicator 0 = GPIO13 (offline → colour B; i
 
 ## ESPHome implications
 - Model the physical UX: touch tap = next favourite, touch hold 3 s = off, nightlight button = fixed warm-yellow at default brightness (brightness buttons adjust it), volume/brightness pairs, toddler-lock switch that masks touch+volume+brightness but not nightlight, lock indicator red when on, Wi-Fi indicator green/yellow/red from connection state, indicators only when flipped (accelerometer) — all now spec'd, not guessed.
+
+## Resolved by notes/recovery-reset.md (2026-09-27)
+- **10 s connect-button recovery reset = bootloader feature**, not app code. The `factory` partition (subtype TEST) is the "recovery base firmware" it boots; app→bootloader signalling via RTC_SLOW_MEM magic ('SKIP' written on every normal restart/shutdown, hence Hatch's "unplug ≥5 min"). Whether it erases nvs is in the bootloader → read it from the flash dump.
+- **Touch-ring off = 1.0 s hold** (the manual's "≈3 s" is not in the code); tap = release <1 s; taps counted over a window → favourite advance; a tap while paused resumes. 20 s any-button = ignored; nightlight+touch >2 s = self-diagnostic.
+- **Rest power-off does not deep-sleep** (" OFF" on the clock, everything off; deep sleep is Plus/console only). GPIO36 wake applies to the Plus path.
+- **Pause**: 1 h one-shot timer (3,600,000 ms) → same shutdown as touch-hold; while paused the amp is dropped (OUT2 low after 500 ms), I2S stays up, volume 0, light untouched; clock shows a pause glyph = TM1652 bytes `08 00 06 30 00 00` (a '1' and an 'l' = two vertical bars ‖) breathing via 0x18 brightness frames (~3.2 s cycle).

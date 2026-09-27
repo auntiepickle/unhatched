@@ -44,6 +44,9 @@ CHECK and record:
 - **BLK1/BLK2/BLK3 read-protect** state.
 We EXPECT all protections off (unsigned, hash-only OTA image — see flash-paths.md), but VERIFY on the chip. **HARD GATE: if flash-encryption OR secure-boot reads ON, STOP — do not flash ESPHome, do not proceed — and report.** Save the full summary to dumps/efuse-summary.txt.
 
+## 3.5 After the dump: read the bootloader too
+The bootloader at flash 0x1000 is Hatch-customised (recovery-reset hold, RTC-magic handling). Once the 16 MB image exists: `dd if=backups/stock-flash-16MB-<date>.bin of=dumps/bootloader.bin bs=4096 skip=1 count=7` then `strings`/r2 it to learn the hold time and whether it erases nvs. Also read `dumps/partitions.txt` for the `factory` (TEST) entry = the recovery image.
+
 ## 4. FULL BACKUP (before any write)
     esptool --port /dev/ttyUSB0 --baud 460800 read-flash 0 0x1000000 backups/stock-flash-16MB.bin
     sha256sum backups/stock-flash-16MB.bin | tee -a dumps/sha256sums.txt
@@ -77,6 +80,6 @@ The SD-card sound-swap path (validated) needs no flashing at all. ESPHome is the
 - First light-on: the config caps LED duty at the stock ceilings (R 50 / G 37.5 / B 25 / W 25 %). Colour→pin order is unverified: test at low brightness and expect to permute R/G/B.
 
 ## Bench warnings from Hatch's own docs (notes/manual-spec.md)
-- **Do NOT hold the "two arrows" (Bluetooth connect) button = GPIO36 while applying power.** Hatch documents a 10 s hold at power-up as a "recovery reset" (re-provisioning path). Until notes/recovery-reset.md says exactly what it erases, treat it as potentially wiping Wi-Fi creds / cloud identity. Take the full 16 MB backup FIRST regardless.
+- **Do NOT hold the "two arrows" (Bluetooth connect) button = GPIO36 while applying power.** Hatch's 10 s "recovery reset" is implemented in a CUSTOM BOOTLOADER (not in the app image we have — notes/recovery-reset.md): it boots the `factory` partition (subtype TEST = the "recovery base firmware") and may erase `nvs` (PEM/PRV/PUB + Wi-Fi creds). The app signals it via RTC_SLOW_MEM magic 'SKIP'/'FIRE'/'EVAL' @0x50001ffc; Hatch's "unplug ≥5 min" step drains that RTC memory. Hold time and the nvs-erase decision live in the bootloader → **after the 16 MB dump, extract the bootloader (0x1000..0x8000) and read it** before ever using that hold. Holding the button AFTER boot is harmless (2 s → BLE pairing window only).
 - Input is **5 V ⎓ 1 A** at the base-board port (label). If bench-powering the assembled unit, a 5 V/≥1 A supply on that port is the stock condition; the 3.3 V for the WROVER is regulated on-board.
-- Stock power-off = touch ring held ≈3 s (goes to deep sleep, wake on GPIO36). A unit that looks "dead" may just be asleep: press the connect button briefly (not 10 s) or power-cycle.
+- Stock power-off on the Rest = touch ring held **1.0 s** (code; the manual's "≈3 s" isn't in the firmware) → routine/LEDs/audio off, clock shows " OFF" — it does NOT deep-sleep (deep sleep is Plus/console only). Any button held >20 s is treated as "held too long" and ignored; nightlight+touch both held >2 s = factory self-diagnostic. So a "dead-looking" Rest is just off; a tap on the ring turns it on.
