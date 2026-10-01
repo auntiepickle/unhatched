@@ -48,7 +48,7 @@ Full detail: `notes/flashing-procedure.md` (the runbook) and README "START HERE"
 eFuse state · whether I2S really lands on U2 pins 2/3/4 · R/G/B colour order · button up/down direction · what the bootloader's recovery hold erases · indicator LED colours on a scope.
 
 ## Loose ends
-- Off-laptop copy of the SD image to precious (`scripts/copy-to-smb.sh piekel`) was never completed.
+- ~~Off-laptop copy of the SD image~~ DONE 2026-10-01: `chrisPrivate/hatch-backups/` on precious, sha256 verified by read-back. (Do the same for the 16 MB flash backup once it exists: `gio mount smb://192.168.1.41/chrisPrivate`, copy, hash the remote file.)
 - Chris gives the `api_encryption_key` from `secrets.yaml` to the HA session directly when it adopts the node.
 
 ## Working conventions
