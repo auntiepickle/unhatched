@@ -17,7 +17,7 @@ Also: set the YP-05's voltage jumper to **3.3 V** and double-check it before con
 |---|---|---|
 | pin 35 | TXD0 / GPIO1 | adapter **RX** |
 | pin 34 | RXD0 / GPIO3 | adapter **TX** |
-| pin 25 | IO0 / GPIO0 | pull **LOW** to enter download (wire to GND or a button) |
+| pin 25 | IO0 / GPIO0 | pull **LOW** to enter download (wire to GND or a button). **Pin 25 is the 6th pad up from the bottom of the right side** (WROVER-E has 19 pads per side, no bottom row; pads 20-22 at the bottom are NC) |
 | GND | GND | adapter GND (common ground) |
 - EN (pin 3) not required — enter download mode by holding IO0 low while power-cycling.
 - **POWER: run the board from its normal DC jack (base board). Share GND with the adapter. Do NOT connect the adapter's 3.3 V/5 V to the board** — back-powering the WROVER through a UART pin risks brownout/contention. (If you must power from the adapter, use a solid external 3.3 V, not the FT232's weak 3.3 V rail.)

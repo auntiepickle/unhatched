@@ -14,12 +14,12 @@ De-cloud Chris's nursery **Hatch Rest 2nd gen** (model HBREST2, ESP32-WROVER-E, 
 | Validation | Adversarial audit (`notes/audit.md`) + independent blind review (`notes/review-2.md`): **CLEAN**. Older notes carry "read the corrections first" banners — trust the corrections/footers and review-2 over body text. |
 | ESPHome | `hatch-rest-minimal.yaml` (boot+Wi-Fi+light) and `hatch-rest.yaml` (adds I2S audio) both validate AND compile on ESPHome 2026.7.4. Node `nursery-hatch`, DHCP-reserved 192.168.1.4. |
 | Tooling (laptop "cutter") | esptool 5.3.1, espefuse, esphome 2026.7.4, radare2 installed; user in `uucp` (serial OK without sudo). |
-| Bench | **NOT STARTED.** No UART wires soldered, no eFuse read, no flash backup. |
+| Bench | **IN PROGRESS (2026-10-01).** FT232 on /dev/ttyUSB0 works; TXD0 wire confirmed (full UART boot log captured, real partition table in `notes/flash-layout-nvs.md`). IO0 wire was first soldered to pin 20 (NC) because an early diagram wrongly drew a WROOM-style bottom row — diagram corrected; IO0 must move to pin 25. RXD0 path not yet proven. No eFuse read or flash backup yet. |
 
 ## NEXT STEPS (in order) — this is the work for the next session
 1. Fill `wifi_ssid` / `wifi_password` in `secrets.yaml` (gitignored; api/ota keys already generated).
 2. Decide power (assembled unit on its 5 V/1 A jack is simplest) and set the YP-05 FT232RL adapter to **3.3 V**.
-3. (Visual pin diagram: `docs/wrover-solder-map.html`, also published at https://claude.ai/artifact/P4noRRFofUgivcjb7JZq4w.) Solder 4 wires to the WROVER-E module: **GND, TXD0 = pin 35 (→adapter RX), RXD0 = pin 34 (→adapter TX), IO0 = pin 25** (hold LOW at power-up for download mode; EN not needed).
+3. (Visual pin diagram: `docs/wrover-solder-map.html`, also published at https://claude.ai/artifact/P4noRRFofUgivcjb7JZq4w.) Solder 4 wires to the WROVER-E module (**19 pads per long side, NO bottom row**; right side counts 38 at the top down to 20 at the bottom): **GND, TXD0 = pin 35 (4th from top right, →adapter RX), RXD0 = pin 34 (5th from top right, →adapter TX), IO0 = pin 25 (6th from the BOTTOM on the right; the bottom three pads 20-22 are NC)** (hold LOW at power-up for download mode; EN not needed).
 4. `scripts/backup-and-gate.sh /dev/ttyUSB0` (use `VERIFY=1` for a second read+cmp): comms → MAC → **eFuse HARD GATE** → partition table → full 16 MB backup + sha256 → NVS dump. If the gate says STOP, stop and report.
 5. Copy the backup off-laptop. Then carve + read the bootloader (`notes/flashing-procedure.md` §3.5).
 6. `esphome run hatch-rest-minimal.yaml` → confirm boot, Wi-Fi at 192.168.1.4, light (test colour order at LOW brightness; expect to permute R/G/B).
