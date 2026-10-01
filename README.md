@@ -16,6 +16,8 @@
 - 2x5 header to base board — likely factory programming/UART port (Q9/Q10 auto-program transistors next to the ESP32 module)
 
 
+> **New session? Read [HANDOFF.md](HANDOFF.md) first** — current state, next steps, hard rules.
+
 ## START HERE (flashing day)
 1. `notes/flashing-procedure.md` — the runbook (power from the DC jack, IO0 low at power-up, eFuse gate, backup first).
 2. `scripts/backup-and-gate.sh /dev/ttyUSB0` — comms → MAC → `espefuse summary` (HARD STOP if secure-boot/flash-enc) → full 16 MB backup + sha256. Copy the backup off-laptop before flashing.
