@@ -180,3 +180,18 @@ Stored in `nvs` partition → namespace `NVSC` → **plaintext strings** `WFS`/`
 - Whether flash / NVS encryption is enabled (eFuse check).
 - What fn 0x401d54e8 does exactly (AES-GCM-style encryption of enterprise creds is an inference).
 - Purpose of `NUL`, the second `ACTION` key, and `read_str(NVSC, …)` in fn 0x40120384.
+
+## REAL partition table — read from the UART boot log (2026-10-01, bench)
+Captured on UART0 @115200 at power-up (`dumps/uart-boot-stock-20261001.log`). ROM: `ets Jul 29 2019`, `rst:0x1 (POWERON_RESET), boot:0x12 (SPI_FAST_FLASH_BOOT)`. 2nd-stage bootloader: **ESP-IDF v3.3-rc-1-g7cfe779ca-dirty** (much older than the v5.5.4 app → the bootloader is original/custom and never OTA-updated). SPI 40 MHz DIO, 16 MB. Chip ESP32-D0WD, 8 MB PSRAM.
+
+| # | Label | Usage | Type | Sub | Offset | Length |
+|---|---|---|---|---|---|---|
+| 0 | nvs | WiFi data | 01 | 02 | 0x009000 | 0x014000 (80 KiB) |
+| 1 | otadata | OTA data | 01 | 00 | 0x01d000 | 0x002000 |
+| 2 | phy_init | RF data | 01 | 01 | 0x01f000 | 0x001000 |
+| 3 | factory | **test app** | 00 | 20 | 0x020000 | 0x1e0000 |
+| 4 | ota_0 | OTA app | 00 | 10 | 0x200000 | 0x300000 |
+| 5 | ota_1 | OTA app | 00 | 11 | 0x500000 | 0x300000 |
+| 6 | samples | data | 01 | ff | 0x800000 | 0x800000 |
+
+`boot: Loaded app from partition at offset 0x200000` → the live app is in **ota_0**. This confirms the static findings (factory = subtype 0x20 TEST, two OTA slots, samples @0x800000) and corrects one guess: **nvs is 0x14000 long, not 0x6000**. The bootloader printed no secure-boot or flash-encryption lines and read a plaintext table (consistent with both being off; the eFuse read is still the gate). After ~6 s the app stops logging on UART (it switches to the SD-card debug log).
