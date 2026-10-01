@@ -195,3 +195,19 @@ Captured on UART0 @115200 at power-up (`dumps/uart-boot-stock-20261001.log`). RO
 | 6 | samples | data | 01 | ff | 0x800000 | 0x800000 |
 
 `boot: Loaded app from partition at offset 0x200000` → the live app is in **ota_0**. This confirms the static findings (factory = subtype 0x20 TEST, two OTA slots, samples @0x800000) and corrects one guess: **nvs is 0x14000 long, not 0x6000**. The bootloader printed no secure-boot or flash-encryption lines and read a plaintext table (consistent with both being off; the eFuse read is still the gate). After ~6 s the app stops logging on UART (it switches to the SD-card debug log).
+
+## What the 16 MB dump actually contains (2026-10-01, `backups/stock-flash-16MB-20261001.bin`, sha256 `7318e4e6…5dbd68`)
+Validated offline: partition table identical to the UART boot log; every app image passes both its XOR checksum and its appended SHA-256.
+| Region | Content |
+|---|---|
+| bootloader @0x1000 | 23,088 B, ESP-IDF v3.3-rc-1, checksum+sha256 OK |
+| factory @0x20000 (subtype TEST) | project **`factory_boot`**, version **0.0.717**, IDF v3.3-rc-1, built Mar 30 2022 — the BLE recovery/firmware-upgrade app |
+| ota_0 @0x200000 (**active**, otadata seq 0x61) | project `riot`, **X.711.642-dirty**, IDF v5.5.4, built **Sep 17 2026** — i.e. the unit OTA-updated itself to 7.1.642 after our static analysis of 7.1.641 |
+| ota_1 @0x500000 (otadata seq 0x60) | project `riot`, X.711.641-dirty, built Sep 11 2026 — byte-length 2,412,112 = the image we analysed (`firmware/riot_DFU_7_1_641.bin`) |
+| nvs @0x9000 (0x14000) | populated; contains namespace `NVSC` and the keys `PEM`, `WFS` (carved to `backups/nvs-stock-20261001.bin`, SECRET) |
+Note: the pin map / RE was done on 7.1.641; the device now runs 7.1.642 (6 days newer). The previous slot still holds 7.1.641, so the analysed image is on the device too.
+
+## Bootloader recovery logic (from `dumps/bootloader.bin` strings)
+- Has IDF's **test-app boot** feature: `Detect a boot condition of the test firmware` / `Test firmware is not found in partition table` → a GPIO held at boot makes the bootloader start the TEST partition (`factory` = `factory_boot` 0.0.717).
+- Custom Hatch addition: `RTC key set - skipping bootloader check and entering app.` → matches the app's RTC_SLOW_MEM 'SKIP' magic (notes/recovery-reset.md).
+- IDF's **factory-reset** feature (the one that erases data partitions such as nvs) is **NOT compiled in** (no `Detect a condition of the factory reset` string). So the bootloader itself does not wipe NVS on the hold; whatever happens next is up to the `factory_boot` app (BLE GATT service + esp_ota write: "Firmware Upgrades Failed", "External flash download failure").

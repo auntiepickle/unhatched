@@ -39,37 +39,32 @@ echo "Gate OK: no flash-encryption / secure-boot detected. (Eyeball dumps/efuse-
 say "4. FULL 16 MB backup (SECRET — holds Wi-Fi creds + AWS cert/key; gitignored, never push)"
 OUT="backups/stock-flash-16MB-$(date +%Y%m%d).bin"
 [ -e "$OUT" ] && { echo "$OUT exists, refusing to overwrite"; exit 1; }
-esptool --port "$PORT" --baud 460800 read-flash 0 0x1000000 "$OUT" || { echo "!! read-flash failed"; exit 1; }
+esptool --port "$PORT" --after no-reset --baud 460800 read-flash 0 0x1000000 "$OUT" || { echo "!! read-flash failed"; exit 1; }
+python3 scripts/stub-baud-reset.py "$PORT" 460800   # the stub stays at 460800 otherwise and the next esptool call cannot sync
 sha256sum "$OUT" | tee -a dumps/sha256sums.txt
 ls -l "$OUT"
 if [ "${VERIFY:-0}" = "1" ]; then
-  say "4b. VERIFY: second full read + cmp (≈6 min)"
-  esptool --port "$PORT" --baud 460800 read-flash 0 0x1000000 "$OUT.verify" && cmp "$OUT" "$OUT.verify" && { echo "VERIFY OK — two independent reads identical"; rm -f "$OUT.verify"; } || { echo "!! VERIFY MISMATCH — do not trust this backup; re-run"; exit 3; }
+  say "4b. VERIFY: second full read + cmp"
+  if esptool --port "$PORT" --after no-reset --baud 460800 read-flash 0 0x1000000 "$OUT.verify"; then
+    python3 scripts/stub-baud-reset.py "$PORT" 460800
+    if cmp "$OUT" "$OUT.verify"; then echo "VERIFY OK — two independent reads identical"; rm -f "$OUT.verify"
+    else echo "!! VERIFY MISMATCH — the two reads differ; do not trust this backup"; exit 3; fi
+  else echo "!! second read FAILED to run (comms), backup itself is unverified — fix comms and re-run the verify"; exit 4; fi
 fi
-# Partition table (real offsets live HERE, not in the OTA image) -> parse -> dump NVS at its REAL offset.
-esptool --port "$PORT" read-flash 0x8000 0xc00 dumps/parttable.bin
-python3 - <<'PY' | tee dumps/partitions.txt
-import struct
-d=open('dumps/parttable.bin','rb').read()
-print(f"{'label':<16} {'type':>4} {'sub':>4} {'offset':>10} {'size':>10}")
-nvs=None
-for i in range(0,len(d),32):
+# Partition table + NVS: carved from the image just read (no extra serial traffic).
+python3 - "$OUT" <<'PY' | tee dumps/partitions.txt
+import struct, sys, time
+d=open(sys.argv[1],'rb').read()
+print(f"{'label':<11} type sub   offset     size")
+for i in range(0x8000,0x8c00,32):
     e=d[i:i+32]
     if e[:2]!=b'\xaa\x50': break
-    t,st,off,sz=e[2],e[3],struct.unpack_from('<I',e,4)[0],struct.unpack_from('<I',e,8)[0]
-    lab=e[12:28].split(b'\0')[0].decode(errors='replace')
-    print(f"{lab:<16} {t:>4} {st:>4} {off:>#10x} {sz:>#10x}")
-    if t==1 and st==2 and nvs is None: nvs=(off,sz,lab)   # data/nvs
-if nvs: print(f"NVS -> {nvs[2]} @ {nvs[0]:#x} size {nvs[1]:#x}")
-open('dumps/.nvs_range','w').write(f"{nvs[0]:#x} {nvs[1]:#x}" if nvs else "")
+    lab=e[12:28].split(b'\0')[0].decode(errors='replace'); t,st=e[2],e[3]; off,sz=struct.unpack_from('<II',e,4)
+    print(f"{lab:<11} {t:02x}   {st:02x}   {off:#08x}   {sz:#08x}")
+    if t==1 and st==2:
+        open(f"backups/nvs-stock-{time.strftime('%Y%m%d')}.bin",'wb').write(d[off:off+sz]); print(f"# NVS carved from {off:#x}+{sz:#x} (SECRET)")
+open('dumps/bootloader.bin','wb').write(d[0x1000:0x8000])
 PY
-read -r NVS_OFF NVS_SZ < dumps/.nvs_range 2>/dev/null || true
-if [ -n "${NVS_OFF:-}" ]; then
-  esptool --port "$PORT" read-flash "$NVS_OFF" "$NVS_SZ" "backups/nvs-stock-$(date +%Y%m%d).bin" && echo "(NVS dumped from its real offset $NVS_OFF — SECRET: Wi-Fi creds / cert material)"
-else
-  echo "(no data/nvs partition found in table — see dumps/partitions.txt)"
-fi
-rm -f dumps/.nvs_range
 echo
 echo "NEXT: copy $OUT off-laptop, THEN flash ESPHome:  esphome run hatch-rest.yaml"
 echo "Rollback if needed:  esptool --port $PORT write-flash 0 $OUT"

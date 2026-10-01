@@ -14,7 +14,7 @@ De-cloud Chris's nursery **Hatch Rest 2nd gen** (model HBREST2, ESP32-WROVER-E, 
 | Validation | Adversarial audit (`notes/audit.md`) + independent blind review (`notes/review-2.md`): **CLEAN**. Older notes carry "read the corrections first" banners — trust the corrections/footers and review-2 over body text. |
 | ESPHome | `hatch-rest-minimal.yaml` (boot+Wi-Fi+light) and `hatch-rest.yaml` (adds I2S audio) both validate AND compile on ESPHome 2026.7.4. Node `nursery-hatch`, DHCP-reserved 192.168.1.4. |
 | Tooling (laptop "cutter") | esptool 5.3.1, espefuse, esphome 2026.7.4, radare2 installed; user in `uucp` (serial OK without sudo). |
-| Bench | **IN PROGRESS (2026-10-01).** UART wired and working both ways (FT232 on /dev/ttyUSB0; TXD0 pin 35, RXD0 pin 34, IO0 pin 25 = 6th pad from the bottom right). Download mode confirmed (`boot:0x0 DOWNLOAD_BOOT`). Chip: ESP32-D0WD-V3 rev 3.0, MAC 34:94:54:4f:22:28. **eFuse gate PASSED**: FLASH_CRYPT_CNT=0, ABS_DONE_0/1=False, UART_DOWNLOAD_DIS=False, RD_DIS/WR_DIS=0 (`dumps/efuse-summary.txt`). Full 16 MB backup: see the README log for status. |
+| Bench | **IN PROGRESS (2026-10-01).** UART wired and working both ways (FT232 on /dev/ttyUSB0; TXD0 pin 35, RXD0 pin 34, IO0 pin 25 = 6th pad from the bottom right). Download mode confirmed (`boot:0x0 DOWNLOAD_BOOT`). Chip: ESP32-D0WD-V3 rev 3.0, MAC 34:94:54:4f:22:28. **eFuse gate PASSED**: FLASH_CRYPT_CNT=0, ABS_DONE_0/1=False, UART_DOWNLOAD_DIS=False, RD_DIS/WR_DIS=0 (`dumps/efuse-summary.txt`). **Full 16 MB backup TAKEN and validated offline** (`backups/stock-flash-16MB-20261001.bin`; all four app images pass checksum+SHA-256; NVS carved to `backups/nvs-stock-20261001.bin`). Device firmware is now 7.1.642 (ota_0), 7.1.641 in ota_1. Second-read byte comparison + off-laptop copy: see README log. NOTHING has been written to the device yet. |
 
 ## NEXT STEPS (in order) — this is the work for the next session
 1. Fill `wifi_ssid` / `wifi_password` in `secrets.yaml` (gitignored; api/ota keys already generated).
@@ -30,7 +30,8 @@ Full detail: `notes/flashing-procedure.md` (the runbook) and README "START HERE"
 ## Hard rules
 - **Backup before any write.** The 16 MB dump holds Wi-Fi creds + the AWS device cert/key (NVS `NVSC`: PEM/PRV/PUB, WFS/WFP) and is the only rollback to stock cloud. Rollback = write the FULL image back.
 - **eFuse gate is a hard stop**: if FLASH_CRYPT_CNT ≠ 0 or ABS_DONE_0/1 = True, do not flash. (Non-zero BLK3 is benign.)
-- **Never hold the "two arrows"/connect button (GPIO36) while applying power** — that's the custom bootloader's recovery reset (may wipe NVS) until the bootloader has been read.
+- **Don't hold the "two arrows"/connect button (GPIO36) while applying power** — it makes the bootloader boot the `factory_boot` BLE recovery app. The bootloader itself does not erase NVS (factory-reset feature not compiled in), but what the recovery app does is not analysed.
+- **esptool gotcha:** after any command with `--baud 460800 --after no-reset` run `scripts/stub-baud-reset.py` or the next esptool call fails with "No serial data received".
 - **LED duty ceilings are stock limits**: R 50 %, G 37.5 %, B 25 %, W 25 %. Never raise `max_power`.
 - **Never commit or push**: `firmware/`, `backups/`, `analysis/`, `extracted/`, `secrets.yaml`, any `*.bin`/`*.img`. All are gitignored; audit `git ls-files` before pushing.
 - The original SD card and (until backed up) the device flash are irreplaceable: read-only unless Chris decides otherwise.
