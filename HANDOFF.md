@@ -14,7 +14,7 @@ De-cloud Chris's nursery **Hatch Rest 2nd gen** (model HBREST2, ESP32-WROVER-E, 
 | Validation | Adversarial audit (`notes/audit.md`) + independent blind review (`notes/review-2.md`): **CLEAN**. Older notes carry "read the corrections first" banners — trust the corrections/footers and review-2 over body text. |
 | ESPHome | `hatch-rest-minimal.yaml` (boot+Wi-Fi+light) and `hatch-rest.yaml` (adds I2S audio) both validate AND compile on ESPHome 2026.7.4. Node `nursery-hatch`, DHCP-reserved 192.168.1.4. |
 | Tooling (laptop "cutter") | esptool 5.3.1, espefuse, esphome 2026.7.4, radare2 installed; user in `uucp` (serial OK without sudo). |
-| Bench | **IN PROGRESS (2026-10-01).** FT232 on /dev/ttyUSB0 works; TXD0 wire confirmed (full UART boot log captured, real partition table in `notes/flash-layout-nvs.md`). IO0 wire was first soldered to pin 20 (NC) because an early diagram wrongly drew a WROOM-style bottom row — diagram corrected; IO0 must move to pin 25. RXD0 path not yet proven. No eFuse read or flash backup yet. |
+| Bench | **IN PROGRESS (2026-10-01).** UART wired and working both ways (FT232 on /dev/ttyUSB0; TXD0 pin 35, RXD0 pin 34, IO0 pin 25 = 6th pad from the bottom right). Download mode confirmed (`boot:0x0 DOWNLOAD_BOOT`). Chip: ESP32-D0WD-V3 rev 3.0, MAC 34:94:54:4f:22:28. **eFuse gate PASSED**: FLASH_CRYPT_CNT=0, ABS_DONE_0/1=False, UART_DOWNLOAD_DIS=False, RD_DIS/WR_DIS=0 (`dumps/efuse-summary.txt`). Full 16 MB backup: see the README log for status. |
 
 ## NEXT STEPS (in order) — this is the work for the next session
 1. Fill `wifi_ssid` / `wifi_password` in `secrets.yaml` (gitignored; api/ota keys already generated).
