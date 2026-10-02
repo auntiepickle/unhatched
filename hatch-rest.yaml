@@ -455,7 +455,12 @@ script:
       - delay: 3s
       - if:
           condition:
-            lambda: 'return !hatch_sd::player.playing;'
+            # Only drop the amp when NOTHING is using the speaker: not the SD loop, and not a
+            # media_player stream (a story/song/TTS). The stream path sets the Sound select to Off,
+            # which runs this script, so checking the SD player alone silenced a playing stream.
+            lambda: |-
+              return !hatch_sd::player.playing &&
+                     id(hatch_player).state == media_player::MEDIA_PLAYER_STATE_IDLE;
           then:
             - switch.turn_off: amp_enable
 
