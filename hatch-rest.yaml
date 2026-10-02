@@ -296,7 +296,7 @@ speaker:
     sample_rate: 48000           # default only; the driver follows each stream's rate
     # 44.1 kHz streams play at exactly half speed on this unit (measured 2026-10-01), with or without
     # the APLL; 32k and 48k are correct. Keep everything at 32k/48k until that is understood.
-    use_apll: true
+    # use_apll: true   # tried 2026-10-01: did not fix 44.1k and made audio scratchy -> off
     # `mono` = one channel, sent into BOTH slots, so it works whichever L/R
     # slot the amp is strapped to. Stock renders mono with slot_mask=RIGHT.
     channel: mono
