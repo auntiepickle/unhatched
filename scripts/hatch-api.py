@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Tiny ESPHome native-API helper for bench tests. Reads the noise key from secrets.yaml (never prints it).
-Usage: hatch-api.py list | light <r> <g> <b> <w> <brightness 0..1> [color_brightness 0..1] | off | switch <name-substr> on|off | play <url> | stop | volume <0..1>"""
+Usage: hatch-api.py list | light <r> <g> <b> <w> <brightness 0..1> [color_brightness 0..1] | off | switch <name-substr> on|off | play <url> | stop | volume <0..1> | select <name-substr> <option>"""
 import asyncio, re, sys, os
 from aioesphomeapi import APIClient
 HOST = os.environ.get('HATCH_HOST', '192.168.1.4')
@@ -28,6 +28,9 @@ async def main():
         elif cmd == 'stop': c.media_player_command(M.key, command=MediaPlayerCommand.STOP, announcement=True)
         else: c.media_player_command(M.key, volume=float(sys.argv[2]))
         await asyncio.sleep(0.7); print("sent:", ' '.join(sys.argv[1:]))
+    elif cmd == 'select':
+        S = next(e for e in ents if type(e).__name__ == 'SelectInfo' and sys.argv[2].lower() in e.name.lower())
+        c.select_command(S.key, sys.argv[3]); await asyncio.sleep(0.7); print("sent:", S.name, "->", sys.argv[3])
     elif cmd == 'switch':
         S = next(e for e in ents if type(e).__name__ == 'SwitchInfo' and sys.argv[2].lower() in e.name.lower())
         c.switch_command(S.key, sys.argv[3] == 'on'); await asyncio.sleep(0.5); print("sent:", S.name, sys.argv[3])

@@ -37,6 +37,8 @@ esphome:
   name: ${name}
   friendly_name: ${friendly_name}
   min_version: 2026.7.0
+  includes:
+    - hatch_sd.h                  # SD-card WAV loop player (stock tracks live on the card)
   on_boot:
     # Priority 900 = after the I2C buses (setup_priority::BUS = 1000) and
     # before outputs/switches/lights (setup_priority::HARDWARE = 800), so the
@@ -85,6 +87,13 @@ esphome:
             wr(0x05, 0x00);            // CONFIG_P1: OUT0-3 ALL outputs (stock; OUT1 SD-power & OUT3 ID_OUT driven low, not floating)
             wr(0x04, 0x1F);            // CONFIG_P0: OUT4-8 inputs (buttons), OUT9 output (stock)
             ESP_LOGI("aw9110b", "expander configured");
+    # SD card: power on via expander OUT1 (active-high), wait like stock (1 s), mount read-mostly.
+    - priority: 200
+      then:
+        - output.turn_on: aw_out1_sd_power
+        - delay: 1s
+        - lambda: |-
+            hatch_sd::mount();
 
 # -----------------------------------------------------------------------------
 # MCU: ESP32-WROVER-E, 16 MB GigaDevice flash, 8 MB PSRAM (board-inventory.md)
@@ -98,6 +107,12 @@ esp32:
   cpu_frequency: 240MHz          # audio decoding headroom
   framework:
     type: esp-idf                # required by i2s_audio speaker + speaker media_player
+    advanced:
+      include_builtin_idf_components: [fatfs, wear_levelling]   # ESPHome drops these by default; needed for the SD card
+    sdkconfig_options:
+      CONFIG_FATFS_LFN_NONE: n        # ESPHome defaults to no long-file-name support; must be switched off explicitly
+      CONFIG_FATFS_LFN_HEAP: y        # the stock tracks have long file names
+      CONFIG_FATFS_MAX_LFN: "255"
 
 psram:
   mode: quad                     # WROVER-E = quad-SPI ESP-PSRAM64H
@@ -213,6 +228,17 @@ output:
           if (id(i2c_bus0)->write(0x58, buf, 2) != i2c::ERROR_OK)
             ESP_LOGW("aw9110b", "OUT2 (amp enable) write failed");
 
+  # --- AW9110B OUT1: SD card power, ACTIVE HIGH (hardware-details.md)
+  - platform: template
+    id: aw_out1_sd_power
+    type: binary
+    write_action:
+      - lambda: |-
+          if (state) id(aw_out_p1) |= 0x02; else id(aw_out_p1) &= (uint8_t) ~0x02;
+          const uint8_t buf[2] = {0x03, id(aw_out_p1)};
+          if (id(i2c_bus0)->write(0x58, buf, 2) != i2c::ERROR_OK)
+            ESP_LOGW("aw9110b", "OUT1 (SD power) write failed");
+
 switch:
   # Exposed so both enables can be poked from HA during bring-up.
   - platform: output
@@ -292,9 +318,11 @@ media_player:
     # --- Amp enable sequencing (audio-init.md sec.4): OUT2 high before
     #     rendering, low ~3 s after playback stops (stock one-shot timer).
     on_announcement:
+      - select.set: { id: sd_sound, option: "Off" }
       - script.stop: amp_off_delayed
       - switch.turn_on: amp_enable
     on_play:
+      - select.set: { id: sd_sound, option: "Off" }
       - script.stop: amp_off_delayed
       - switch.turn_on: amp_enable
     on_pause:
@@ -548,6 +576,10 @@ time:
     timezone: America/Los_Angeles
 
 interval:
+  - interval: 10ms
+    then:
+      - lambda: |-
+          hatch_sd::player.pump(id(i2s_speaker));
   - interval: 50ms
     then:
       - lambda: |-
@@ -588,3 +620,34 @@ audio:
     flac:
     mp3:
     wav:
+
+# ===== SD-card sound loops (the stock tracks, lossless, no Wi-Fi needed) =========
+# Selecting a sound loops that WAV from the card until "Off". Volume = the speaker volume
+# (media player volume / the volume buttons). Starting a media_player stream switches this Off.
+select:
+  - platform: template
+    id: sd_sound
+    name: Sound
+    optimistic: true
+    restore_value: false
+    initial_option: "Off"
+    options: ["Off", "Water", "White Noise", "Ocean", "Rain", "Wind", "Crickets", "Heartbeat", "Dryer", "Birds", "Brahms", "Twinkle", "Rock-a-bye"]
+    on_value:
+      - lambda: |-
+          static const std::map<std::string, std::string> FILES = {
+            {"Water", "002_waterstreamsmallclose16.wav"}, {"White Noise", "003_pinknoise16.wav"},
+            {"Ocean", "005_oceanwaves16.wav"}, {"Rain", "007_rain16.wav"}, {"Wind", "006_wind16.wav"},
+            {"Crickets", "010_crickets16.wav"}, {"Heartbeat", "001_heartbeat.wav"}, {"Dryer", "004_dryerclothes16.wav"},
+            {"Birds", "009_birdschorus16.wav"}, {"Brahms", "011_brahms16.wav"}, {"Twinkle", "013_twinkle16.wav"},
+            {"Rock-a-bye", "014_rockabye16.wav"}};
+          auto it = FILES.find(x);
+          if (it == FILES.end()) {                      // "Off"
+            hatch_sd::player.stop(id(i2s_speaker));
+            id(amp_off_delayed).execute();
+            return;
+          }
+          id(amp_off_delayed).stop();
+          id(amp_enable).turn_on();
+          if (!hatch_sd::player.start(id(i2s_speaker), "/sdcard/Rest_Sounds/WAV/" + it->second)) {
+            id(amp_off_delayed).execute();
+          }
