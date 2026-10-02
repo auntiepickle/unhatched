@@ -1,5 +1,5 @@
 # =============================================================================
-# Hatch Rest 2nd gen ("RIoT Main V1.5", HW v7.0.0) — ESPHome first-draft config
+# Hatch Rest 2nd gen ("RIoT Main V1.5", HW v7.0.0) — ESPHome config (v0.1.0-alpha.1)
 # =============================================================================
 # Target: ESPHome 2026.7.4 (the version installed via pacman). Every option
 # below was checked against that release's component schemas
@@ -13,13 +13,14 @@
 #   notes/flashing-procedure.md- backup + flash runbook (BACK UP STOCK FIRST)
 #   notes/hardware-details.md  - button<->expander pin map, LED topology (WIP)
 #
-# Scope of this first draft (must boot, must be useful):
+# What runs (all confirmed on hardware 2026-10-01):
 #   - Wi-Fi (+ AP fallback + captive portal), API, OTA, logger
 #   - RGBW light on the 4 LEDC channels + LED/boost enable (AW9110B OUT0)
 #   - I2S media_player (speaker platform) + amp enable (AW9110B OUT2) with the
 #     stock 3 s "linger" before the amp is switched off
-# Stretch items (buttons, TM1652 display, SD card, touch, Rest+ battery bus)
-# are present as COMMENTED sections at the bottom with the known pins.
+#   - SD-card loop playback of the stock tracks (hatch_sd.h, `Sound` select)
+#   - buttons, touch ring, TM1652 clock
+# Some older commented blocks further down are kept as reference only.
 #
 # secrets.yaml (create next to this file, never commit it):
 #   wifi_ssid: "..."
@@ -36,7 +37,10 @@ substitutions:
 esphome:
   name: ${name}
   friendly_name: ${friendly_name}
-  min_version: 2026.7.0
+  min_version: 2026.7.0          # tested only on 2026.7.4 (components/speaker is a patched copy of that release)
+  project:
+    name: hatch-rest-hack.hatch-rest-2nd-gen
+    version: "0.1.0-alpha.1"
   includes:
     - hatch_sd.h                  # SD-card WAV loop player (stock tracks live on the card)
   on_boot:
@@ -134,8 +138,8 @@ captive_portal:
 api:
   encryption:
     key: !secret api_encryption_key
-  # reboot_timeout defaults to 15min without an HA connection; set to 0s while
-  # bench-testing without Home Assistant if the reboots get in the way.
+  # Never reboot just because Home Assistant is away: a reboot stops the white noise.
+  reboot_timeout: 0s
 
 ota:
   - platform: esphome
@@ -334,17 +338,70 @@ media_player:
       - select.set: { id: sd_sound, option: "Off" }
       - script.stop: amp_off_delayed
       - switch.turn_on: amp_enable
+    # on_idle/on_pause also fire on every state publish (e.g. a volume change) while the
+    # player sits idle, so they must not touch the amp while the SD loop is using it.
     on_pause:
-      - script.execute: amp_off_delayed
+      - if:
+          condition:
+            lambda: 'return !hatch_sd::player.playing;'
+          then:
+            - script.execute: amp_off_delayed
     on_idle:
-      - script.execute: amp_off_delayed
+      - if:
+          condition:
+            lambda: 'return !hatch_sd::player.playing;'
+          then:
+            - script.execute: amp_off_delayed
 
 script:
+  - id: sd_takeover
+    mode: restart
+    parameters:
+      opt: string
+    then:
+      # A stream owns the speaker: stop it and wait for the pipeline to let go before the card takes over.
+      - if:
+          condition:
+            lambda: 'return opt != "Off" && id(hatch_player).state != media_player::MEDIA_PLAYER_STATE_IDLE;'
+          then:
+            - media_player.stop:
+                id: hatch_player
+                announcement: true
+            - wait_until:
+                condition:
+                  media_player.is_idle: hatch_player
+                timeout: 3s
+            - delay: 200ms
+      - lambda: |-
+          static const std::map<std::string, std::string> FILES = {
+            {"Water", "002_waterstreamsmallclose16.wav"}, {"White Noise", "003_pinknoise16.wav"},
+            {"Ocean", "005_oceanwaves16.wav"}, {"Rain", "007_rain16.wav"}, {"Wind", "006_wind16.wav"},
+            {"Crickets", "010_crickets16.wav"}, {"Heartbeat", "001_heartbeat.wav"}, {"Dryer", "004_dryerclothes16.wav"},
+            {"Birds", "009_birdschorus16.wav"}, {"Brahms", "011_brahms16.wav"}, {"Twinkle", "013_twinkle16.wav"},
+            {"Rock-a-bye", "014_rockabye16.wav"}};
+          auto it = FILES.find(opt);
+          if (it == FILES.end()) {                      // "Off"
+            hatch_sd::player.stop(id(i2s_speaker));
+            id(amp_off_delayed).execute();
+            return;
+          }
+          std::string path = "/sdcard/Rest_Sounds/WAV/" + it->second;
+          if (hatch_sd::player.playing && hatch_sd::player.path == path) return;   // already looping this track: no gap
+          id(amp_off_delayed).stop();
+          id(amp_enable).turn_on();
+          if (!hatch_sd::player.start(id(i2s_speaker), path)) {
+            // No card / file missing: be truthful so HA can fall back to streaming.
+            id(sd_sound).publish_state("Off");
+          }
   - id: amp_off_delayed
     mode: restart                # re-triggering restarts the 3 s countdown
     then:
       - delay: 3s
-      - switch.turn_off: amp_enable
+      - if:
+          condition:
+            lambda: 'return !hatch_sd::player.playing;'
+          then:
+            - switch.turn_off: amp_enable
 
 # =============================================================================
 # STRETCH SECTIONS - known pins, intentionally disabled in the first flash.
@@ -555,10 +612,17 @@ binary_sensor:
     id: btn_out8
     name: Brightness Down Button      # AW9110B OUT8 (confirmed)
     on_press:
-      - light.dim_relative:
-          id: hatch_light
-          relative_brightness: -10%
-          transition_length: 0.2s
+      # Below ~5 % switch off cleanly (float steps otherwise leave the light "on" at ~0 %).
+      - if:
+          condition:
+            lambda: 'return id(hatch_light).remote_values.get_brightness() < 0.15f;'
+          then:
+            - light.turn_off: hatch_light
+          else:
+            - light.dim_relative:
+                id: hatch_light
+                relative_brightness: -10%
+                transition_length: 0.2s
   - platform: template
     id: sd_playing
     name: SD Sound Playing            # true while a track is looping from the SD card (the media_player stays idle then)
@@ -603,6 +667,10 @@ interval:
     then:
       - lambda: |-
           hatch_sd::player.pump(id(i2s_speaker));
+          // The player stops itself on a read error (card pulled, bad sector): make the select and the amp follow.
+          if (!hatch_sd::player.playing && id(sd_sound).current_option() != "Off" && !id(sd_takeover).is_running()) {
+            id(sd_sound).make_call().set_option("Off").perform();
+          }
   - interval: 50ms
     then:
       - lambda: |-
@@ -657,35 +725,7 @@ select:
     initial_option: "Off"
     options: ["Off", "Water", "White Noise", "Ocean", "Rain", "Wind", "Crickets", "Heartbeat", "Dryer", "Birds", "Brahms", "Twinkle", "Rock-a-bye"]
     on_value:
-      # A stream owns the speaker: stop it and wait for the pipeline to let go before the card takes over.
-      - if:
-          condition:
-            lambda: 'return x != "Off" && id(hatch_player).state != media_player::MEDIA_PLAYER_STATE_IDLE;'
-          then:
-            - media_player.stop:
-                id: hatch_player
-                announcement: true
-            - wait_until:
-                condition:
-                  media_player.is_idle: hatch_player
-                timeout: 3s
-            - delay: 200ms
-      - lambda: |-
-          static const std::map<std::string, std::string> FILES = {
-            {"Water", "002_waterstreamsmallclose16.wav"}, {"White Noise", "003_pinknoise16.wav"},
-            {"Ocean", "005_oceanwaves16.wav"}, {"Rain", "007_rain16.wav"}, {"Wind", "006_wind16.wav"},
-            {"Crickets", "010_crickets16.wav"}, {"Heartbeat", "001_heartbeat.wav"}, {"Dryer", "004_dryerclothes16.wav"},
-            {"Birds", "009_birdschorus16.wav"}, {"Brahms", "011_brahms16.wav"}, {"Twinkle", "013_twinkle16.wav"},
-            {"Rock-a-bye", "014_rockabye16.wav"}};
-          auto it = FILES.find(x);
-          if (it == FILES.end()) {                      // "Off"
-            hatch_sd::player.stop(id(i2s_speaker));
-            id(amp_off_delayed).execute();
-            return;
-          }
-          id(amp_off_delayed).stop();
-          id(amp_enable).turn_on();
-          if (!hatch_sd::player.start(id(i2s_speaker), "/sdcard/Rest_Sounds/WAV/" + it->second)) {
-            // No card / file missing: be truthful so HA can fall back to streaming.
-            id(sd_sound).publish_state("Off");
-          }
+      # Runs as a restart-mode script so a newer selection always replaces one that is still waiting.
+      - script.execute:
+          id: sd_takeover
+          opt: !lambda 'return std::string(x.c_str());'

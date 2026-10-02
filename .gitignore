@@ -31,3 +31,4 @@ backups/
 analysis/
 __pycache__/
 *.pyc
+dumps/read-mac.txt

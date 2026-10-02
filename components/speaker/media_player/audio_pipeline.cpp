@@ -202,6 +202,14 @@ AudioPipelineState AudioPipeline::process_state() {
     // HATCH PATCH: only treat a running speaker as "our audio finishing" if this pipeline actually had
     // tasks. Otherwise something else sharing the speaker (hatch_sd) is misread as an announcement.
     bool had_tasks = this->read_task_.is_created() || this->decode_task_.is_created();
+    // HATCH PATCH: a stop that arrived with no tasks alive must not linger and cut the tail of the next stream;
+    // apply it now (stop a still-draining speaker) and forget it.
+    if (!had_tasks && this->hard_stop_) {
+      if (this->is_finishing_) {
+        this->speaker_->stop();
+      }
+      this->hard_stop_ = false;
+    }
     if (!this->is_playing_) {
       // The tasks have been stopped for two ``process_state`` calls in a row, so delete the tasks
       if (this->read_task_.is_created() || this->decode_task_.is_created()) {

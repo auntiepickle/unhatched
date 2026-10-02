@@ -40,12 +40,13 @@ struct Player {
   uint8_t buf[4096];
   size_t have = 0, off = 0;
   bool playing = false;
+  std::string path;                                  // track currently looping
   uint32_t loops = 0;
 
   void stop(esphome::speaker::Speaker *spk) {
     if (f) { fclose(f); f = nullptr; }
     if (playing) { spk->stop(); ESP_LOGI(TAG, "stopped"); }
-    playing = false; have = off = 0;
+    playing = false; have = off = 0; path.clear();
   }
 
   // Parse RIFF chunks (handles the JUNK/fact/bext chunks some stock files carry), then start looping.
@@ -57,10 +58,14 @@ struct Player {
     uint8_t h[12];
     if (fread(h, 1, 12, f) != 12 || memcmp(h, "RIFF", 4) != 0 || memcmp(h + 8, "WAVE", 4) != 0) { ESP_LOGE(TAG, "not a WAV: %s", path.c_str()); stop(spk); return false; }
     uint16_t fmt = 0, ch = 0, bits = 0; uint32_t rate = 0; bool got_fmt = false;
-    while (true) {
+    fseek(f, 0, SEEK_END); long fsize = ftell(f); fseek(f, 12, SEEK_SET);
+    for (int chunks = 0; ; chunks++) {
+      if (chunks > 32) { ESP_LOGE(TAG, "too many chunks"); stop(spk); return false; }
       uint8_t c[8];
       if (fread(c, 1, 8, f) != 8) { ESP_LOGE(TAG, "no data chunk"); stop(spk); return false; }
       uint32_t n = c[4] | (c[5] << 8) | (c[6] << 16) | ((uint32_t) c[7] << 24);
+      bool is_data = memcmp(c, "data", 4) == 0;
+      if (!is_data && (n > (uint32_t) fsize || (memcmp(c, "fmt ", 4) == 0 && n < 16))) { ESP_LOGE(TAG, "corrupt chunk size"); stop(spk); return false; }
       if (memcmp(c, "fmt ", 4) == 0) {
         uint8_t fb[16]; if (fread(fb, 1, 16, f) != 16) { stop(spk); return false; }
         fmt = fb[0] | (fb[1] << 8); ch = fb[2] | (fb[3] << 8); rate = fb[4] | (fb[5] << 8) | (fb[6] << 16) | ((uint32_t) fb[7] << 24); bits = fb[14] | (fb[15] << 8);
@@ -72,10 +77,12 @@ struct Player {
       }
     }
     if (!got_fmt || fmt != 1 || bits != 16 || ch < 1 || ch > 2) { ESP_LOGE(TAG, "unsupported WAV fmt=%u ch=%u bits=%u", fmt, ch, bits); stop(spk); return false; }
+    if (data_len <= 0 || data_len > fsize - data_start) data_len = fsize - data_start;   // truncated or streamed WAV: clamp to the file
     data_len -= data_len % (ch * 2);                 // whole frames only
+    if (data_len < ch * 2 || rate == 0) { ESP_LOGE(TAG, "empty or invalid WAV"); stop(spk); return false; }
     remaining = data_len; have = off = 0; loops = 0;
     spk->set_audio_stream_info(esphome::audio::AudioStreamInfo(bits, ch, rate));
-    playing = true;
+    playing = true; this->path = path;
     ESP_LOGI(TAG, "playing %s: %u Hz, %u ch, %ld bytes (%.1f s), looping", path.c_str(), (unsigned) rate, ch, data_len, data_len / (double) (rate * ch * 2));
     return true;
   }

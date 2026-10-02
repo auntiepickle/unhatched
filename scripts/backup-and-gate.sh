@@ -17,19 +17,19 @@ say "2. Base/STA MAC (expect 34:94:54:4F:22:28)"
 esptool --port "$PORT" read-mac | tee dumps/read-mac.txt
 
 say "3. eFuse summary -> dumps/efuse-summary.txt (HARD GATE)"
+set +e
 espefuse --port "$PORT" summary 2>&1 | tee dumps/efuse-summary.txt
+EFUSE_RC=${PIPESTATUS[0]}
+set -e
 GATE=0
-# Flash encryption: FLASH_CRYPT_CNT > 0 means enabled.
-if grep -Ei 'FLASH_CRYPT_CNT' dumps/efuse-summary.txt | grep -Eqv '= 0\b|= 0 R|Disable'; then
-  if grep -Ei 'FLASH_CRYPT_CNT.*= [1-9]' dumps/efuse-summary.txt >/dev/null; then echo "!! FLASH ENCRYPTION APPEARS ENABLED"; GATE=1; fi
-fi
-# Secure boot v1/v2: ABS_DONE_0 / ABS_DONE_1 True, or SECURE_BOOT_EN True.
-if grep -Ei 'ABS_DONE_0|ABS_DONE_1|SECURE_BOOT_EN' dumps/efuse-summary.txt | grep -Eiq 'True|= 1\b'; then
-  echo "!! SECURE BOOT APPEARS ENABLED"; GATE=1
-fi
+# The gate FAILS CLOSED: every "safe" value must be positively present in the summary.
+if [ "$EFUSE_RC" -ne 0 ]; then echo "!! espefuse failed (exit $EFUSE_RC)"; GATE=1; fi
+grep -Eq 'FLASH_CRYPT_CNT .*= 0 ' dumps/efuse-summary.txt || { echo "!! FLASH_CRYPT_CNT is not provably 0 (flash encryption?)"; GATE=1; }
+grep -Eq 'ABS_DONE_0 .*= False ' dumps/efuse-summary.txt || { echo "!! ABS_DONE_0 is not provably False (secure boot v1?)"; GATE=1; }
+grep -Eq 'ABS_DONE_1 .*= False ' dumps/efuse-summary.txt || { echo "!! ABS_DONE_1 is not provably False (secure boot v2?)"; GATE=1; }
 if [ "$GATE" -ne 0 ]; then
   echo; echo "############################################################"
-  echo "STOP. flash-encryption or secure-boot looks ENABLED."
+  echo "STOP. flash-encryption / secure-boot is enabled or could not be ruled out."
   echo "Do NOT flash ESPHome. Review dumps/efuse-summary.txt and report."
   echo "############################################################"
   exit 2
