@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Tiny ESPHome native-API helper for bench tests. Reads the noise key from secrets.yaml (never prints it).
-Usage: hatch-api.py list | light <r> <g> <b> <w> <brightness 0..1> | off | switch <name-substr> on|off"""
+Usage: hatch-api.py list | light <r> <g> <b> <w> <brightness 0..1> [color_brightness 0..1] | off | switch <name-substr> on|off"""
 import asyncio, re, sys, os
 from aioesphomeapi import APIClient
 HOST = os.environ.get('HATCH_HOST', '192.168.1.4')
@@ -18,7 +18,8 @@ async def main():
         if cmd == 'off': c.light_command(L.key, state=False)
         else:
             r, g, b, w, br = map(float, sys.argv[2:7])
-            c.light_command(L.key, state=True, brightness=br, rgb=(r, g, b), white=w, transition_length=0.2)
+            cb = float(sys.argv[7]) if len(sys.argv) > 7 else (0.0 if (r, g, b) == (0, 0, 0) else 1.0)  # colour LEDs off for white-only
+            c.light_command(L.key, state=True, brightness=br, rgb=(r, g, b) if cb else (1, 1, 1), white=w, color_brightness=cb, transition_length=0.2)
         await asyncio.sleep(0.5); print("sent:", ' '.join(sys.argv[1:]))
     elif cmd == 'switch':
         S = next(e for e in ents if type(e).__name__ == 'SwitchInfo' and sys.argv[2].lower() in e.name.lower())
