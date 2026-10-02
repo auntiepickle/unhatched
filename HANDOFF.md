@@ -20,6 +20,8 @@ De-cloud Chris's nursery **Hatch Rest 2nd gen** (model HBREST2, ESP32-WROVER-E, 
 
 **KNOWN BUG (2026-10-01 19:00): 44.1 kHz audio plays at half speed** (32k and 48k fine; measured, see README). Until fixed, feed only 32k/48k audio (re-encode: `ffmpeg -ac 1 -ar 32000`). Media player format is now 48000 so HA streams are fine; `use_apll: true` did NOT fix direct 44.1k (still open).
 
+**Audio recipe (confirmed by ear):** prepare music with `scripts/prep-audio.sh` (48 kHz 16-bit mono FLAC, HPF 150 Hz, ~-5 dB peak). Never 44.1 kHz, never `use_apll`. Device = tag `known-good-clock` (adds `Clock Display` switch; HA turns it off at bedtime, on at 06:00).
+
 ## NEXT STEPS (in order) — this is the work for the next session
 0. (State 2026-10-01 evening: steps 2-5 below are DONE — wires on, eFuse gate passed, backup verified and stored in two places. Remaining: step 1, then step 6 with Chris's explicit go.)
 1. Fill `wifi_ssid` / `wifi_password` in `secrets.yaml` (gitignored; api/ota keys already generated).
