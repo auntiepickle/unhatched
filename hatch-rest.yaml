@@ -81,7 +81,7 @@ esphome:
             wr(0x07, 0x0F);            // INT_P1 masked
             id(aw_out_p1) = 0x00;      // shadow of OUTPUT_P1: OUT0..3 all LOW (amp off, LED enable off)
             wr(0x03, id(aw_out_p1));   // OUTPUT_P1 = 0   (stock drives OUT0-3 low at init)
-            wr(0x02, 0x00);            // OUTPUT_P0 = 0   (OUT9 touch-enable low, like stock)
+            wr(0x02, 0x20);            // OUTPUT_P0: OUT9 HIGH = touch IC (SGL8022K) enabled; buttons OUT4-8 are inputs
             wr(0x05, 0x00);            // CONFIG_P1: OUT0-3 ALL outputs (stock; OUT1 SD-power & OUT3 ID_OUT driven low, not floating)
             wr(0x04, 0x1F);            // CONFIG_P0: OUT4-8 inputs (buttons), OUT9 output (stock)
             ESP_LOGI("aw9110b", "expander configured");
@@ -468,3 +468,86 @@ script:
 # GPIO39  ADC1_CH3 second analog sense (meaning unknown)
 # GPIO36  "CONNECT" input (base/charger detect?), floating input-only pad
 # GPIO32  probed at boot / driven low at power-off; role unknown
+
+# ===== ACTIVE: buttons, touch, clock (added on the bench 2026-10-01) ============
+# Buttons: AW9110B inputs OUT4-8 (P0 bits 0-4, active-low), polled like stock (stock: 30 ms).
+# Neutral names until the physical mapping is confirmed by pressing each one.
+binary_sensor:
+  - platform: template
+    id: btn_out4
+    name: Button OUT4
+  - platform: template
+    id: btn_out5
+    name: Button OUT5
+  - platform: template
+    id: btn_out6
+    name: Button OUT6
+  - platform: template
+    id: btn_out7
+    name: Button OUT7
+  - platform: template
+    id: btn_out8
+    name: Button OUT8
+  - platform: gpio
+    id: btn_connect
+    name: Connect Button            # "two arrows" button, GPIO36, active-low, input-only pin
+    pin:
+      number: GPIO36
+      mode: input
+      inverted: true
+  - platform: gpio
+    id: touch_ring
+    name: Touch Ring                # SGL8022K output, active-high, stock uses pull-down (needs OUT9 high)
+    pin:
+      number: GPIO33
+      mode:
+        input: true
+        pulldown: true
+
+# Clock: TM1652 on UART1 TX GPIO27, 19200 8O1 (notes/tm1652-display.md).
+uart:
+  - id: clock_uart
+    tx_pin: GPIO27
+    baud_rate: 19200
+    data_bits: 8
+    parity: ODD
+    stop_bits: 1
+
+time:
+  - platform: sntp
+    id: sntp_time
+    timezone: America/Los_Angeles
+
+interval:
+  - interval: 50ms
+    then:
+      - lambda: |-
+          uint8_t reg = 0x00, p0 = 0xFF;
+          if (id(i2c_bus0)->write_readv(0x58, &reg, 1, &p0, 1) != i2c::ERROR_OK) return;
+          id(btn_out4).publish_state(!(p0 & 0x01));
+          id(btn_out5).publish_state(!(p0 & 0x02));
+          id(btn_out6).publish_state(!(p0 & 0x04));
+          id(btn_out7).publish_state(!(p0 & 0x08));
+          id(btn_out8).publish_state(!(p0 & 0x10));
+  - interval: 1s
+    then:
+      - lambda: |-
+          // TM1652 frames: 0x08 + 4 seven-segment bytes + GRID5 (bit0 = colon); 0x18 + brightness byte.
+          static const uint8_t F[10] = {0x3F,0x06,0x5B,0x4F,0x66,0x6D,0x7D,0x07,0x7F,0x6F};
+          static uint8_t last[6] = {0}; static uint32_t n = 0;
+          if (n == 0) {                       // first run: set brightness (mid table value), like stock's 0x18 frame
+            const uint8_t br[2] = {0x18, 0xAE};
+            id(clock_uart).write_array(br, 2); id(clock_uart).flush(); delay(10);
+          }
+          uint8_t fr[6] = {0x08, 0x40, 0x40, 0x40, 0x40, 0x00};   // "----" until the time is valid (stock does the same)
+          auto t = id(sntp_time).now();
+          if (t.is_valid()) {
+            int h = t.hour % 12; if (h == 0) h = 12;
+            fr[1] = h >= 10 ? F[h / 10] : 0x00;                    // blank leading zero, like stock
+            fr[2] = F[h % 10]; fr[3] = F[t.minute / 10]; fr[4] = F[t.minute % 10];
+            fr[5] = 0x01;                                          // colon on
+          }
+          if (memcmp(fr, last, 6) != 0 || (n % 10) == 0) {         // send on change, refresh every 10 s
+            id(clock_uart).write_array(fr, 6); id(clock_uart).flush(); memcpy(last, fr, 6);
+          }
+          n++;
