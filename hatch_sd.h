@@ -23,29 +23,28 @@ static volatile uint16_t peak[N];
 static volatile uint32_t head = 0;            // written by the audio producer
 static uint32_t tail = 0;                     // read by the light effect (main loop)
 static volatile uint32_t delay_ms = 1000;     // speaker buffer_duration
-static uint32_t acc_peak = 0, acc_start = 0;
+static uint32_t acc_sum = 0, acc_n = 0, acc_start = 0;   // mean |sample| over ~20 ms: far steadier than the peak
 
 inline void push(const uint8_t *data, size_t len, uint8_t channels) {
   const int16_t *s = (const int16_t *) data; size_t n = len / 2;
-  uint32_t p = acc_peak;
-  for (size_t i = 0; i < n; i += 4) { int v = s[i]; if (v < 0) v = -v; if ((uint32_t) v > p) p = v; }
+  for (size_t i = 0; i < n; i += 4) { int v = s[i]; if (v < 0) v = -v; acc_sum += (uint32_t) v; acc_n++; }
   uint32_t now = esphome::millis();
   if (acc_start == 0) acc_start = now;
-  acc_peak = p;
-  if (now - acc_start >= 20) {
+  if (now - acc_start >= 20 && acc_n > 0) {
+    uint32_t p = acc_sum / acc_n;
     uint32_t h = head % N;
     due_ms[h] = now + delay_ms; peak[h] = (uint16_t) (p > 32767 ? 32767 : p);
-    head = head + 1; acc_peak = 0; acc_start = now;
+    head = head + 1; acc_sum = 0; acc_n = 0; acc_start = now;
   }
 }
 
-// Peak (0..1) of the audio that is coming out of the speaker now; decays to 0 when nothing plays.
+// Level (mean |sample|, 0..1) of the audio that is coming out of the speaker now; decays to 0 when nothing plays.
 inline float current() {
   static float lvl = 0; static uint32_t last = 0;
   uint32_t now = esphome::millis(); float got = -1;
   if (head - tail > (uint32_t) N) tail = head - N;
-  while (tail != head && (int32_t) (now - due_ms[tail % N]) >= 0) { float v = peak[tail % N] / 32767.0f; if (v > got) got = v; tail++; }
-  if (got >= 0) { lvl = got; last = now; } else if (now - last > 150) { lvl *= 0.8f; }
+  while (tail != head && (int32_t) (now - due_ms[tail % N]) >= 0) { got = peak[tail % N] / 32767.0f; tail++; }
+  if (got >= 0) { lvl = got; last = now; } else if (now - last > 300) { lvl *= 0.95f; }
   return lvl;
 }
 }  // namespace hatch_level
@@ -88,6 +87,17 @@ struct Player {
   bool fading_out = false, fade_done = false, draining = false; uint32_t drain_since = 0;
   std::string next_path;                             // track to start once the fade-out has drained
   static constexpr float FADE_S = 1.5f;
+  // Stock playback gain (notes/stock-audio-analysis.md): the built-in files are peak-normalised to 0 dBFS and
+  // the stock firmware plays mono files at 50 % and stereo at 64 %, with extra cuts for the loudest/bassiest
+  // tracks, so that all tracks sit at a similar loudness and nothing above about -6 dBFS reaches the amp.
+  float track_gain = 0.5f;
+  static float stock_gain(const std::string &p, uint16_t ch) {
+    float g = ch == 1 ? 0.50f : 0.64f;
+    static const struct { const char *name; float pct; } OVERRIDES[] = {
+        {"003_pinknoise16.wav", 0.50f}, {"004_dryerclothes16.wav", 0.70f}, {"001_heartbeat.wav", 0.55f}, {"Thunderstorm_20210412.wav", 0.70f}};
+    for (const auto &o : OVERRIDES) if (p.size() >= strlen(o.name) && p.compare(p.size() - strlen(o.name), strlen(o.name), o.name) == 0) g *= o.pct;
+    return g;
+  }
 
   void stop(esphome::speaker::Speaker *spk) {
     if (f) { fclose(f); f = nullptr; }
@@ -129,7 +139,7 @@ struct Player {
     if (data_len < ch * 2 || rate == 0) { ESP_LOGE(TAG, "empty or invalid WAV"); stop(spk); return false; }
     remaining = data_len; have = off = 0; loops = 0;
     spk->set_audio_stream_info(esphome::audio::AudioStreamInfo(bits, ch, rate));
-    playing = true; this->path = path; rate_ = rate; ch_ = ch; gain = 0.0f;
+    playing = true; this->path = path; rate_ = rate; ch_ = ch; gain = 0.0f; track_gain = stock_gain(path, ch);
     ESP_LOGI(TAG, "playing %s: %u Hz, %u ch, %ld bytes (%.1f s), looping", path.c_str(), (unsigned) rate, ch, data_len, data_len / (double) (rate * ch * 2));
     return true;
   }
@@ -169,16 +179,21 @@ struct Player {
         if (have == 0) { ESP_LOGE(TAG, "read error, stopping"); stop(spk); return; }
         remaining -= (long) have;
         // Gain ramp (per sample, so there are no steps): towards 1 normally, towards 0 while fading out.
-        if (gain < 1.0f || fading_out) {
+        {
           int16_t *s = (int16_t *) buf; size_t n = have / 2;
-          const float step = 1.0f / (FADE_S * (float) rate_ * (float) ch_);
-          for (size_t k = 0; k < n; k++) {
-            gain += fading_out ? -step : step;
-            if (gain > 1.0f) gain = 1.0f;
-            if (gain < 0.0f) gain = 0.0f;
-            s[k] = (int16_t) ((float) s[k] * gain);
+          if (gain < 1.0f || fading_out) {
+            const float step = 1.0f / (FADE_S * (float) rate_ * (float) ch_);
+            for (size_t k = 0; k < n; k++) {
+              gain += fading_out ? -step : step;
+              if (gain > 1.0f) gain = 1.0f;
+              if (gain < 0.0f) gain = 0.0f;
+              s[k] = (int16_t) ((float) s[k] * gain * track_gain);
+            }
+            if (fading_out && gain <= 0.0f) fade_done = true;
+          } else {
+            const int32_t q = (int32_t) (track_gain * 32768.0f);       // steady state: fixed-point, no float per sample
+            for (size_t k = 0; k < n; k++) s[k] = (int16_t) (((int32_t) s[k] * q) >> 15);
           }
-          if (fading_out && gain <= 0.0f) fade_done = true;
         }
       }
       size_t w = spk->play(buf + off, have - off);

@@ -294,10 +294,10 @@ light:
       # brightness commands, the HA state and switching the effect off all behave normally.
       - lambda:
           name: Audio Reactive
-          update_interval: 30ms
+          update_interval: 20ms
           lambda: |-
-            static float env = 0, gain_ref = 0.25f;
-            if (initial_run) env = 0;
+            static float env = 0, env2 = 0, gain_ref = 0.05f;
+            if (initial_run) { env = 0.7f; env2 = 0.7f; }
             // Theme: each card sound has its own colour (r, g, b; all zero = warm white). Streams keep the current colour.
             struct Theme { const char *sound; float r, g, b; };
             static const Theme THEMES[] = {
@@ -317,13 +317,19 @@ light:
               }
             }
             float lvl = hatch_level::current();
-            if (lvl > gain_ref) gain_ref = lvl; else gain_ref = gain_ref * 0.9995f + 0.0005f * 0.1f;   // slow auto-gain
-            float x = gain_ref > 0.02f ? lvl / gain_ref : 0;
-            // Smoothing 0 = snappy ... 100 = very slow swell; Depth = how far the light dips below the set level.
+            if (lvl > gain_ref) gain_ref += (lvl - gain_ref) * 0.05f; else gain_ref += (0.01f - gain_ref) * 0.0003f;   // slow auto-gain
+            float x = gain_ref > 0.004f ? lvl / gain_ref : 0;
+            if (x > 1.0f) x = 1.0f;
+            // Smoothing 0 = snappy ... 100 = very slow swell (time constant ~0.05 s ... 3 s); Depth = how far the
+            // light dips below the set level. Two cascaded low-pass stages: no kinks, no sudden steps.
             float sm = id(reactive_smoothing).state / 100.0f, depth = id(reactive_depth).state / 100.0f;
-            float attack = 0.6f - 0.57f * sm, release = 0.12f - 0.11f * sm;
-            env = x > env ? env + (x - env) * attack : env + (x - env) * release;
-            float m = 1.0f - depth + depth * env;
+            float tau = 0.05f + 2.95f * sm * sm;
+            float a_up = 0.02f / (tau * 0.5f), a_down = 0.02f / tau;
+            if (a_up > 1.0f) a_up = 1.0f;
+            if (a_down > 1.0f) a_down = 1.0f;
+            env += (x - env) * (x > env ? a_up : a_down);
+            env2 += (env - env2) * (env > env2 ? a_up : a_down);
+            float m = 1.0f - depth + depth * env2;
             id(reactive_on) = true;
             id(hatch_out).set_modulation(m * m);          // squared: the driver's output is linear light, eyes are not
     on_turn_on:

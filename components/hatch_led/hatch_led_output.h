@@ -6,6 +6,7 @@
 #include "esphome/components/light/light_state.h"
 #include "esphome/components/output/float_output.h"
 #include "esphome/core/component.h"
+#include "esphome/core/helpers.h"
 
 // Drives the Hatch Rest's R/G/B/W LEDC channels the way the stock firmware does
 // (reverse-engineered, notes/stock-led-mapping.md):
@@ -20,7 +21,7 @@
 // 15 % look like stock's 1 % and crushed the weaker component of every mixed colour.
 namespace esphome::hatch_led {
 
-class HatchLightOutput final : public light::LightOutput {
+class HatchLightOutput final : public light::LightOutput, public Component {
  public:
   void set_red(output::FloatOutput *o) { this->red_ = o; }
   void set_green(output::FloatOutput *o) { this->green_ = o; }
@@ -50,11 +51,20 @@ class HatchLightOutput final : public light::LightOutput {
     }
     const bool with_blue = b > 0.0f;
     // Stock floors, in 1/65535 of the channel value (red and green are raised when blue is lit).
-    this->red_->set_level(this->map_(r, i, with_blue ? 333.0f : 203.0f));
-    this->green_->set_level(this->map_(g, i, with_blue ? 273.0f : 238.0f));
-    this->blue_->set_level(this->map_(b, i, 405.0f));
-    this->white_->set_level(this->map_(w, i, 355.0f));
+    this->target_[0] = this->map_(r, i, with_blue ? 333.0f : 203.0f);
+    this->target_[1] = this->map_(g, i, with_blue ? 273.0f : 238.0f);
+    this->target_[2] = this->map_(b, i, 405.0f);
+    this->target_[3] = this->map_(w, i, 355.0f);
+    this->apply_();
   }
+
+  // Low levels are only a few dozen duty steps of 4095, so one step is a visible jump (3-5 %). While any
+  // channel is that low, the loop runs continuously and alternates between the two neighbouring steps
+  // (first-order sigma-delta, far above flicker frequencies), which gives fractional steps and smooth dimming.
+  void loop() override {
+    if (this->dithering_) this->apply_();
+  }
+  float get_setup_priority() const override { return setup_priority::HARDWARE; }
 
   // Extra multiplier (0..1) on the light output, for effects that want to dim the LEDs without
   // touching the light's state (Audio Reactive). 1.0 = no change.
@@ -76,6 +86,37 @@ class HatchLightOutput final : public light::LightOutput {
     out *= this->modulation_;
     return out < lowest ? lowest : out;
   }
+
+  void apply_() {
+    output::FloatOutput *outs[4] = {this->red_, this->green_, this->blue_, this->white_};
+    bool need = false;
+    for (int c = 0; c < 4; c++) {
+      const float cap = outs[c]->get_max_power();     // stock scale factor; the output applies it
+      const float counts = this->target_[c] * cap * MAX_DUTY;
+      if (counts <= 0.0f || counts >= DITHER_BELOW || cap <= 0.0f) {
+        this->acc_[c] = 0.0f;
+        outs[c]->set_level(this->target_[c]);
+        continue;
+      }
+      need = true;
+      float n = floorf(counts);
+      this->acc_[c] += counts - n;
+      if (this->acc_[c] >= 1.0f) { this->acc_[c] -= 1.0f; n += 1.0f; }
+      float level = n / (cap * MAX_DUTY);             // pre-cap level that lands exactly on duty step n
+      outs[c]->set_level(level > 1.0f ? 1.0f : level);
+    }
+    if (need != this->dithering_) {
+      this->dithering_ = need;
+      if (need) this->high_freq_.start(); else this->high_freq_.stop();
+    }
+  }
+
+  static constexpr float MAX_DUTY = 4095.0f;          // 12-bit LEDC
+  static constexpr float DITHER_BELOW = 400.0f;       // above ~10 % duty one step is < 0.25 %: not visible
+  float target_[4] = {0, 0, 0, 0};
+  float acc_[4] = {0, 0, 0, 0};
+  bool dithering_{false};
+  HighFrequencyLoopRequester high_freq_;
 
   output::FloatOutput *red_{nullptr};
   output::FloatOutput *green_{nullptr};
