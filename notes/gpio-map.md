@@ -118,3 +118,6 @@ The firmware's "GPIOE" layer (`gpioe_get_device(0)` 0x401c5e70, `gpioe_set_level
 - **Stock LED duty ceilings** (fade helper 0x401392fc): R(5) = v>>5 → 50 %, G(18) = v*3>>7 → 37.5 %, B(19) = v>>6 → 25 %, W(4) = v>>6 → 25 % of 12-bit. ESPHome max_power set to exactly these.
 - Full app-level GPIO census: 0,1,3,2,4,5,12,13,14,15,18,19,21,22,23,25,26,27,32,33,34,35,36,39. No rmt/dac/touch_pad/spi/pcnt/twai/mcpwm/adc2/sdspi APIs in the image.
 - Colour→channel order (R/G/B) COULD NOT be verified statically (chain through fn 0x40139748 unresolved) — confirm on hardware at ≤25 % brightness.
+
+## CONFIRMED ON HARDWARE (2026-10-01, ESPHome light test)
+Colour→pin order verified by eye under ESPHome: **GPIO5 = red, GPIO18 = green, GPIO19 = blue, GPIO4 = warm-white** (the white LEDs are separate emitters from the RGB ones). AW9110B **OUT0 = LED power enable** confirmed (LEDs light only with it asserted). I2C0 scan under ESPHome: 0x58 (AW9110B) and 0x27 (DA213). Note: in ESPHome an `rgbw` light commanded with RGB = (0,0,0) and white = 1 lights the RGB LEDs too unless `color_brightness` is 0.
