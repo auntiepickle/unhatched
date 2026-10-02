@@ -6,6 +6,25 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.1.0-alpha.2] - 2026-10-01
+
+### Added
+- `hatch_led` light driver: the stock firmware's brightness mapping (curve on intensity only, linear colour,
+  per-channel floors). Low brightness levels are now visible and mixed colours keep their hue.
+- **Audio Reactive** light effect, themed per card sound, with live `Reactive Smoothing` / `Reactive Depth`.
+- Fades in the card player: sounds ramp in, and ramp out on Off or when switching tracks.
+- `Clock Display` switch.
+
+### Fixed
+- Amp switched off 3 s after any volume change or pause during card playback.
+- Reboot (and silence) after 15 min without a Home Assistant connection.
+- Media format declared as 48 kHz (44.1 kHz plays at half speed; still open).
+
+### Known issues
+- Fade-out to Off and track-to-track switching are untested on the unit.
+- Card tracks play 6-12 dB louder than the stock firmware played them (no per-file gain table yet).
+- Heartbeat (8 kHz) and Birds (16 kHz) are untested sample rates.
+
 ## [0.1.0-alpha.1] - 2026-10-01
 
 First alpha. ESPHome 2026.7.4 (ESP-IDF) on a Hatch Rest 2nd gen, flashed over UART after an eFuse check
