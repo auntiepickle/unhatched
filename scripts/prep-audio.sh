@@ -6,12 +6,18 @@
 #   scripts/prep-audio.sh "ytsearch1:Hop Little Bunnies song" bunnies
 #   scripts/prep-audio.sh some/file.mp3 name
 set -euo pipefail
+cd "$(dirname "$0")/.."
+[[ $# -eq 2 ]] || { echo "usage: scripts/prep-audio.sh <file | URL | ytsearch1:query> <name>"; exit 1; }
+mkdir -p extracted/sounds
 src="$1"; name="$2"; out="extracted/sounds/${name}.flac"
 if [[ ! -f "$src" ]]; then
   yt-dlp -q --no-playlist -f bestaudio -o "extracted/sounds/${name}_src.%(ext)s" "$src"
   src=$(ls extracted/sounds/${name}_src.* | head -1)
 fi
+# Soft start and a 4 s fade-out so the hand-over to the next sound (e.g. back to Water) is never abrupt.
+dur=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$src")
+fo=$(python3 -c "print(max(0.0, float('$dur') - 4.0))")
 ffmpeg -hide_banner -loglevel error -y -i "$src" \
-  -af "pan=mono|c0=0.5*c0+0.5*c1,highpass=f=150:poles=2,volume=-3dB,alimiter=limit=0.7:level=false" \
+  -af "pan=mono|c0=0.5*c0+0.5*c1,highpass=f=150:poles=2,volume=-3dB,alimiter=limit=0.7:level=false,afade=t=in:d=0.3,afade=t=out:st=${fo}:d=4" \
   -ar 48000 -sample_fmt s16 -c:a flac "$out"
 echo "$out  ->  scripts/hatch-api.py play http://192.168.1.46:8099/${name}.flac  (serve extracted/sounds on :8099)"
