@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+"""The Hatch "show": an endless random mix of songs with a joke and a silly line or phonics bit between them.
+Runs on the laptop and streams from the laptop's file server (python3 -m http.server 8099 in extracted/sounds).
+
+  scripts/hatch-show.py [--volume 0.9] [--preview 6]   start (--preview: first N s of each item, for testing) (Ctrl-C, or `touch /tmp/hatch-show.STOP`, to end)
+
+- Pools are re-scanned every round and shuffled; nothing repeats until a pool is used up, so new content shows up
+  automatically: themes/ (songs), jokes/call + jokes/qa (jokes), tts/silly_* (silly lines), learn/ (phonics).
+- Songs: own light colour (manifest colour_rgb), light effect Beat, display Bunny / Dance / Equalizer.
+  Zoboomafoo is sometimes the potty dub (dubs/), and song tags (tags/<song>_*) sometimes follow their song.
+- Speech (jokes, silly lines, tags): light effect Audio Reactive with little smoothing and the Talk face on the
+  display, so the light and the mouth move with the voice. Phonics: the letter/word on the display (Text).
+- Touch-ring gestures: double tap = skip, hold = pause / hold again = resume. Connect button = a toot.
+- Ends when a card sound is chosen or the stream is stopped from outside (HA / app); restores display and effect."""
+import argparse, asyncio, glob, json, os, random, re, subprocess, time
+from aioesphomeapi import APIClient, MediaPlayerCommand, MediaPlayerState
+REPO = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); SND = os.path.join(REPO, 'extracted', 'sounds')
+BASE = 'http://192.168.1.46:8099/'; STOP = '/tmp/hatch-show.STOP'
+POOLS = {'song': ['themes/*.flac'], 'joke': ['jokes/call/*.flac', 'jokes/qa/*.flac'], 'silly': ['tts/silly_*.flac'],
+         'learn': ['learn/*.flac']}
+DUBS = {'zoboomafoo': 'dubs/zoboomafoo_poo_*.flac'}
+# Display during a song: themed picks per song, otherwise any of the lively ones (Bunny is just one of many).
+SONG_DISPLAYS = ['Bunny', 'Dance', 'Equalizer', 'Twinkle', 'Fish', 'Snake', 'Pac-Man', 'Fireworks', 'Waves', 'Rain', 'Peekaboo']
+SONG_THEMED = {'moana': ['Waves', 'Fish'], 'little_mermaid': ['Fish', 'Waves'], 'snow_white': ['Twinkle', 'Peekaboo'],
+               'sleeping_beauty': ['Moon', 'Twinkle', 'Zzz'], 'cinderella': ['Twinkle', 'Fireworks'], 'aladdin': ['Fireworks', 'Twinkle'],
+               'pocahontas': ['Rain', 'Waves'], 'mulan': ['Fireworks', 'Dance'], 'beauty_beast': ['Dance', 'Twinkle'],
+               'peppa': ['Bunny', 'Rain'], 'zoboomafoo': ['Bunny', 'Dance'], 'tiny_chef': ['Pac-Man', 'Dance'], 'wallace': ['Snake', 'Equalizer']}
+_dur = {}
+def dur(p):
+    if p not in _dur:
+        _dur[p] = float(subprocess.check_output(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', os.path.join(SND, p)]))
+    return _dur[p]
+def files(globs): return sorted({os.path.relpath(p, SND) for g in globs for p in glob.glob(os.path.join(SND, g))})
+def stem(p): return os.path.splitext(os.path.basename(p))[0]
+def load_json(p, default):
+    try: return json.load(open(os.path.join(SND, p)))
+    except Exception: return default
+def log(*a): print(time.strftime('%H:%M:%S'), *a, flush=True)
+
+class Show:
+    def __init__(self, c, ents, vol, preview=0):
+        self.c, self.E, self.vol, self.preview = c, {e.name: e for e in ents}, vol, preview
+        self.mp = next(e for e in ents if type(e).__name__ == 'MediaPlayerInfo')
+        self.st, self.gestures, self.bags = {}, [], {k: [] for k in POOLS}
+        m = load_json('themes/manifest.json', {'items': []})
+        self.colour = {stem(i['file']): i.get('colour_rgb') for i in m.get('items', [])}
+        idx = load_json('learn/index.json', [])
+        self.learn = {os.path.basename(str(i.get('file', ''))): i.get('display') for i in (idx if isinstance(idx, list) else idx.get('items', []))}
+    def on_state(self, s):
+        if s.key == self.E['Gesture'].key and getattr(s, 'event_type', ''): self.gestures.append(s.event_type); log('gesture:', s.event_type)
+        self.st[s.key] = s
+    def state(self, name): s = self.st.get(self.E[name].key); return getattr(s, 'state', None)
+    def draw(self, kind):
+        if not self.bags[kind]: self.bags[kind] = files(POOLS[kind]); random.shuffle(self.bags[kind])
+        return self.bags[kind].pop() if self.bags[kind] else None
+    # --- looks -------------------------------------------------------------------------------------------------
+    def look_song(self, p):
+        rgb = next((v for k, v in self.colour.items() if v and k in p), None) or (1.0, 0.3, 0.55)
+        self.c.number_command(self.E['Reactive Depth'].key, 70)
+        self.c.light_command(self.E['Light'].key, state=True, rgb=tuple(rgb), color_brightness=1.0, white=0.0, effect='Beat', transition_length=1.5)
+        themed = next((v for k, v in SONG_THEMED.items() if k in p), [])
+        self.c.select_command(self.E['Display'].key, random.choice(themed if themed and random.random() < 0.7 else SONG_DISPLAYS))
+    def look_speech(self, text=None):
+        self.c.number_command(self.E['Reactive Smoothing'].key, 10)
+        self.c.light_command(self.E['Light'].key, state=True, effect='Audio Reactive')
+        if text: self.c.text_command(self.E['Display Text'].key, text); self.c.select_command(self.E['Display'].key, 'Text')
+        else: self.c.select_command(self.E['Display'].key, 'Talk')
+    # --- playback ----------------------------------------------------------------------------------------------
+    async def play(self, p):
+        """-> 'done' | 'skip' | 'stop'"""
+        log('play', p, f'({dur(p):.1f} s)')
+        self.c.media_player_command(self.mp.key, media_url=BASE + p, announcement=True)
+        t0, started = time.time(), False; self.gestures.clear()
+        while True:
+            await asyncio.sleep(0.2)
+            s = self.st.get(self.mp.key); playing = s is not None and s.state == MediaPlayerState.PLAYING
+            if playing: started = True
+            g = set(self.gestures); self.gestures.clear()
+            if 'double_tap' in g: log('skip'); return 'skip'
+            if 'toot' in g:
+                await self.play(random.choice(files(['sfx/toot_*.flac']))); return 'skip'
+            if 'hold' in g:
+                self.c.media_player_command(self.mp.key, command=MediaPlayerCommand.STOP, announcement=True)
+                log('paused: hold again to resume, double tap to skip')
+                while True:
+                    await asyncio.sleep(0.2)
+                    g = set(self.gestures); self.gestures.clear()
+                    if os.path.exists(STOP): return 'stop'
+                    if 'hold' in g: log('resume'); return await self.play(p)
+                    if 'double_tap' in g: return 'skip'
+            if self.preview and started and time.time() - t0 > self.preview:
+                self.c.media_player_command(self.mp.key, command=MediaPlayerCommand.STOP, announcement=True)
+                await asyncio.sleep(0.8); return 'done'
+            if started and not playing:
+                await asyncio.sleep(0.6)
+                if self.gestures: continue                      # a gesture stopped it; handle it on the next pass
+                break
+            if not started and time.time() - t0 > 8: log('did not start'); return 'skip'
+            if os.path.exists(STOP): log('STOP file'); return 'stop'
+            if self.state('Sound') not in (None, 'Off'): log('card sound chosen'); return 'stop'
+        if time.time() - t0 < dur(p) - 2.5: log('ended early: stopped from outside'); return 'stop'
+        await asyncio.sleep(0.3); return 'done'
+    async def run(self):
+        saved = {n: self.state(n) for n in ('Display', 'Reactive Smoothing')}
+        saved_fx = getattr(self.st.get(self.E['Light'].key), 'effect', 'None')
+        if self.vol > 0: self.c.media_player_command(self.mp.key, command=MediaPlayerCommand.UNMUTE)   # volume 0 mutes
+        self.c.media_player_command(self.mp.key, volume=self.vol)
+        try:
+            while True:
+                song = self.draw('song')
+                for k, g in DUBS.items():
+                    if k in song and random.random() < 0.4 and files([g]): song = random.choice(files([g]))
+                seq = [('song', song)]
+                # tags/<song key>_<n>.flac follow a song whose file name contains <song key> (moana_1 -> moana_how_far)
+                tags = [t for t in files(['tags/*.flac']) if stem(t).rsplit('_', 1)[0] in stem(song)]
+                if 'zoboomafoo' in song and 'dubs/' not in song: tags += files(['tts/little_poo.flac'])
+                if tags and random.random() < 0.6: seq.append(('speech', random.choice(tags)))
+                seq.append(('speech', self.draw('joke')))
+                if random.random() < 0.5 and self.learn: seq.append(('learn', self.draw('learn')))
+                else: seq.append(('speech', self.draw('silly')))
+                for kind, p in seq:
+                    if not p: continue
+                    if kind == 'song': self.look_song(p)
+                    elif kind == 'learn': self.look_speech(self.learn.get(os.path.basename(p)))
+                    else: self.look_speech()
+                    r = await self.play(p)
+                    if r == 'stop': return
+                    if r == 'skip' and kind == 'song': break
+        finally:
+            if saved['Display']: self.c.select_command(self.E['Display'].key, saved['Display'])
+            if saved['Reactive Smoothing'] is not None: self.c.number_command(self.E['Reactive Smoothing'].key, saved['Reactive Smoothing'])
+            self.c.light_command(self.E['Light'].key, effect=saved_fx or 'None')
+            await asyncio.sleep(0.5)
+
+async def main():
+    ap = argparse.ArgumentParser(); ap.add_argument('--volume', type=float, default=0.9)
+    ap.add_argument('--preview', type=float, default=0, help='testing: play only the first N seconds of each item')
+    a = ap.parse_args()
+    if os.path.exists(STOP): os.remove(STOP)
+    key = re.search(r'^api_encryption_key:\s*"?([^"\n]+)"?', open(os.path.join(REPO, 'secrets.yaml')).read(), re.M).group(1)
+    c = APIClient(os.environ.get('HATCH_HOST', '192.168.1.4'), 6053, None, noise_psk=key); await c.connect(login=True)
+    ents, _ = await c.list_entities_services(); show = Show(c, ents, a.volume, a.preview)
+    c.subscribe_states(show.on_state); await asyncio.sleep(1.5); show.gestures.clear()
+    try: await show.run()
+    finally: await c.disconnect()
+
+if __name__ == '__main__':
+    try: asyncio.run(main())
+    except KeyboardInterrupt: pass

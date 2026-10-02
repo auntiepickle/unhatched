@@ -17,34 +17,45 @@
 // pipeline (HATCH PATCH in components/speaker). The speaker buffers ~1 s, so levels are queued
 // with a due time and read back when the sound actually comes out.
 namespace hatch_level {
-static const int N = 128;                     // ring of (due time, peak) pairs, ~20 ms apart
+static const int N = 256;                     // ring of (due time, level, flux) entries, ~10 ms apart
 static volatile uint32_t due_ms[N];
 static volatile uint16_t peak[N];
+static volatile uint16_t flux_q[N];
 static volatile uint32_t head = 0;            // written by the audio producer
 static uint32_t tail = 0;                     // read by the light effect (main loop)
 static volatile uint32_t delay_ms = 1000;     // speaker buffer_duration
-static uint32_t acc_sum = 0, acc_n = 0, acc_start = 0;   // mean |sample| over ~20 ms: far steadier than the peak
+// Per ~10 ms block: mean |sample| (level, far steadier than the peak) and mean |x[i] - x[i-1]| (flux: the
+// first difference stresses attacks and highs, so drum hits stand out of vocals and bass for the Beat effect).
+static uint32_t acc_sum = 0, acc_flux = 0, acc_n = 0, acc_start = 0;
 
 inline void push(const uint8_t *data, size_t len, uint8_t channels) {
   const int16_t *s = (const int16_t *) data; size_t n = len / 2;
-  for (size_t i = 0; i < n; i += 4) { int v = s[i]; if (v < 0) v = -v; acc_sum += (uint32_t) v; acc_n++; }
+  for (size_t i = 1; i < n; i += 4) {
+    int v = s[i]; if (v < 0) v = -v; acc_sum += (uint32_t) v;
+    int d = s[i] - s[i - 1]; if (d < 0) d = -d; acc_flux += (uint32_t) d; acc_n++;
+  }
   uint32_t now = esphome::millis();
   if (acc_start == 0) acc_start = now;
-  if (now - acc_start >= 20 && acc_n > 0) {
-    uint32_t p = acc_sum / acc_n;
+  if (now - acc_start >= 10 && acc_n > 0) {
+    uint32_t p = acc_sum / acc_n, fx = acc_flux / acc_n;
     uint32_t h = head % N;
-    due_ms[h] = now + delay_ms; peak[h] = (uint16_t) (p > 32767 ? 32767 : p);
-    head = head + 1; acc_sum = 0; acc_n = 0; acc_start = now;
+    due_ms[h] = now + delay_ms; peak[h] = (uint16_t) (p > 32767 ? 32767 : p); flux_q[h] = (uint16_t) (fx > 65535 ? 65535 : fx);
+    head = head + 1; acc_sum = 0; acc_flux = 0; acc_n = 0; acc_start = now;
   }
 }
 
+static float flux_now = 0;                    // flux of the block due now; updated by current()
+
 // Level (mean |sample|, 0..1) of the audio that is coming out of the speaker now; decays to 0 when nothing plays.
+// Also refreshes flux_now. Call once per effect tick.
 inline float current() {
   static float lvl = 0; static uint32_t last = 0;
-  uint32_t now = esphome::millis(); float got = -1;
+  uint32_t now = esphome::millis(); float got = -1, gotf = 0;
   if (head - tail > (uint32_t) N) tail = head - N;
-  while (tail != head && (int32_t) (now - due_ms[tail % N]) >= 0) { got = peak[tail % N] / 32767.0f; tail++; }
-  if (got >= 0) { lvl = got; last = now; } else if (now - last > 300) { lvl *= 0.95f; }
+  while (tail != head && (int32_t) (now - due_ms[tail % N]) >= 0) {
+    got = peak[tail % N] / 32767.0f; float f = flux_q[tail % N] / 32767.0f; if (f > gotf) gotf = f; tail++;
+  }
+  if (got >= 0) { lvl = got; flux_now = gotf; last = now; } else if (now - last > 300) { lvl *= 0.95f; flux_now *= 0.95f; }
   return lvl;
 }
 }  // namespace hatch_level

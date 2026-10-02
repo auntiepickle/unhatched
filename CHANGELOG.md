@@ -6,6 +6,58 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.1.0-alpha.4] - 2026-10-02 (flashed, not tagged: waiting for Chris's test)
+
+### Added
+- **Beat** light effect. The light rests dimmed and flashes up on transients such as drum hits and claps. A hit
+  is spectral flux well above its own running average. Live settings: `Beat Sensitivity`, `Beat Decay`, and the
+  base level from `Reactive Depth`.
+- **Display** select, so the 4-digit display can show more than the time:
+  - `Clock`
+  - `Bunny`: a hopping bunny, one hop per beat
+  - `Ticker`: scrolls `Display Text`, with `Ticker Speed`
+  - `Text`: up to 4 still characters
+  - `Talk`: a face whose mouth moves with speech
+  - `Custom`: an AI-generated animation sent as text in `Display Art` (`scripts/ai-display-art.py`)
+  - 14 clock-art animations (`display_art.h`, previews in `docs/display-art.md`)
+
+  Animations obey `Clock Display`: off means blank.
+- Touch-ring gestures: double tap = skip, triple tap = next colour, hold = pause/resume. There is also a
+  `Gesture` event entity for playlists (`docs/gestures.md`).
+- The connect button plays a toot (daytime only).
+- Update progress on the clock during an OTA: `P 42`, then `donE` or `Err`.
+
+### Changed
+- Level tap: 10 ms blocks, and a flux (first-difference) measure next to the level.
+- Audio Reactive auto-gain start and floor halved, to match the quieter alpha.3 levels.
+- Card-sound themes follow the nursery colour rule: Heartbeat pink instead of amber, Twinkle pale blue instead
+  of gold.
+
+### Known issues
+- Loop Time reaches 50-70 ms while streaming with API clients attached. It is about 20 ms when idle.
+- `Custom` animations from the local 8B model are hit and miss.
+
+## [0.1.0-alpha.3] - 2026-10-02 (never tagged; superseded by alpha.4)
+
+### Changed
+- Card sounds play with the stock per-track gain: mono 50 %, stereo 64 %, and extra cuts for pink noise, dryer
+  and heartbeat.
+- Streams play at half scale, so volume 100 % is the same ceiling for every source.
+
+### Added
+- Health sensors: `Heap Free`, `Heap Max Block`, `Loop Time`, `WiFi Signal`.
+
+### Fixed
+- The amp dropped 3 s into a stream.
+
+### Verified on the unit (2026-10-02 desk test)
+- Fade to Off, track-to-track switching, rapid switching, and Off during a fade-in.
+- Card ↔ stream hand-overs.
+- HA's Wake routine.
+- Clean at full volume.
+- Heartbeat (8 kHz) and Birds (16 kHz) play at the right speed.
+- All six buttons and the touch ring.
+
 ## [0.1.0-alpha.2] - 2026-10-01
 
 ### Added

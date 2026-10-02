@@ -40,9 +40,10 @@ esphome:
   min_version: 2026.7.0          # tested only on 2026.7.4 (components/speaker is a patched copy of that release)
   project:
     name: hatch-rest-hack.hatch-rest-2nd-gen
-    version: "0.1.0-alpha.3"
+    version: "0.1.0-alpha.4"
   includes:
     - hatch_sd.h                  # SD-card WAV loop player (stock tracks live on the card)
+    - display_art.h               # clock-art animations for the Display select (docs/display-art.md)
   on_boot:
     # Priority 900 = after the I2C buses (setup_priority::BUS = 1000) and
     # before outputs/switches/lights (setup_priority::HARDWARE = 800), so the
@@ -144,6 +145,25 @@ api:
 ota:
   - platform: esphome
     password: !secret ota_password
+    # Show update progress on the clock: "P  0" .. "P 99", "donE" at the end, "Err" on failure.
+    on_begin:
+      - lambda: |-
+          const uint8_t fr[6] = {0x08, 0x73, 0x00, 0x00, 0x3F, 0x00};
+          id(clock_uart).write_array(fr, 6); id(clock_uart).flush();
+    on_progress:
+      - lambda: |-
+          static const uint8_t F[10] = {0x3F,0x06,0x5B,0x4F,0x66,0x6D,0x7D,0x07,0x7F,0x6F};
+          static int last = -1; int p = (int) x; if (p > 99) p = 99; if (p == last) return; last = p;
+          const uint8_t fr[6] = {0x08, 0x73, 0x00, (uint8_t) (p >= 10 ? F[p / 10] : 0x00), F[p % 10], 0x00};
+          id(clock_uart).write_array(fr, 6); id(clock_uart).flush();
+    on_end:
+      - lambda: |-
+          const uint8_t fr[6] = {0x08, 0x5E, 0x5C, 0x54, 0x79, 0x00};   // "donE"
+          id(clock_uart).write_array(fr, 6); id(clock_uart).flush();
+    on_error:
+      - lambda: |-
+          const uint8_t fr[6] = {0x08, 0x79, 0x50, 0x50, 0x00, 0x00};   // "Err"
+          id(clock_uart).write_array(fr, 6); id(clock_uart).flush();
 
 logger:
   # UART0 = GPIO1 TX / GPIO3 RX, 115200 (gpio-map.md: stock console, same pins
@@ -184,6 +204,15 @@ globals:
     type: bool
     restore_value: no
     initial_value: "false"
+  # Beat effect hits (count + time of the last one), read by the display animations.
+  - id: beat_hits
+    type: uint32_t
+    restore_value: no
+    initial_value: "0"
+  - id: beat_last_ms
+    type: uint32_t
+    restore_value: no
+    initial_value: "0"
 
 # -----------------------------------------------------------------------------
 # Outputs
@@ -296,14 +325,16 @@ light:
           name: Audio Reactive
           update_interval: 20ms
           lambda: |-
-            static float env = 0, env2 = 0, gain_ref = 0.05f;
+            // Auto-gain start/floor are tuned for the alpha.3 levels (card stock gain, streams at half scale).
+            static float env = 0, env2 = 0, gain_ref = 0.025f;
             if (initial_run) { env = 0.7f; env2 = 0.7f; }
             // Theme: each card sound has its own colour (r, g, b; all zero = warm white). Streams keep the current colour.
             struct Theme { const char *sound; float r, g, b; };
             static const Theme THEMES[] = {
               {"Water", 0.0f, 0.06f, 1.0f}, {"Ocean", 0.0f, 0.45f, 1.0f}, {"Rain", 0.15f, 0.3f, 1.0f}, {"Wind", 0.4f, 0.8f, 1.0f},
               {"White Noise", 0, 0, 0}, {"Dryer", 0, 0, 0}, {"Crickets", 0.1f, 1.0f, 0.1f}, {"Birds", 0.5f, 1.0f, 0.1f},
-              {"Heartbeat", 1.0f, 0.45f, 0.0f}, {"Brahms", 0.5f, 0.25f, 1.0f}, {"Twinkle", 1.0f, 0.7f, 0.1f}, {"Rock-a-bye", 1.0f, 0.3f, 0.5f}};
+              {"Heartbeat", 1.0f, 0.35f, 0.6f}, {"Brahms", 0.5f, 0.25f, 1.0f}, {"Twinkle", 0.7f, 0.7f, 1.0f}, {"Rock-a-bye", 1.0f, 0.3f, 0.55f}};
+            // Nursery colour rule: pinks with a clear blue part, lavender, blues, greens; never red or orange.
             static std::string themed;
             std::string sound = id(sd_sound).current_option().c_str();
             if (initial_run || sound != themed) {
@@ -317,8 +348,8 @@ light:
               }
             }
             float lvl = hatch_level::current();
-            if (lvl > gain_ref) gain_ref += (lvl - gain_ref) * 0.05f; else gain_ref += (0.01f - gain_ref) * 0.0003f;   // slow auto-gain
-            float x = gain_ref > 0.004f ? lvl / gain_ref : 0;
+            if (lvl > gain_ref) gain_ref += (lvl - gain_ref) * 0.05f; else gain_ref += (0.005f - gain_ref) * 0.0003f;   // slow auto-gain
+            float x = gain_ref > 0.002f ? lvl / gain_ref : 0;
             if (x > 1.0f) x = 1.0f;
             // Smoothing 0 = snappy ... 100 = very slow swell (time constant ~0.05 s ... 3 s); Depth = how far the
             // light dips below the set level. Two cascaded low-pass stages: no kinks, no sudden steps.
@@ -332,6 +363,37 @@ light:
             float m = 1.0f - depth + depth * env2;
             id(reactive_on) = true;
             id(hatch_out).set_modulation(m * m);          // squared: the driver's output is linear light, eyes are not
+      # Flashes on transients (drum hits, claps) for songs: the light rests at a dimmed base and jumps to its
+      # set level on each hit, then decays. A hit is a flux value well above its own running average (~1 s), so
+      # sustained vocals and bass don't count. Colour is never touched: whatever is set (by HA) stays.
+      # Base level = Reactive Depth (shared), threshold = Beat Sensitivity, fall time = Beat Decay.
+      - lambda:
+          name: Beat
+          update_interval: 16ms
+          lambda: |-
+            static float avg = 0, env = 0; static uint32_t last_hit = 0, last_t = 0;
+            if (initial_run) { avg = 0; env = 1.0f; last_t = millis(); }
+            hatch_level::current();
+            float f = hatch_level::flux_now;
+            uint32_t now = millis(); float dt = (now - last_t) / 1000.0f; last_t = now;
+            if (dt <= 0 || dt > 0.2f) dt = 0.016f;
+            float sens = id(beat_sensitivity).state / 100.0f;
+            float thr = 2.2f - 1.0f * sens;                         // 0 -> 2.2x average, 100 -> 1.2x average
+            float ratio = avg > 0.0005f ? f / avg : 0;
+            if (ratio > thr && now - last_hit > 90) {
+              float strength = 0.6f + 0.4f * (ratio - thr) / thr;   // harder hits flash brighter
+              if (strength > 1.0f) strength = 1.0f;
+              if (strength > env) env = strength;
+              last_hit = now; id(beat_hits)++; id(beat_last_ms) = now;
+            }
+            float tau_d = id(beat_decay).state / 1000.0f;
+            env *= expf(-dt / (tau_d > 0.02f ? tau_d : 0.02f));
+            float fa = f < avg * 3.0f || avg == 0 ? f : avg * 3.0f;  // a hit only nudges the average
+            avg += (fa - avg) * (dt / 1.0f > 1.0f ? 1.0f : dt / 1.0f);
+            float depth = id(reactive_depth).state / 100.0f;
+            float m = 1.0f - depth + depth * env;
+            id(reactive_on) = true;
+            id(hatch_out).set_modulation(m * m);
     on_turn_on:
       # Belt and braces: make sure the boost rail is on whenever the light is.
       - switch.turn_on: led_power
@@ -410,7 +472,57 @@ media_player:
           then:
             - script.execute: amp_off_delayed
 
+event:
+  - platform: template
+    id: gesture
+    name: Gesture
+    icon: mdi:gesture-tap
+    event_types: [tap, double_tap, triple_tap, hold, toot]
+
 script:
+  # Touch-ring gestures (see the touch_ring binary_sensor).
+  - id: gesture_colour
+    then:
+      - lambda: |-
+          // Nursery palette: pinks, lavender, blues, greens, warm white. Never red-dominant (night rule).
+          struct C { float r, g, b; };
+          static const C PAL[] = {{1.0f, 0.3f, 0.55f}, {0.6f, 0.35f, 1.0f}, {0.0f, 0.25f, 1.0f}, {0.0f, 0.8f, 0.7f},
+                                  {0.3f, 1.0f, 0.4f}, {0, 0, 0}};
+          static int i = -1; i = (i + 1) % 6;
+          auto c = id(hatch_light).make_call();
+          c.set_state(true);
+          if (PAL[i].r == 0 && PAL[i].g == 0 && PAL[i].b == 0) { c.set_color_mode(light::ColorMode::WHITE); c.set_white(1.0f); }
+          else { c.set_color_mode(light::ColorMode::RGB); c.set_rgb(PAL[i].r, PAL[i].g, PAL[i].b); }
+          std::string fx = id(hatch_light).get_effect_name().c_str();
+          if (fx != "None" && !fx.empty()) c.set_effect(fx);
+          c.set_transition_length(400); c.perform();
+  - id: gesture_skip
+    then:
+      - lambda: |-
+          // Card sound looping: go to the next card sound. A stream is skipped by whoever plays the playlist
+          // (it listens to the Gesture event).
+          if (!hatch_sd::player.playing) return;
+          const auto &opts = id(sd_sound).traits.get_options();
+          std::string cur = id(sd_sound).current_option().c_str();
+          size_t n = opts.size(), k = 0;
+          for (; k < n; k++) if (std::string(opts[k]) == cur) break;
+          for (size_t s = 1; s <= n; s++) {
+            std::string nx = opts[(k + s) % n];
+            if (nx != "Off") { auto call = id(sd_sound).make_call(); call.set_option(nx); call.perform(); break; }
+          }
+  - id: gesture_pause
+    then:
+      - lambda: |-
+          static std::string paused_sound;
+          if (id(hatch_player).state != media_player::MEDIA_PLAYER_STATE_IDLE) {
+            auto call = id(hatch_player).make_call();
+            call.set_command(media_player::MEDIA_PLAYER_COMMAND_STOP); call.set_announcement(true); call.perform();
+          } else if (hatch_sd::player.playing) {
+            paused_sound = id(sd_sound).current_option().c_str();
+            auto call = id(sd_sound).make_call(); call.set_option("Off"); call.perform();
+          } else if (!paused_sound.empty()) {
+            auto call = id(sd_sound).make_call(); call.set_option(paused_sound); call.perform(); paused_sound.clear();
+          }
   - id: sd_takeover
     mode: restart
     parameters:
@@ -696,13 +808,76 @@ binary_sensor:
       number: GPIO36
       mode: input
       inverted: true
+    # Toot button (daytime only: Clock Display on). Plays a random toot when the speaker is free; a playlist
+    # player also gets the "toot" Gesture event and slots the toot in itself.
+    on_press:
+      - if:
+          condition:
+            switch.is_on: clock_display
+          then:
+            - event.trigger: { id: gesture, event_type: toot }
+            - if:
+                condition:
+                  lambda: 'return id(hatch_player).state == media_player::MEDIA_PLAYER_STATE_IDLE && !hatch_sd::player.playing;'
+                then:
+                  - media_player.play_media:
+                      id: hatch_player
+                      announcement: true
+                      media_url: !lambda |-
+                        static const char *T[] = {"toot_short", "toot_pffff", "toot_squeak", "toot_rumble", "toot_long"};
+                        return std::string("http://192.168.1.41:8123/local/hatch/sfx/") + T[esp_random() % 5] + ".flac";
   - platform: gpio
     id: touch_ring
     name: Touch Ring                # SGL8022K output, active-high, stock uses pull-down (needs OUT9 high)
     filters:
       - delayed_on: 30ms
-    on_press:
-      - light.toggle: hatch_light
+    # Gestures on the touch ring (docs/gestures.md):
+    #   tap        = light on/off            double tap = skip to next track
+    #   triple tap = next colour              hold 1 s   = pause / resume
+    # At night (Clock Display off) only tap works, so nobody can skip or stop the night sound by accident.
+    # Every gesture is also published on the "Gesture" event, so a playlist player (HA / laptop) can react.
+    on_multi_click:
+      - timing:
+          - ON for at most 450ms
+          - OFF for at most 350ms
+          - ON for at most 450ms
+          - OFF for at most 350ms
+          - ON for at most 450ms
+          - OFF for at least 350ms
+        then:
+          - if:
+              condition:
+                switch.is_on: clock_display   # daytime only: at night the ring just toggles the light
+              then:
+                - script.execute: { id: gesture_colour }
+                - event.trigger: { id: gesture, event_type: triple_tap }
+      - timing:
+          - ON for at most 450ms
+          - OFF for at most 350ms
+          - ON for at most 450ms
+          - OFF for at least 350ms
+        then:
+          - if:
+              condition:
+                switch.is_on: clock_display   # daytime only: at night the ring just toggles the light
+              then:
+                - script.execute: { id: gesture_skip }
+                - event.trigger: { id: gesture, event_type: double_tap }
+      - timing:
+          - ON for at least 1s
+        then:
+          - if:
+              condition:
+                switch.is_on: clock_display   # daytime only: at night the ring just toggles the light
+              then:
+                - script.execute: { id: gesture_pause }
+                - event.trigger: { id: gesture, event_type: hold }
+      - timing:
+          - ON for at most 450ms
+          - OFF for at least 350ms
+        then:
+          - light.toggle: hatch_light
+          - event.trigger: { id: gesture, event_type: tap }
     pin:
       number: GPIO33
       mode:
@@ -748,8 +923,9 @@ interval:
   - interval: 1s
     then:
       - lambda: |-
-          // Audio Reactive stopped (effect changed or light turned off): give the light its full set level back.
-          if (id(reactive_on) && std::string(id(hatch_light).get_effect_name().c_str()) != "Audio Reactive") {
+          // Audio Reactive / Beat stopped (effect changed or light turned off): give the light its full set level back.
+          std::string fx = id(hatch_light).get_effect_name().c_str();
+          if (id(reactive_on) && fx != "Audio Reactive" && fx != "Beat") {
             id(reactive_on) = false; id(hatch_out).set_modulation(1.0f);
           }
           // TM1652 frames: 0x08 + 4 seven-segment bytes + GRID5 (bit0 = colon); 0x18 + brightness byte.
@@ -768,10 +944,161 @@ interval:
             fr[5] = 0x01;                                          // colon on
           }
           if (!id(clock_display).state) { fr[1] = fr[2] = fr[3] = fr[4] = fr[5] = 0x00; }   // display off
+          else if (id(display_mode).current_option() != "Clock") { last[0] = 0; n++; return; }   // an animation owns it
           if (memcmp(fr, last, 6) != 0 || (n % 10) == 0) {         // send on change, refresh every 10 s
             id(clock_uart).write_array(fr, 6); id(clock_uart).flush(); memcpy(last, fr, 6);
           }
           n++;
+  # Display animations (Display select). Bunny: one digit with both upper verticals + the lower loop
+  # (b c d e f g = 0x7E) reads as two ears over a round head. It hops one digit per Beat hit (Beat effect
+  # running), or on its own every 0.7 s when no beats come in. Hop = crouch (ears down, 0x5C) -> in the air
+  # on the next digit (head only, upper loop 0x63) -> land (0x7E). Bounces between the ends; colon blinks on hits.
+  - interval: 30ms
+    then:
+      - lambda: |-
+          if (!id(clock_display).state || id(display_mode).current_option() == "Clock") return;
+          // Ticker: the Display Text scrolls right to left, one character every Ticker Speed ms, in the stock
+          // firmware's 7-segment ASCII font (notes/tm1652-display.md); 4 blanks between repeats.
+          if (id(display_mode).current_option() == "Ticker") {
+            static const uint8_t FONT[96] = {
+              0x00,0x86,0x22,0x7e,0x6d,0xd2,0x46,0x20,0x29,0x0b,0x21,0x70,0x10,0x40,0x80,0x52,
+              0x3f,0x06,0x5b,0x4f,0x66,0x6d,0x7d,0x07,0x7f,0x6f,0x09,0x0d,0x61,0x48,0x43,0xd3,
+              0x5f,0x77,0x7c,0x39,0x5e,0x79,0x71,0x3d,0x76,0x30,0x1e,0x75,0x38,0x15,0x37,0x3f,
+              0x73,0x6b,0x33,0x6d,0x78,0x3e,0x3e,0x2a,0x76,0x6e,0x5b,0x39,0x64,0x0f,0x23,0x08,
+              0x02,0x5f,0x7c,0x58,0x5e,0x7b,0x71,0x6f,0x74,0x10,0x0c,0x75,0x30,0x14,0x54,0x5c,
+              0x73,0x67,0x50,0x6d,0x78,0x1c,0x1c,0x14,0x76,0x6e,0x5b,0x46,0x30,0x70,0x01,0x00 };
+            static uint32_t t_step = 0, idx = 0, last_tx = 0; static std::string shown; static uint8_t last[6] = {0};
+            std::string txt = "    " + std::string(id(display_text).state.c_str());
+            if (txt != shown) { shown = txt; idx = 0; }
+            uint32_t now = millis();
+            if (now - t_step >= (uint32_t) id(ticker_speed).state) { t_step = now; idx = (idx + 1) % txt.size(); }
+            uint8_t fr[6] = {0x08, 0, 0, 0, 0, 0};
+            for (int k = 0; k < 4; k++) {
+              unsigned char ch = (unsigned char) txt[(idx + k) % txt.size()];
+              fr[1 + k] = (ch >= 32 && ch < 128) ? (FONT[ch - 32] & 0x7F) : 0x00;   // no DP (unverified)
+            }
+            if (memcmp(fr, last, 6) != 0 || now - last_tx > 5000) {
+              id(clock_uart).write_array(fr, 6); id(clock_uart).flush(); memcpy(last, fr, 6); last_tx = now;
+            }
+            return;
+          }
+          // Text: the first 4 characters of Display Text, centred and still (phonics letters/words: "B", "CAT").
+          // Custom: an animation sent as text in Display Art (generated by the local AI): frames separated by ';',
+          // each "DDDDDDDD[:]/ms" = 4 digit bytes in hex, ':' = colon on, then the frame time in ms (>= 60).
+          // A leading '!' means on-beat (one frame per Beat hit while beats come in).
+          static const uint8_t TXT_FONT[96] = {
+            0x00,0x86,0x22,0x7e,0x6d,0xd2,0x46,0x20,0x29,0x0b,0x21,0x70,0x10,0x40,0x80,0x52,
+            0x3f,0x06,0x5b,0x4f,0x66,0x6d,0x7d,0x07,0x7f,0x6f,0x09,0x0d,0x61,0x48,0x43,0xd3,
+            0x5f,0x77,0x7c,0x39,0x5e,0x79,0x71,0x3d,0x76,0x30,0x1e,0x75,0x38,0x15,0x37,0x3f,
+            0x73,0x6b,0x33,0x6d,0x78,0x3e,0x3e,0x2a,0x76,0x6e,0x5b,0x39,0x64,0x0f,0x23,0x08,
+            0x02,0x5f,0x7c,0x58,0x5e,0x7b,0x71,0x6f,0x74,0x10,0x0c,0x75,0x30,0x14,0x54,0x5c,
+            0x73,0x67,0x50,0x6d,0x78,0x1c,0x1c,0x14,0x76,0x6e,0x5b,0x46,0x30,0x70,0x01,0x00 };
+          static uint8_t last_x[6] = {0}; static uint32_t last_x_tx = 0;
+          auto send = [&](const uint8_t *fr) {
+            uint32_t now = millis();
+            if (memcmp(fr, last_x, 6) != 0 || now - last_x_tx > 5000) {
+              id(clock_uart).write_array(fr, 6); id(clock_uart).flush(); memcpy(last_x, fr, 6); last_x_tx = now;
+            }
+          };
+          if (id(display_mode).current_option() == "Text") {
+            std::string t = id(display_text).state.c_str(); if (t.size() > 4) t.resize(4);
+            int off = (4 - (int) t.size()) / 2;
+            uint8_t fr[6] = {0x08, 0, 0, 0, 0, 0};
+            for (size_t k = 0; k < t.size(); k++) { unsigned char ch = t[k]; fr[1 + off + k] = (ch >= 32 && ch < 128) ? (TXT_FONT[ch - 32] & 0x7F) : 0; }
+            send(fr); return;
+          }
+          // Talk: a face for jokes and stories. Eyes in digits 0 and 3 (blink every few seconds), a mouth across
+          // digits 1+2 that opens with the voice: closed "__", half "c=", wide "[]". Same auto-gain idea as Audio
+          // Reactive, so it follows the speech whatever the level.
+          if (id(display_mode).current_option() == "Talk") {
+            static float ref = 0.02f, sm = 0; static uint32_t blink_at = 0;
+            uint32_t now = millis();
+            float lvl = hatch_level::current();
+            if (lvl > ref) ref += (lvl - ref) * 0.1f; else ref += (0.004f - ref) * 0.002f;
+            float x = ref > 0.002f ? lvl / ref : 0;
+            sm += (x - sm) * (x > sm ? 0.6f : 0.25f);
+            if (now >= blink_at + 160) blink_at = now + 2500 + esp_random() % 3500;   // schedule the next blink
+            bool blink = now >= blink_at;
+            uint8_t eye = blink ? 0x40 : 0x63;
+            uint8_t m1 = 0x08, m2 = 0x08;                         // closed
+            if (sm > 0.55f) { m1 = 0x39; m2 = 0x0F; }              // wide "[ ]"
+            else if (sm > 0.22f) { m1 = 0x58; m2 = 0x4C; }         // half
+            uint8_t fr[6] = {0x08, eye, m1, m2, eye, 0x00};
+            send(fr); return;
+          }
+          if (id(display_mode).current_option() == "Custom") {
+            struct CF { uint8_t d[4]; bool colon; uint16_t ms; };
+            static std::vector<CF> frames; static bool beat_mode = false; static std::string parsed = "\x01";
+            static size_t fi = 0; static uint32_t t_frame = 0, seen = 0;
+            std::string src = id(display_art_text).state.c_str();
+            if (src != parsed) {
+              parsed = src; frames.clear(); fi = 0; t_frame = millis(); beat_mode = !src.empty() && src[0] == '!';
+              size_t p = beat_mode ? 1 : 0;
+              while (p < src.size() && frames.size() < 40) {
+                size_t e = src.find(';', p); if (e == std::string::npos) e = src.size();
+                std::string f = src.substr(p, e - p); p = e + 1;
+                if (f.size() < 10) continue;
+                CF cf{}; bool ok = true;
+                for (int k = 0; k < 4 && ok; k++) {
+                  char *end = nullptr; std::string hx = f.substr(k * 2, 2);
+                  long v = strtol(hx.c_str(), &end, 16); ok = end && *end == 0; cf.d[k] = (uint8_t) (v & 0x7F);
+                }
+                size_t q = 8; cf.colon = f.size() > q && f[q] == ':'; if (cf.colon) q++;
+                if (!ok || q >= f.size() || f[q] != '/') continue;
+                long ms = strtol(f.c_str() + q + 1, nullptr, 10); cf.ms = (uint16_t) (ms < 60 ? 60 : ms > 5000 ? 5000 : ms);
+                frames.push_back(cf);
+              }
+              ESP_LOGI("display", "Custom animation: %u frames%s", (unsigned) frames.size(), beat_mode ? " (on beat)" : "");
+            }
+            if (frames.empty()) return;
+            uint32_t now = millis();
+            if (fi >= frames.size()) fi = 0;
+            if (beat_mode && now - id(beat_last_ms) < 1500) { if (id(beat_hits) != seen) { seen = id(beat_hits); fi = (fi + 1) % frames.size(); } }
+            else if (now - t_frame >= frames[fi].ms) { fi = (fi + 1) % frames.size(); t_frame = now; seen = id(beat_hits); }
+            const CF &f = frames[fi];
+            uint8_t fr[6] = {0x08, f.d[0], f.d[1], f.d[2], f.d[3], (uint8_t) (f.colon ? 1 : 0)};
+            send(fr); return;
+          }
+          if (id(display_mode).current_option() != "Bunny") {
+            // Clock art (display_art.h): frames on their own timing; on_beat animations step once per Beat hit
+            // while beats are coming in (Beat light effect running), and fall back to their timing otherwise.
+            static const display_art::Anim *cur = nullptr; static uint16_t fi = 0;
+            static uint32_t t_frame = 0, seen = 0, last_tx = 0; static uint8_t last[6] = {0};
+            std::string name = id(display_mode).current_option().c_str();
+            if (cur == nullptr || name != cur->name) {
+              cur = nullptr;
+              for (uint16_t k = 0; k < display_art::N_ANIMS; k++) if (name == display_art::ANIMS[k].name) cur = &display_art::ANIMS[k];
+              if (cur == nullptr) return;
+              fi = 0; t_frame = millis(); seen = id(beat_hits);
+            }
+            uint32_t now = millis();
+            bool beats = cur->on_beat && now - id(beat_last_ms) < 1500;
+            if (beats) { if (id(beat_hits) != seen) { seen = id(beat_hits); fi = (fi + 1) % cur->n; t_frame = now; } }
+            else if (now - t_frame >= cur->frames[fi].ms) { fi = (fi + 1) % cur->n; t_frame = now; seen = id(beat_hits); }
+            const auto &f = cur->frames[fi];
+            uint8_t fr[6] = {0x08, (uint8_t) (f.d[0] & 0x7F), (uint8_t) (f.d[1] & 0x7F), (uint8_t) (f.d[2] & 0x7F),
+                             (uint8_t) (f.d[3] & 0x7F), (uint8_t) (f.colon ? 0x01 : 0x00)};
+            if (memcmp(fr, last, 6) != 0 || now - last_tx > 5000) {
+              id(clock_uart).write_array(fr, 6); id(clock_uart).flush(); memcpy(last, fr, 6); last_tx = now;
+            }
+            return;
+          }
+          static const uint8_t SIT = 0x7E, CROUCH = 0x5C, AIR = 0x63;
+          static int pos = 0, dir = 1, phase = 0; static uint32_t t_phase = 0, seen_hits = 0, last_hop = 0;
+          static uint8_t last[6] = {0}; static uint32_t last_tx = 0;
+          uint32_t now = millis();
+          bool beat = id(beat_hits) != seen_hits; seen_hits = id(beat_hits);
+          bool idle_hop = now - id(beat_last_ms) > 1500 && now - last_hop > 700;
+          if (phase == 0 && (beat || idle_hop)) { phase = 1; t_phase = now; last_hop = now; }
+          // phase 1 crouch 70 ms -> 2 air 110 ms -> 3 land
+          if (phase == 1 && now - t_phase > 70) { if (pos + dir < 0 || pos + dir > 3) dir = -dir; pos += dir; phase = 2; t_phase = now; }
+          else if (phase == 2 && now - t_phase > 110) { phase = 0; }
+          uint8_t fr[6] = {0x08, 0, 0, 0, 0, 0};
+          fr[1 + pos] = phase == 1 ? CROUCH : phase == 2 ? AIR : SIT;
+          fr[5] = (now - id(beat_last_ms) < 120) ? 0x01 : 0x00;
+          if (memcmp(fr, last, 6) != 0 || now - last_tx > 5000) {
+            id(clock_uart).write_array(fr, 6); id(clock_uart).flush(); memcpy(last, fr, 6); last_tx = now;
+          }
 
 # Health sensors: baseline for memory and main-loop timing (needed before Bluetooth is added, see
 # docs/issues/bluetooth.md) and for spotting audio starvation.
@@ -793,6 +1120,28 @@ sensor:
     name: WiFi Signal
     update_interval: 60s
     entity_category: diagnostic
+
+# Text the Display "Ticker" mode scrolls.
+text:
+  - platform: template
+    id: display_text
+    name: Display Text
+    icon: mdi:message-text
+    mode: text
+    max_length: 60
+    optimistic: true
+    initial_value: "HELLO BABY"
+    restore_value: true
+  # Display "Custom" animation (format in the display interval; written by scripts/ai-display-art.py).
+  - platform: template
+    id: display_art_text
+    name: Display Art
+    icon: mdi:animation-play
+    mode: text
+    max_length: 255
+    optimistic: true
+    initial_value: "7E000000/400;5C000000/90;00630000/120;007E0000/400;00005C00/90;00006300/120;0000007E/400"
+    restore_value: true
 
 # Tuning for the Audio Reactive light effect (adjustable live from Home Assistant, kept across reboots).
 number:
@@ -818,6 +1167,43 @@ number:
     initial_value: 35
     optimistic: true
     restore_value: true
+  # Display Ticker: ms per one-character scroll step.
+  - platform: template
+    id: ticker_speed
+    name: Ticker Speed
+    icon: mdi:speedometer
+    entity_category: config
+    unit_of_measurement: ms
+    min_value: 100
+    max_value: 1000
+    step: 25
+    initial_value: 350
+    optimistic: true
+    restore_value: true
+  # Beat effect: how easily a transient counts as a hit, and how fast the flash falls back (ms).
+  - platform: template
+    id: beat_sensitivity
+    name: Beat Sensitivity
+    icon: mdi:metronome
+    entity_category: config
+    min_value: 0
+    max_value: 100
+    step: 5
+    initial_value: 50
+    optimistic: true
+    restore_value: true
+  - platform: template
+    id: beat_decay
+    name: Beat Decay
+    icon: mdi:timer-sand
+    entity_category: config
+    unit_of_measurement: ms
+    min_value: 40
+    max_value: 600
+    step: 10
+    initial_value: 150
+    optimistic: true
+    restore_value: true
 
 # Decoders compiled into the firmware. Without this only FLAC is built (the pipeline format),
 # and .wav / .mp3 URLs fail with "Media reader encountered an error: ESP_ERR_NOT_SUPPORTED".
@@ -831,6 +1217,16 @@ audio:
 # Selecting a sound loops that WAV from the card until "Off". Volume = the speaker volume
 # (media player volume / the volume buttons). Starting a media_player stream switches this Off.
 select:
+  # What the 4-digit display shows. Animations still obey Clock Display (off = blank), so night stays dark.
+  - platform: template
+    id: display_mode
+    name: Display
+    icon: mdi:numeric
+    optimistic: true
+    restore_value: false
+    initial_option: "Clock"
+    options: ["Clock", "Bunny", "Ticker", "Text", "Talk", "Custom", "Zzz", "Twinkle", "Moon", "Sunrise", "Rain", "Waves", "Fish", "Heartbeat",
+              "Snake", "Peekaboo", "Pac-Man", "Fireworks", "Dance", "Equalizer"]   # art names = display_art.h
   - platform: template
     id: sd_sound
     name: Sound

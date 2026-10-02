@@ -48,3 +48,45 @@ It is a historical record, not documentation: for the current state read the [RE
 - 2026-10-01 21:20: HA mirrored the story collection (254 files, all sha256 OK, 3.5 GB in its www/hatch/stories/) and built the pickers: full Grimm set in book order (nothing excluded, per Chris), Jacobs 43 tales (preface kept out of the sequence only). Laptop copies remain under extracted/sounds/stories (gitignored).
 - 2026-10-02 07:15-08:05: Morning run. (1) Henny Penny played silently: the stream Off-path amp timer only checked the SD player, so the amp dropped 3 s into a stream — fixed (amp_off_delayed now also requires the media player idle), flashed, verified on the unit (amp stays on through a stream, drops 3 s after stop). (2) "Soft" story = that amp-off, not the file; Goldilocks re-levelled to -19 LUFS to match the set. (3) Play reset volume = HA forcing 0.4 on Play → HA removed it; manual Play keeps the set level. (4) Audio kept restarting through Stop = HA's Bedtime-Stories loop reading Stop's idle as "next tale" → HA's hatch_stop now cancels the sequence; Stop stays stopped (daytime = silence, night = leaves/returns Water).
 - 2026-10-02 ~10:00: Noted the amp-fix flash had also carried the staged alpha.3 audio-gain changes live (stock per-track card gain + half-scale stream trim). HA re-mapped routine volumes up ~0.12 (Nap 0.48, Lullaby 0.47, Water-restore 0.48); night sound is Water so no extra. Device running version string 0.1.0-alpha.3, commit ad1787f, NOT yet tagged. Remaining before tagging v0.1.0-alpha.3: by-ear SPL calibration at the pillow, and unit tests of Off/track-switch fades, full-scale distortion, 8 k/16 k tracks.
+- 2026-10-02 10:14: Check-in (durable routine in HANDOFF): the device was healthy. Bedtime last night worked (Goldilocks → resume guard → Water all night). HA's Wake routine is **manual** (a dashboard chip), not 06:00. The 17 % blue light was a leftover from last night's tests.
+- 2026-10-02 13:05-14:30: **Desk test of alpha.3** (the Hatch was on Chris's desk). Passed:
+  - power-cycle restore and clock
+  - all 6 buttons and the touch ring
+  - Water level at 0.48
+  - Water→Ocean switch and fade to Off (2.7 s fade, amp off 3 s later)
+  - rapid switching, and Off during a fade-in
+  - card↔stream hand-overs
+  - HA Wake (Ocean within 3 s, no stream fallback)
+  - HA `script.hatch_stop` fade
+  - full-scale song clean
+  - Heartbeat and Birds at the right speed
+  - Audio Reactive timing in sync (Heartbeat test)
+
+  Findings:
+  - Heartbeat is nearly inaudible at night volumes (bass only, and the stock gain is ×0.275).
+  - Audio Reactive looked weak on Water (auto-gain tuned for alpha.2 levels).
+  - Selecting Sound=Off does not stop a stream.
+- 2026-10-02 14:28-15:35: **Fun session with Chris and his daughter**, firmware → 0.1.0-alpha.4 (3 OTAs with Chris's OK; details in the CHANGELOG):
+  - Firmware: Beat effect, Display modes (Bunny, Ticker, Text, Talk, Custom AI art, 14 clock-art animations), touch gestures + Gesture event, toot button, OTA progress on the clock.
+  - Content in extracted/sounds (gitignored), served from cutter :8099:
+    - themes/: 13 songs, levelled to -17 LUFS with scripts/loudnorm.py. Snow White was -33 and Zoboomafoo -30.
+    - jokes/ and learn/: built by scripts/show (Kokoro voices via HA's render webhook).
+    - tts/silly_*: Kokoro, with sound effects and a long beat before the punchline.
+    - sfx/toot_*: synthesized.
+    - dubs/zoboomafoo_poo_*.
+  - scripts/hatch-show.py: random songs with jokes/phonics between, per-song colours, gestures.
+  - kid_words.json + scripts/kidify.py: kid-version word table ("No fart. Only toot."). HA applies it too.
+  - HA: Theme Songs picker with repeat, Toot button, gesture automation, render webhook, Kokoro TTS on precious.
+
+  Chris's rules:
+  - No red at night; pink preferred (she's a girl).
+  - Classic (pre-2000) Disney versions only.
+  - The punchline needs a real beat before it.
+  - Dialogues use two voices.
+  - The Piper giggle was "awkward".
+
+  Lessons:
+  - yt-dlp eats stdin in `while read` loops: use `</dev/null`.
+  - prep-audio reuses a stale `<name>_src.*`: delete it before re-fetching.
+  - Never rewrite a file the Hatch is streaming.
+  - ffmpeg FLAC fails straight after loudnorm: write WAV first.
