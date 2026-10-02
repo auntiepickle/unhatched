@@ -240,6 +240,12 @@ output:
             ESP_LOGW("aw9110b", "OUT1 (SD power) write failed");
 
 switch:
+  # Clock display on/off (off = all segments blank; survives reboots). HA turns it off at night.
+  - platform: template
+    id: clock_display
+    name: Clock Display
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
   # Exposed so both enables can be poked from HA during bring-up.
   - platform: output
     id: led_power
@@ -625,6 +631,7 @@ interval:
             fr[2] = F[h % 10]; fr[3] = F[t.minute / 10]; fr[4] = F[t.minute % 10];
             fr[5] = 0x01;                                          // colon on
           }
+          if (!id(clock_display).state) { fr[1] = fr[2] = fr[3] = fr[4] = fr[5] = 0x00; }   // display off
           if (memcmp(fr, last, 6) != 0 || (n % 10) == 0) {         // send on change, refresh every 10 s
             id(clock_uart).write_array(fr, 6); id(clock_uart).flush(); memcpy(last, fr, 6);
           }
