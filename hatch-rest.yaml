@@ -117,7 +117,6 @@ wifi:
 captive_portal:
 
 api:
-  reboot_timeout: 0s   # BENCH ONLY until HA has adopted the node; remove to restore the 15 min default.
   encryption:
     key: !secret api_encryption_key
   # reboot_timeout defaults to 15min without an HA connection; set to 0s while
@@ -272,7 +271,7 @@ speaker:
     # `mono` = one channel, sent into BOTH slots, so it works whichever L/R
     # slot the amp is strapped to. Stock renders mono with slot_mask=RIGHT.
     channel: mono
-    buffer_duration: 500ms
+    buffer_duration: 1000ms   # was 500ms; a short stutter was audible at stream start
     # timeout: never             # keep BCLK/WS running between tracks (closer to
                                  # stock, which never stops I2S) if you hear pops
 
@@ -475,19 +474,45 @@ script:
 binary_sensor:
   - platform: template
     id: btn_out4
-    name: Button OUT4
+    name: Volume Up Button            # AW9110B OUT4 (confirmed on hardware)
+    on_press:
+      - media_player.volume_up: hatch_player
   - platform: template
     id: btn_out5
-    name: Button OUT5
+    name: Brightness Up Button        # AW9110B OUT5 (confirmed)
+    on_press:
+      - light.dim_relative:
+          id: hatch_light
+          relative_brightness: 10%
+          transition_length: 0.2s
   - platform: template
     id: btn_out6
-    name: Button OUT6
+    name: Nightlight Button           # AW9110B OUT6 (confirmed): warm white at a low level, toggle
+    on_press:
+      - if:
+          condition:
+            light.is_on: hatch_light
+          then:
+            - light.turn_off: hatch_light
+          else:
+            - light.turn_on:
+                id: hatch_light
+                color_mode: WHITE
+                white: 100%
+                brightness: 30%
   - platform: template
     id: btn_out7
-    name: Button OUT7
+    name: Volume Down Button          # AW9110B OUT7 (confirmed)
+    on_press:
+      - media_player.volume_down: hatch_player
   - platform: template
     id: btn_out8
-    name: Button OUT8
+    name: Brightness Down Button      # AW9110B OUT8 (confirmed)
+    on_press:
+      - light.dim_relative:
+          id: hatch_light
+          relative_brightness: -10%
+          transition_length: 0.2s
   - platform: gpio
     id: btn_connect
     name: Connect Button            # "two arrows" button, GPIO36, active-low, input-only pin
@@ -498,6 +523,10 @@ binary_sensor:
   - platform: gpio
     id: touch_ring
     name: Touch Ring                # SGL8022K output, active-high, stock uses pull-down (needs OUT9 high)
+    filters:
+      - delayed_on: 30ms
+    on_press:
+      - light.toggle: hatch_light
     pin:
       number: GPIO33
       mode:
