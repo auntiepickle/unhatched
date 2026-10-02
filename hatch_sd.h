@@ -83,11 +83,17 @@ struct Player {
   bool playing = false;
   std::string path;                                  // track currently looping
   uint32_t loops = 0;
+  // Fades: every start ramps in, every stop/switch requested through request()/fade_out() ramps out first.
+  float gain = 0.0f; uint32_t rate_ = 32000; uint16_t ch_ = 1;
+  bool fading_out = false, fade_done = false, draining = false; uint32_t drain_since = 0;
+  std::string next_path;                             // track to start once the fade-out has drained
+  static constexpr float FADE_S = 1.5f;
 
   void stop(esphome::speaker::Speaker *spk) {
     if (f) { fclose(f); f = nullptr; }
     if (playing) { spk->stop(); ESP_LOGI(TAG, "stopped"); }
     playing = false; have = off = 0; path.clear();
+    fading_out = fade_done = draining = false; next_path.clear(); gain = 0.0f;
   }
 
   // Parse RIFF chunks (handles the JUNK/fact/bext chunks some stock files carry), then start looping.
@@ -123,21 +129,57 @@ struct Player {
     if (data_len < ch * 2 || rate == 0) { ESP_LOGE(TAG, "empty or invalid WAV"); stop(spk); return false; }
     remaining = data_len; have = off = 0; loops = 0;
     spk->set_audio_stream_info(esphome::audio::AudioStreamInfo(bits, ch, rate));
-    playing = true; this->path = path;
+    playing = true; this->path = path; rate_ = rate; ch_ = ch; gain = 0.0f;
     ESP_LOGI(TAG, "playing %s: %u Hz, %u ch, %ld bytes (%.1f s), looping", path.c_str(), (unsigned) rate, ch, data_len, data_len / (double) (rate * ch * 2));
+    return true;
+  }
+
+  // Soft stop: ramp the loop down, let the speaker play out what is buffered, then stop (playing goes false).
+  void fade_out() { if (playing && !draining) { fading_out = true; next_path.clear(); } }
+
+  // Soft start / switch: start `p` now if idle, otherwise fade the current loop out first. Asking for the
+  // track that is already looping (even mid fade-out) just keeps or brings it back, with no gap.
+  bool request(esphome::speaker::Speaker *spk, const std::string &p) {
+    if (!playing) return start(spk, p);
+    if (!draining && !fade_done && path == p) { fading_out = false; next_path.clear(); return true; }
+    next_path = p; fading_out = true;
     return true;
   }
 
   // Called from the main loop every few ms: top up the speaker's buffer, rewind at the end (seamless loop).
   void pump(esphome::speaker::Speaker *spk) {
-    if (!playing || !f) return;
+    if (!playing) return;
+    if (draining) {                                  // fade-out written; wait for the speaker to play it out
+      if (!spk->is_stopped() && esphome::millis() - drain_since < 3000) return;
+      if (!spk->is_stopped()) spk->stop();
+      std::string nxt = next_path;
+      if (f) { fclose(f); f = nullptr; }
+      playing = false; draining = fading_out = fade_done = false; next_path.clear(); path.clear(); have = off = 0;
+      ESP_LOGI(TAG, "faded out");
+      if (!nxt.empty()) start(spk, nxt);
+      return;
+    }
+    if (!f) return;
     for (int i = 0; i < 6; i++) {
+      if (off >= have && fade_done) { spk->finish(); draining = true; drain_since = esphome::millis(); return; }
       if (off >= have) {
         if (remaining <= 0) { fseek(f, data_start, SEEK_SET); remaining = data_len; loops++; }
         size_t want = remaining < (long) sizeof(buf) ? (size_t) remaining : sizeof(buf);
         have = fread(buf, 1, want, f); off = 0;
         if (have == 0) { ESP_LOGE(TAG, "read error, stopping"); stop(spk); return; }
         remaining -= (long) have;
+        // Gain ramp (per sample, so there are no steps): towards 1 normally, towards 0 while fading out.
+        if (gain < 1.0f || fading_out) {
+          int16_t *s = (int16_t *) buf; size_t n = have / 2;
+          const float step = 1.0f / (FADE_S * (float) rate_ * (float) ch_);
+          for (size_t k = 0; k < n; k++) {
+            gain += fading_out ? -step : step;
+            if (gain > 1.0f) gain = 1.0f;
+            if (gain < 0.0f) gain = 0.0f;
+            s[k] = (int16_t) ((float) s[k] * gain);
+          }
+          if (fading_out && gain <= 0.0f) fade_done = true;
+        }
       }
       size_t w = spk->play(buf + off, have - off);
       if (w > 0) hatch_level::push(buf + off, w, 1);

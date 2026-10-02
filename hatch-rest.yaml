@@ -284,8 +284,10 @@ light:
           name: Audio Reactive
           update_interval: 30ms
           lambda: |-
-            static float base = 0.5f, env = 0, gain_ref = 0.25f;
-            if (initial_run) { base = id(hatch_light).remote_values.get_brightness(); env = 0; }
+            static float base = 0.5f, env = 0, gain_ref = 0.25f, last_cmd = -1;
+            float cur_b = id(hatch_light).remote_values.get_brightness();
+            if (initial_run) { base = cur_b; env = 0; }
+            else if (last_cmd >= 0 && fabsf(cur_b - last_cmd) > 0.004f) base = cur_b;   // someone changed the brightness: follow it
             // Theme: each card sound has its own colour (r, g, b; all zero = warm white). Streams keep the current colour.
             struct Theme { const char *sound; float r, g, b; };
             static const Theme THEMES[] = {
@@ -312,7 +314,8 @@ light:
             float attack = 0.6f - 0.57f * sm, release = 0.12f - 0.11f * sm;
             env = x > env ? env + (x - env) * attack : env + (x - env) * release;
             auto call = id(hatch_light).make_call();
-            call.set_brightness(base * (1.0f - depth + depth * env));
+            last_cmd = base * (1.0f - depth + depth * env);
+            call.set_brightness(last_cmd);
             call.set_transition_length(60 + (uint32_t) (240 * sm));
             call.set_publish(false);
             call.set_save(false);
@@ -371,10 +374,12 @@ media_player:
     # --- Amp enable sequencing (audio-init.md sec.4): OUT2 high before
     #     rendering, low ~3 s after playback stops (stock one-shot timer).
     on_announcement:
+      - lambda: 'hatch_sd::player.stop(id(i2s_speaker));'   # a stream owns the speaker now: no fade, stop at once
       - select.set: { id: sd_sound, option: "Off" }
       - script.stop: amp_off_delayed
       - switch.turn_on: amp_enable
     on_play:
+      - lambda: 'hatch_sd::player.stop(id(i2s_speaker));'
       - select.set: { id: sd_sound, option: "Off" }
       - script.stop: amp_off_delayed
       - switch.turn_on: amp_enable
@@ -420,16 +425,15 @@ script:
             {"Birds", "009_birdschorus16.wav"}, {"Brahms", "011_brahms16.wav"}, {"Twinkle", "013_twinkle16.wav"},
             {"Rock-a-bye", "014_rockabye16.wav"}};
           auto it = FILES.find(opt);
-          if (it == FILES.end()) {                      // "Off"
-            hatch_sd::player.stop(id(i2s_speaker));
+          if (it == FILES.end()) {                      // "Off": fade out; the 10 ms interval switches the amp off afterwards
+            hatch_sd::player.fade_out();
             id(amp_off_delayed).execute();
             return;
           }
           std::string path = "/sdcard/Rest_Sounds/WAV/" + it->second;
-          if (hatch_sd::player.playing && hatch_sd::player.path == path) return;   // already looping this track: no gap
           id(amp_off_delayed).stop();
           id(amp_enable).turn_on();
-          if (!hatch_sd::player.start(id(i2s_speaker), path)) {
+          if (!hatch_sd::player.request(id(i2s_speaker), path)) {
             // No card / file missing: be truthful so HA can fall back to streaming.
             id(sd_sound).publish_state("Off");
           }
@@ -706,7 +710,10 @@ interval:
   - interval: 10ms
     then:
       - lambda: |-
+          static bool was_playing = false;
           hatch_sd::player.pump(id(i2s_speaker));
+          if (was_playing && !hatch_sd::player.playing) id(amp_off_delayed).execute();   // loop ended (fade-out or error)
+          was_playing = hatch_sd::player.playing;
           // The player stops itself on a read error (card pulled, bad sector): make the select and the amp follow.
           if (!hatch_sd::player.playing && id(sd_sound).current_option() != "Off" && !id(sd_takeover).is_running()) {
             id(sd_sound).make_call().set_option("Off").perform();
