@@ -18,6 +18,8 @@ De-cloud Chris's nursery **Hatch Rest 2nd gen** (model HBREST2, ESP32-WROVER-E, 
 
 **Latest (2026-10-01 18:25):** device runs tag `known-good-sd2` = full config + patched `speaker` component (`components/`, "HATCH PATCH"; needed or SD loops die after the first stream) + `binary_sensor` "SD Sound Playing". 15-min Water soak from the card passed (by log/state, not by ear). Chris still to do: swap the clone card (in the laptop dock reader) into the unit and reassemble; delete `nursery-hatch-api-key.txt` from `chrisPrivate/hatch-backups/`; ~~remove the temporary ufw rule for port 8099~~ (Chris reports done 2026-10-01). Then ping HA for its select test. Open: restore-last-sound on boot (HA says off), touch hold gesture, indicator LEDs, mixer-based audio instead of the patch.
 
+**KNOWN BUG (2026-10-01 19:00): 44.1 kHz audio plays at half speed** (32k and 48k fine; measured, see README). Until fixed, feed only 32k/48k audio (re-encode: `ffmpeg -ac 1 -ar 32000`). First thing to try: `use_apll: true` on the i2s speaker, and media player format `sample_rate: 48000`.
+
 ## NEXT STEPS (in order) — this is the work for the next session
 0. (State 2026-10-01 evening: steps 2-5 below are DONE — wires on, eFuse gate passed, backup verified and stored in two places. Remaining: step 1, then step 6 with Chris's explicit go.)
 1. Fill `wifi_ssid` / `wifi_password` in `secrets.yaml` (gitignored; api/ota keys already generated).
