@@ -15,10 +15,19 @@ class HatchTapSink : public esphome::audio::AudioSinkCallback {
  public:
   esphome::speaker::Speaker *speaker{nullptr};
   uint8_t channels{1};
+  // Streams are played at half scale, like the stock firmware plays its own (mono) files, so that volume
+  // 100 % is the same ceiling (-6 dBFS) for every source. The data must not be scaled in place: whatever the
+  // speaker does not accept stays in the caller's buffer and is offered again.
   size_t audio_sink_write(uint8_t *data, size_t length, TickType_t ticks_to_wait) override {
-    size_t written = this->speaker->play(data, length, ticks_to_wait);
+    static int16_t scaled[512];
+    size_t n = length < sizeof(scaled) ? length : sizeof(scaled);
+    n &= ~(size_t) 1;
+    if (n == 0) return 0;
+    const int16_t *in = (const int16_t *) data;
+    for (size_t i = 0; i < n / 2; i++) scaled[i] = (int16_t) (in[i] / 2);
+    size_t written = this->speaker->play((const uint8_t *) scaled, n, ticks_to_wait);
     if (written > 0 && hatch_audio_tap != nullptr) {
-      hatch_audio_tap(data, written, this->channels);
+      hatch_audio_tap((const uint8_t *) scaled, written, this->channels);
     }
     return written;
   }

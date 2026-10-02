@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Prepare any audio (file or YouTube search/URL) for the Hatch speaker, the way that was
 # confirmed "perfect" by ear on 2026-10-01: one conversion from the best source, mono,
-# bass below 150 Hz removed, ~5 dB peak headroom, 48 kHz 16-bit FLAC.
+# bass below 150 Hz removed, 48 kHz 16-bit FLAC. Since firmware 0.1.0-alpha.3 streams are played at half scale
+# on the device, so files are prepared 6 dB hotter than before (peak about -1 dBFS): same result at the speaker.
 # NEVER 44.1 kHz (plays at half speed on this unit) and never 24-bit (decoder rejects it).
 #   scripts/prep-audio.sh "ytsearch1:Hop Little Bunnies song" bunnies
 #   scripts/prep-audio.sh some/file.mp3 name
@@ -18,6 +19,6 @@ fi
 dur=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$src")
 fo=$(python3 -c "print(max(0.0, float('$dur') - 4.0))")
 ffmpeg -hide_banner -loglevel error -y -i "$src" \
-  -af "pan=mono|c0=0.5*c0+0.5*c1,highpass=f=150:poles=2,volume=-3dB,alimiter=limit=0.7:level=false,afade=t=in:d=0.3,afade=t=out:st=${fo}:d=4" \
+  -af "pan=mono|c0=0.5*c0+0.5*c1,highpass=f=150:poles=2,volume=+3dB,alimiter=limit=0.89:level=false,afade=t=in:d=0.3,afade=t=out:st=${fo}:d=4" \
   -ar 48000 -sample_fmt s16 -c:a flac "$out"
 echo "$out  ->  scripts/hatch-api.py play http://192.168.1.46:8099/${name}.flac  (serve extracted/sounds on :8099)"

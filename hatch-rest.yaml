@@ -1,5 +1,5 @@
 # =============================================================================
-# Hatch Rest 2nd gen ("RIoT Main V1.5", HW v7.0.0) — ESPHome config (v0.1.0-alpha.2)
+# Hatch Rest 2nd gen ("RIoT Main V1.5", HW v7.0.0) — ESPHome config (v0.1.0-alpha.3)
 # =============================================================================
 # Target: ESPHome 2026.7.4 (the version installed via pacman). Every option
 # below was checked against that release's component schemas
@@ -40,7 +40,7 @@ esphome:
   min_version: 2026.7.0          # tested only on 2026.7.4 (components/speaker is a patched copy of that release)
   project:
     name: hatch-rest-hack.hatch-rest-2nd-gen
-    version: "0.1.0-alpha.2"
+    version: "0.1.0-alpha.3"
   includes:
     - hatch_sd.h                  # SD-card WAV loop player (stock tracks live on the card)
   on_boot:
