@@ -129,7 +129,8 @@ class Show:
         finally:
             if saved['Display']: self.c.select_command(self.E['Display'].key, saved['Display'])
             if saved['Reactive Smoothing'] is not None: self.c.number_command(self.E['Reactive Smoothing'].key, saved['Reactive Smoothing'])
-            self.c.light_command(self.E['Light'].key, effect=saved_fx or 'None')
+            # Always end with no effect: a Beat/Audio Reactive left running would flash with the night sound.
+            self.c.light_command(self.E['Light'].key, effect='None')
             await asyncio.sleep(0.5)
 
 async def main():

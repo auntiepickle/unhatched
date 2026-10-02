@@ -1,0 +1,9 @@
+# Firmware guard: no reactive light effects at night
+
+2026-10-02 ~16:45: an accidental bedtime run left the light on with the **Beat** effect still active (from
+Playtime), so the light flashed along with Water. Chris: "too much". It was fixed live (effect set to None).
+HA now resets the effect in every night path, and the show ends with effect None.
+
+Defence in depth, for the next daytime flash: while `Clock Display` is off (night), make the Beat and Audio
+Reactive effects hold modulation at 1.0, so the light stays steady, or have the device drop to effect None
+by itself. That way no future automation or forgotten effect can make the night light flash.
