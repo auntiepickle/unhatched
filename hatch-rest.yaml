@@ -117,6 +117,7 @@ wifi:
 captive_portal:
 
 api:
+  reboot_timeout: 0s   # BENCH ONLY until HA has adopted the node; remove to restore the 15 min default.
   encryption:
     key: !secret api_encryption_key
   # reboot_timeout defaults to 15min without an HA connection; set to 0s while
@@ -239,7 +240,7 @@ light:
     green: pwm_green
     blue: pwm_blue
     white: pwm_white
-    color_interlock: false       # stock mixes RGB + white freely
+    color_interlock: true    # HA request: clean white vs colour modes (warm-white LEDs are separate emitters)
     restore_mode: RESTORE_DEFAULT_OFF
     on_turn_on:
       # Belt and braces: make sure the boost rail is on whenever the light is.

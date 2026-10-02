@@ -240,7 +240,7 @@ light:
     green: pwm_green
     blue: pwm_blue
     white: pwm_white
-    color_interlock: false       # stock mixes RGB + white freely
+    color_interlock: true    # HA request: clean white vs colour modes (warm-white LEDs are separate emitters)
     restore_mode: RESTORE_DEFAULT_OFF
     on_turn_on:
       # Belt and braces: make sure the boost rail is on whenever the light is.
