@@ -422,6 +422,15 @@ script:
 #       id: tm1652_uart
 #       data: [0x18, 0x04]      # brightness value range TODO (scope stock frames)
 
+# Local copy of ESPHome 2026.7.4 `speaker` with one fix in media_player/audio_pipeline.cpp (search
+# "HATCH PATCH"): after a stream has played once, the stock pipeline reports PLAYING whenever the
+# speaker runs, so the SD loop looked like an announcement and switched itself Off.
+external_components:
+  - source:
+      type: local
+      path: components
+    components: [speaker]
+
 # --- SD card: SDMMC slot 1, 1-bit: CLK=GPIO14, CMD=GPIO15, D0=GPIO2 ----------
 # Not in core ESPHome; the community `sd_mmc_card` external component
 # (github.com/n-serrette/esphome_sd_mmc_card) supports ESP-IDF SDMMC 1-bit.
@@ -541,6 +550,11 @@ binary_sensor:
           id: hatch_light
           relative_brightness: -10%
           transition_length: 0.2s
+  - platform: template
+    id: sd_playing
+    name: SD Sound Playing            # true while a track is looping from the SD card (the media_player stays idle then)
+    lambda: |-
+      return hatch_sd::player.playing;
   - platform: gpio
     id: btn_connect
     name: Connect Button            # "two arrows" button, GPIO36, active-low, input-only pin
@@ -633,6 +647,19 @@ select:
     initial_option: "Off"
     options: ["Off", "Water", "White Noise", "Ocean", "Rain", "Wind", "Crickets", "Heartbeat", "Dryer", "Birds", "Brahms", "Twinkle", "Rock-a-bye"]
     on_value:
+      # A stream owns the speaker: stop it and wait for the pipeline to let go before the card takes over.
+      - if:
+          condition:
+            lambda: 'return x != "Off" && id(hatch_player).state != media_player::MEDIA_PLAYER_STATE_IDLE;'
+          then:
+            - media_player.stop:
+                id: hatch_player
+                announcement: true
+            - wait_until:
+                condition:
+                  media_player.is_idle: hatch_player
+                timeout: 3s
+            - delay: 200ms
       - lambda: |-
           static const std::map<std::string, std::string> FILES = {
             {"Water", "002_waterstreamsmallclose16.wav"}, {"White Noise", "003_pinknoise16.wav"},
@@ -649,5 +676,6 @@ select:
           id(amp_off_delayed).stop();
           id(amp_enable).turn_on();
           if (!hatch_sd::player.start(id(i2s_speaker), "/sdcard/Rest_Sounds/WAV/" + it->second)) {
-            id(amp_off_delayed).execute();
+            // No card / file missing: be truthful so HA can fall back to streaming.
+            id(sd_sound).publish_state("Off");
           }
