@@ -286,6 +286,24 @@ light:
           lambda: |-
             static float base = 0.5f, env = 0, gain_ref = 0.25f;
             if (initial_run) { base = id(hatch_light).remote_values.get_brightness(); env = 0; }
+            // Theme: each card sound has its own colour (r, g, b; all zero = warm white). Streams keep the current colour.
+            struct Theme { const char *sound; float r, g, b; };
+            static const Theme THEMES[] = {
+              {"Water", 0.0f, 0.35f, 1.0f}, {"Ocean", 0.0f, 0.7f, 0.9f}, {"Rain", 0.3f, 0.5f, 1.0f}, {"Wind", 0.6f, 0.9f, 1.0f},
+              {"White Noise", 0, 0, 0}, {"Dryer", 0, 0, 0}, {"Crickets", 0.2f, 1.0f, 0.2f}, {"Birds", 0.7f, 1.0f, 0.2f},
+              {"Heartbeat", 1.0f, 0.45f, 0.0f}, {"Brahms", 0.6f, 0.4f, 1.0f}, {"Twinkle", 1.0f, 0.8f, 0.2f}, {"Rock-a-bye", 1.0f, 0.5f, 0.7f}};
+            static std::string themed;
+            std::string sound = id(sd_sound).current_option().c_str();
+            if (initial_run || sound != themed) {
+              themed = sound;
+              for (const auto &t : THEMES) {
+                if (sound != t.sound) continue;
+                auto c = id(hatch_light).make_call();
+                if (t.r == 0 && t.g == 0 && t.b == 0) { c.set_color_mode(light::ColorMode::WHITE); c.set_white(1.0f); }
+                else { c.set_color_mode(light::ColorMode::RGB); c.set_rgb(t.r, t.g, t.b); }
+                c.set_transition_length(1500); c.set_publish(true); c.set_save(false); c.perform();
+              }
+            }
             float lvl = hatch_level::current();
             if (lvl > gain_ref) gain_ref = lvl; else gain_ref = gain_ref * 0.9995f + 0.0005f * 0.1f;   // slow auto-gain
             float x = gain_ref > 0.02f ? lvl / gain_ref : 0;
