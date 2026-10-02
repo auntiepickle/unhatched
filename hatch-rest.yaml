@@ -179,6 +179,15 @@ globals:
     type: uint8_t
     restore_value: no
     initial_value: "0"
+  # Audio Reactive effect: whether it is running and the brightness it was started at / last told to use.
+  - id: reactive_on
+    type: bool
+    restore_value: no
+    initial_value: "false"
+  - id: reactive_base
+    type: float
+    restore_value: no
+    initial_value: "0.3"
 
 # -----------------------------------------------------------------------------
 # Outputs
@@ -284,10 +293,12 @@ light:
           name: Audio Reactive
           update_interval: 30ms
           lambda: |-
-            static float base = 0.5f, env = 0, gain_ref = 0.25f, last_cmd = -1;
-            float cur_b = id(hatch_light).remote_values.get_brightness();
-            if (initial_run) { base = cur_b; env = 0; }
-            else if (last_cmd >= 0 && fabsf(cur_b - last_cmd) > 0.004f) base = cur_b;   // someone changed the brightness: follow it
+            static float env = 0, gain_ref = 0.25f;
+            // The set brightness lives in reactive_base. It is taken when the effect starts and updated only by
+            // the light's on_state (which fires for real commands, not for this effect's own unpublished calls).
+            // Never read the brightness back here: that fed the dips back in and the level crept down to dark.
+            if (initial_run) { id(reactive_base) = id(hatch_light).remote_values.get_brightness(); env = 0; id(reactive_on) = true; }
+            const float base = id(reactive_base);
             // Theme: each card sound has its own colour (r, g, b; all zero = warm white). Streams keep the current colour.
             struct Theme { const char *sound; float r, g, b; };
             static const Theme THEMES[] = {
@@ -303,6 +314,7 @@ light:
                 auto c = id(hatch_light).make_call();
                 if (t.r == 0 && t.g == 0 && t.b == 0) { c.set_color_mode(light::ColorMode::WHITE); c.set_white(1.0f); }
                 else { c.set_color_mode(light::ColorMode::RGB); c.set_rgb(t.r, t.g, t.b); }
+                c.set_brightness(base);                       // published, so it must carry the set level, not a dip
                 c.set_transition_length(1500); c.set_publish(true); c.set_save(false); c.perform();
               }
             }
@@ -314,12 +326,25 @@ light:
             float attack = 0.6f - 0.57f * sm, release = 0.12f - 0.11f * sm;
             env = x > env ? env + (x - env) * attack : env + (x - env) * release;
             auto call = id(hatch_light).make_call();
-            last_cmd = base * (1.0f - depth + depth * env);
-            call.set_brightness(last_cmd);
+            call.set_brightness(base * (1.0f - depth + depth * env));
             call.set_transition_length(60 + (uint32_t) (240 * sm));
             call.set_publish(false);
             call.set_save(false);
             call.perform();
+    on_state:
+      # Leaving Audio Reactive: go back to the brightness that was set, not to wherever the effect last dipped.
+      - lambda: |-
+          if (id(reactive_on) && std::string(id(hatch_light).get_effect_name().c_str()) == "Audio Reactive") {
+            id(reactive_base) = id(hatch_light).remote_values.get_brightness();   // a real brightness command while reactive
+          } else if (id(reactive_on)) {
+            id(reactive_on) = false;
+            if (id(hatch_light).remote_values.is_on()) {
+              auto call = id(hatch_light).make_call();
+              call.set_brightness(id(reactive_base));
+              call.set_transition_length(400);
+              call.perform();
+            }
+          }
     on_turn_on:
       # Belt and braces: make sure the boost rail is on whenever the light is.
       - switch.turn_on: led_power
