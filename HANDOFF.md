@@ -53,6 +53,21 @@ now play ~ -25 at the amp — acceptable, user adjusts by ear (manual Play keeps
 - A scheduled 10:00 check-in (CronCreate) existed in the previous session; **it is session-only and died when
   that session's context was cleared.** Re-create if still wanted.
 
+## Check-in routine (run this when asked to "check in", or at the start of a session)
+
+Durable version of the old session-only 10am cron — it lives here so it survives a context clear.
+Do it read-only; never flash or change sound/light without Chris's go-ahead.
+
+1. Device status (read-only) via the `aioesphomeapi` pattern in `scripts/hatch-api.py` (key from
+   `secrets.yaml`, never print it): online? version string? Speaker state + volume, Sound select,
+   SD Sound Playing, Light (on/brightness/effect), Clock Display, Amp Enable, and the health sensors
+   (`Heap Free`, `Loop Time`, `WiFi Signal`). Loop time should be well under 30 ms; heap > ~120 KB.
+2. Ask HA (`bridge:session_0192ELKaW3NtsWxuBBz6YHLR`) for anything overnight: did bedtime play, did the
+   06:00 Wake routine's track-switch/Off fades behave (first real use), any errors.
+3. Report to Chris: status in one block, anything that needs a decision, and the open items below.
+   Only send a PushNotification if he's likely away AND there's something he'd act on now — otherwise just
+   report in the conversation.
+
 ## Known issues
 
 - 44.1 kHz audio plays at exactly half speed; 32 kHz and 48 kHz are correct. Cause unknown.
