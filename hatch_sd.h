@@ -11,6 +11,47 @@
 #include "esphome/components/audio/audio.h"
 #include "esphome/core/log.h"
 
+
+// ---- Audio level tap (for the audio-reactive light effect) -------------------------------------
+// Both audio paths report the PCM they hand to the speaker: the SD loop below and the media
+// pipeline (HATCH PATCH in components/speaker). The speaker buffers ~1 s, so levels are queued
+// with a due time and read back when the sound actually comes out.
+namespace hatch_level {
+static const int N = 128;                     // ring of (due time, peak) pairs, ~20 ms apart
+static volatile uint32_t due_ms[N];
+static volatile uint16_t peak[N];
+static volatile uint32_t head = 0;            // written by the audio producer
+static uint32_t tail = 0;                     // read by the light effect (main loop)
+static volatile uint32_t delay_ms = 1000;     // speaker buffer_duration
+static uint32_t acc_peak = 0, acc_start = 0;
+
+inline void push(const uint8_t *data, size_t len, uint8_t channels) {
+  const int16_t *s = (const int16_t *) data; size_t n = len / 2;
+  uint32_t p = acc_peak;
+  for (size_t i = 0; i < n; i += 4) { int v = s[i]; if (v < 0) v = -v; if ((uint32_t) v > p) p = v; }
+  uint32_t now = esphome::millis();
+  if (acc_start == 0) acc_start = now;
+  acc_peak = p;
+  if (now - acc_start >= 20) {
+    uint32_t h = head % N;
+    due_ms[h] = now + delay_ms; peak[h] = (uint16_t) (p > 32767 ? 32767 : p);
+    head = head + 1; acc_peak = 0; acc_start = now;
+  }
+}
+
+// Peak (0..1) of the audio that is coming out of the speaker now; decays to 0 when nothing plays.
+inline float current() {
+  static float lvl = 0; static uint32_t last = 0;
+  uint32_t now = esphome::millis(); float got = -1;
+  if (head - tail > (uint32_t) N) tail = head - N;
+  while (tail != head && (int32_t) (now - due_ms[tail % N]) >= 0) { float v = peak[tail % N] / 32767.0f; if (v > got) got = v; tail++; }
+  if (got >= 0) { lvl = got; last = now; } else if (now - last > 150) { lvl *= 0.8f; }
+  return lvl;
+}
+}  // namespace hatch_level
+
+extern "C" void hatch_audio_tap(const uint8_t *data, size_t len, uint8_t channels) { hatch_level::push(data, len, channels); }
+
 namespace hatch_sd {
 static const char *const TAG = "hatch_sd";
 static sdmmc_card_t *card = nullptr;
@@ -99,6 +140,7 @@ struct Player {
         remaining -= (long) have;
       }
       size_t w = spk->play(buf + off, have - off);
+      if (w > 0) hatch_level::push(buf + off, w, 1);
       off += w;
       if (off < have) return;                        // speaker buffer full, come back next tick
     }

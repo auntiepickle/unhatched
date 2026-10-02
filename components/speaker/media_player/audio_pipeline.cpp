@@ -7,6 +7,24 @@
 #include "esphome/core/helpers.h"
 #include "esphome/core/log.h"
 
+// HATCH PATCH: optional level tap, implemented in hatch_sd.h (weak: the component still links without it).
+extern "C" void hatch_audio_tap(const uint8_t *data, size_t len, uint8_t channels) __attribute__((weak));
+
+namespace {
+class HatchTapSink : public esphome::audio::AudioSinkCallback {
+ public:
+  esphome::speaker::Speaker *speaker{nullptr};
+  uint8_t channels{1};
+  size_t audio_sink_write(uint8_t *data, size_t length, TickType_t ticks_to_wait) override {
+    size_t written = this->speaker->play(data, length, ticks_to_wait);
+    if (written > 0 && hatch_audio_tap != nullptr) {
+      hatch_audio_tap(data, written, this->channels);
+    }
+    return written;
+  }
+};
+}  // namespace
+
 namespace esphome::speaker {
 
 static const uint32_t INITIAL_BUFFER_MS = 1000;  // Start playback after buffering this duration of the file
@@ -486,7 +504,11 @@ void AudioPipeline::decode_task(void *params) {
           } else {
             // Send audio directly to the speaker
             this_pipeline->speaker_->set_audio_stream_info(this_pipeline->current_audio_stream_info_);
-            decoder->add_sink(this_pipeline->speaker_);
+            // HATCH PATCH: route the decoded audio through a tap so the light can react to it.
+            static HatchTapSink hatch_tap_sink;
+            hatch_tap_sink.speaker = this_pipeline->speaker_;
+            hatch_tap_sink.channels = this_pipeline->current_audio_stream_info_.get_channels();
+            decoder->add_sink(&hatch_tap_sink);
           }
 
           initial_bytes_to_buffer = std::min(this_pipeline->current_audio_stream_info_.ms_to_bytes(INITIAL_BUFFER_MS),

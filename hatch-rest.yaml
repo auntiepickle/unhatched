@@ -277,6 +277,25 @@ light:
     white: pwm_white
     color_interlock: true    # HA request: clean white vs colour modes (warm-white LEDs are separate emitters)
     restore_mode: RESTORE_DEFAULT_OFF
+    effects:
+      # Brightness follows the audio that is playing (card loop or stream), in the current colour.
+      # The set brightness is the ceiling; the LED duty caps still apply (everything goes through the outputs).
+      - lambda:
+          name: Audio Reactive
+          update_interval: 30ms
+          lambda: |-
+            static float base = 0.5f, env = 0, gain_ref = 0.25f;
+            if (initial_run) { base = id(hatch_light).remote_values.get_brightness(); env = 0; }
+            float lvl = hatch_level::current();
+            if (lvl > gain_ref) gain_ref = lvl; else gain_ref = gain_ref * 0.9995f + 0.0005f * 0.1f;   // slow auto-gain
+            float x = gain_ref > 0.02f ? lvl / gain_ref : 0;
+            env = x > env ? env + (x - env) * 0.6f : env + (x - env) * 0.12f;                            // fast attack, slow release
+            auto call = id(hatch_light).make_call();
+            call.set_brightness(base * (0.15f + 0.85f * env));
+            call.set_transition_length(60);
+            call.set_publish(false);
+            call.set_save(false);
+            call.perform();
     on_turn_on:
       # Belt and braces: make sure the boost rail is on whenever the light is.
       - switch.turn_on: led_power
