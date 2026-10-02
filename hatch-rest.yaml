@@ -768,6 +768,27 @@ interval:
           }
           n++;
 
+# Health sensors: baseline for memory and main-loop timing (needed before Bluetooth is added, see
+# docs/issues/bluetooth.md) and for spotting audio starvation.
+debug:
+  update_interval: 30s
+
+sensor:
+  - platform: debug
+    free:
+      name: Heap Free
+      entity_category: diagnostic
+    block:
+      name: Heap Max Block
+      entity_category: diagnostic
+    loop_time:
+      name: Loop Time
+      entity_category: diagnostic
+  - platform: wifi_signal
+    name: WiFi Signal
+    update_interval: 60s
+    entity_category: diagnostic
+
 # Tuning for the Audio Reactive light effect (adjustable live from Home Assistant, kept across reboots).
 number:
   - platform: template

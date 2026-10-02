@@ -20,48 +20,37 @@ ESPHome's own docs warn that BLE components "are known to cause issues when used
 Voice Assistant and/or other audio components".
 
 ## Numbers (measured by compile)
-| | Current | Passive proxy + debug sensors | Active proxy, 3 slots |
-|---|---|---|---|
-| `firmware.ota.bin` | 1,254,624 B | 1,668,224 B (+414 KB) | 1,682,464 B (+428 KB) |
-| Share of the 8,126,464 B app slot | 15 % | 20.5 % | 20.7 % |
-| Static `.data` + `.bss` | 55.6 KB | 67.8 KB | 68.0 KB |
+Re-measured 2026-10-01 night against the 0.1.0-alpha.3 build (light driver, Audio Reactive effect, card-player
+fades and the new health sensors included):
 
+| | alpha.3 (no Bluetooth) | alpha.3 + passive proxy (`hatch-rest-ble.yaml`) |
+|---|---|---|
+| `firmware.ota.bin` | 1,266,992 B | 1,677,968 B (+411 KB) |
+| Share of the 8,126,464 B app slot | 15.6 % | 20.6 % |
+
+From the first study (alpha.1 baseline, same components, still valid in substance):
 - Internal RAM: the BT controller reserves 56 KB of DRAM at link time; with statics and IRAM about 73 KB
   of internal RAM is gone before runtime allocations. `esp32_ble: use_psram: true` moves host allocations
   to PSRAM (docs: frees ~40 kB); controller memory and task stacks stay internal.
 - Host stack: Bluedroid, BLE-only controller.
 - Tasks: BT controller (prio 23) and Bluedroid are pinned to core 0 with Wi-Fi; the ESPHome main loop
-  (which runs the SD pump) is on core 1; the speaker task is prio 19, unpinned.
+  (which runs the SD pump and, since alpha.2, the LED dithering loop) is on core 1; the speaker task is prio 19, unpinned.
 - Default scan on 2026.7.4: window 30 ms / interval 320 ms ≈ 9.4 % listen time. (2026.8 widens the
-  default to window = interval — keep ours explicit.)
+  default to window = interval — ours is explicit.)
+- New since alpha.2: the light driver requests a high-frequency main loop while LEDs are dim (dithering).
+  Whether that interacts with BLE/Wi-Fi timing is unknown — watch `Loop Time`.
 
-## Proposed first step (validated and compiled in scratch)
-```yaml
-esp32_ble:
-  use_psram: true
-esp32_ble_tracker:
-  id: ble_tracker
-  scan_parameters:
-    active: false
-    interval: 320ms
-    window: 30ms
-bluetooth_proxy:
-  active: false
-debug:
-  update_interval: 30s
-sensor:
-  - platform: debug
-    free: { name: Heap Free }
-    block: { name: Heap Max Block }
-    loop_time: { name: Loop Time }
-```
-Not yet compiled: stop scanning while a stream plays (`esp32_ble_tracker.stop_scan` in the media player's
-`on_play`/`on_announcement`, `start_scan` with `continuous: true` in `on_idle`), plus a template switch as
-a kill switch that needs no reflash.
+## Proposed first step (config written and compiled: `hatch-rest-ble.yaml`)
+`hatch-rest-ble.yaml` = `hatch-rest.yaml` as a package + passive `bluetooth_proxy`, `esp32_ble` with `use_psram`,
+explicit 30/320 ms passive scan, a `Bluetooth Scanning` kill switch (no reflash needed), and an interval that
+scans only while the media player is idle (a stream gets the whole radio; card playback uses no radio so
+scanning continues during it). The health sensors (`Heap Free`, `Heap Max Block`, `Loop Time`, `WiFi Signal`)
+are part of the base config from alpha.3 on, so the baseline is recorded before Bluetooth is ever flashed.
+Compiled, never flashed.
 
 ## Validation plan
-1. Flash only the `debug` sensors: baseline internal heap, max block, loop time (unknown today).
-2. Flash the BLE build in the daytime; compare heap, loop time, Wi-Fi RSSI and API disconnects.
+1. Flash alpha.3 (it carries the health sensors) and record a day of baseline: internal heap, max block, loop time, Wi-Fi signal.
+2. Flash `hatch-rest-ble.yaml` in the daytime; compare heap, loop time, Wi-Fi RSSI and API disconnects.
 3. Soak for hours: SD loop, then an HTTP stream with scanning on and stopped; listen and watch for
    speaker/pipeline warnings.
 4. Confirm HA actually receives the room sensor's adverts at 9.4 % duty before widening the window.
@@ -75,7 +64,8 @@ Rollback: OTA the previous tag. Worst case is a UART reflash (opening the unit).
 - Unknown: interaction with the patched `speaker` component.
 
 ## Acceptance
-- [ ] Baseline debug sensors recorded
+- [x] BLE variant config written and compiled (2026-10-01)
+- [ ] Baseline health sensors recorded (needs alpha.3 on the unit)
 - [ ] Passive proxy build soaks a full night with no audio glitch and no API drop
 - [ ] Room temperature/humidity sensor visible in HA through the Hatch
 - [ ] Kill switch + stop-scan-while-streaming in place
