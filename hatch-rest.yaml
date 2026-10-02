@@ -293,7 +293,10 @@ speaker:
     # The default `stand_i2s` (Philips) would be wrong here.
     i2s_comm_fmt: stand_msb
     bits_per_sample: 16bit
-    sample_rate: 44100           # stock content is 44100 (some 32000); HA resamples
+    sample_rate: 48000           # default only; the driver follows each stream's rate
+    # 44.1 kHz streams play at exactly half speed on this unit (measured 2026-10-01), with or without
+    # the APLL; 32k and 48k are correct. Keep everything at 32k/48k until that is understood.
+    use_apll: true
     # `mono` = one channel, sent into BOTH slots, so it works whichever L/R
     # slot the amp is strapped to. Stock renders mono with slot_mask=RIGHT.
     channel: mono
@@ -312,7 +315,7 @@ media_player:
     announcement_pipeline:
       speaker: i2s_speaker
       format: FLAC               # HA transcodes to this via its ffmpeg proxy
-      sample_rate: 44100
+      sample_rate: 48000         # 48k measured correct
       num_channels: 1
     volume_initial: 40%
     # --- Amp enable sequencing (audio-init.md sec.4): OUT2 high before
