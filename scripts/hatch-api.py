@@ -1,0 +1,27 @@
+#!/usr/bin/env python3
+"""Tiny ESPHome native-API helper for bench tests. Reads the noise key from secrets.yaml (never prints it).
+Usage: hatch-api.py list | light <r> <g> <b> <w> <brightness 0..1> | off | switch <name-substr> on|off"""
+import asyncio, re, sys, os
+from aioesphomeapi import APIClient
+HOST = os.environ.get('HATCH_HOST', '192.168.1.4')
+key = re.search(r'^api_encryption_key:\s*"?([^"\n]+)"?', open(os.path.join(os.path.dirname(__file__), '..', 'secrets.yaml')).read(), re.M).group(1)
+async def main():
+    c = APIClient(HOST, 6053, None, noise_psk=key)
+    await c.connect(login=True)
+    info = await c.device_info(); ents, _ = await c.list_entities_services()
+    cmd = sys.argv[1] if len(sys.argv) > 1 else 'list'
+    if cmd == 'list':
+        print(f"{info.name} | ESPHome {info.esphome_version} | {info.model} | MAC {info.mac_address}")
+        for e in ents: print(f"  {type(e).__name__:<22} key={e.key:<12} name={e.name!r}")
+    elif cmd in ('light', 'off'):
+        L = next(e for e in ents if type(e).__name__ == 'LightInfo')
+        if cmd == 'off': c.light_command(L.key, state=False)
+        else:
+            r, g, b, w, br = map(float, sys.argv[2:7])
+            c.light_command(L.key, state=True, brightness=br, rgb=(r, g, b), white=w, transition_length=0.2)
+        await asyncio.sleep(0.5); print("sent:", ' '.join(sys.argv[1:]))
+    elif cmd == 'switch':
+        S = next(e for e in ents if type(e).__name__ == 'SwitchInfo' and sys.argv[2].lower() in e.name.lower())
+        c.switch_command(S.key, sys.argv[3] == 'on'); await asyncio.sleep(0.5); print("sent:", S.name, sys.argv[3])
+    await c.disconnect()
+asyncio.run(main())
