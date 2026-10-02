@@ -307,10 +307,13 @@ light:
             float lvl = hatch_level::current();
             if (lvl > gain_ref) gain_ref = lvl; else gain_ref = gain_ref * 0.9995f + 0.0005f * 0.1f;   // slow auto-gain
             float x = gain_ref > 0.02f ? lvl / gain_ref : 0;
-            env = x > env ? env + (x - env) * 0.6f : env + (x - env) * 0.12f;                            // fast attack, slow release
+            // Smoothing 0 = snappy ... 100 = very slow swell; Depth = how far the brightness dips below the set level.
+            float sm = id(reactive_smoothing).state / 100.0f, depth = id(reactive_depth).state / 100.0f;
+            float attack = 0.6f - 0.57f * sm, release = 0.12f - 0.11f * sm;
+            env = x > env ? env + (x - env) * attack : env + (x - env) * release;
             auto call = id(hatch_light).make_call();
-            call.set_brightness(base * (0.15f + 0.85f * env));
-            call.set_transition_length(60);
+            call.set_brightness(base * (1.0f - depth + depth * env));
+            call.set_transition_length(60 + (uint32_t) (240 * sm));
             call.set_publish(false);
             call.set_save(false);
             call.perform();
@@ -741,6 +744,31 @@ interval:
             id(clock_uart).write_array(fr, 6); id(clock_uart).flush(); memcpy(last, fr, 6);
           }
           n++;
+
+# Tuning for the Audio Reactive light effect (adjustable live from Home Assistant, kept across reboots).
+number:
+  - platform: template
+    id: reactive_smoothing
+    name: Reactive Smoothing
+    icon: mdi:sine-wave
+    entity_category: config
+    min_value: 0
+    max_value: 100
+    step: 5
+    initial_value: 80
+    optimistic: true
+    restore_value: true
+  - platform: template
+    id: reactive_depth
+    name: Reactive Depth
+    icon: mdi:contrast
+    entity_category: config
+    min_value: 0
+    max_value: 100
+    step: 5
+    initial_value: 35
+    optimistic: true
+    restore_value: true
 
 # Decoders compiled into the firmware. Without this only FLAC is built (the pipeline format),
 # and .wav / .mp3 URLs fail with "Media reader encountered an error: ESP_ERR_NOT_SUPPORTED".
