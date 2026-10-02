@@ -1,67 +1,190 @@
-# Hatch Rest 2nd gen — reverse engineering notes
+# ESPHome for the Hatch Rest (2nd gen)
 
-**Goal:** custom sounds on the nursery Hatch Rest (2nd gen), later possibly ESPHome.
-**Device is irreplaceable (nursery sound machine). Everything here is READ-ONLY until decided otherwise.**
+Local-only firmware for the **Hatch Rest 2nd gen** night light / sound machine (model HBREST2, ESP32-WROVER-E).
+It replaces the stock cloud firmware with [ESPHome](https://esphome.io), so the light, the clock, the buttons,
+the touch ring and the speaker become ordinary Home Assistant entities, and the sounds that ship on the
+device's own microSD card keep playing with no cloud and no Wi-Fi.
 
-## Device facts
-- FCC ID: 2AFYZ-HBREST2
-- Home Assistant model string: `RestIot`
-- Firmware: 7.1.641
-- Wi-Fi MAC: 34:94:54:4f:22:28
-- SoC/module: ESP32-WROVER-E (from FCC internal photos)
-- Storage: microSD slot on main board
-- LEDs: ring of 6 RGB + ~12 white
-- Inputs: 3 buttons
-- Clock display module: `SKT18411WAAW`, 16-pin driver
-- 2x5 header to base board — likely factory programming/UART port (Q9/Q10 auto-program transistors next to the ESP32 module)
+![status: alpha](https://img.shields.io/badge/status-alpha-orange)
+![version: 0.1.0-alpha.1](https://img.shields.io/badge/version-0.1.0--alpha.1-blue)
+![ESPHome 2026.7.4](https://img.shields.io/badge/ESPHome-2026.7.4-lightgrey)
+![framework: esp-idf](https://img.shields.io/badge/framework-esp--idf-lightgrey)
 
+**Status: alpha.** Every subsystem works on one unit that is in nightly use. Nothing has been tested on a
+second unit. See [Known issues](#known-issues).
 
-> **New session? Read [HANDOFF.md](HANDOFF.md) first** — current state, next steps, hard rules.
+> [!WARNING]
+> - This project is **not affiliated with, endorsed by or supported by Hatch**.
+> - You have to **open the device and solder four wires** to the ESP32 module. That voids the warranty and
+>   can permanently break the device.
+> - Flashing **erases the stock firmware and the device's cloud identity**. The only way back is the full
+>   16 MB flash backup you take first. Make it, verify it, and keep a second copy somewhere else.
+> - **No Hatch firmware and no Hatch audio is distributed here.** The sound loops are read from the microSD
+>   card that came in your own device.
+> - This is a nursery device. Test thoroughly before you rely on it at bedtime, and keep the stock backup.
 
-## START HERE (flashing day)
-1. `notes/flashing-procedure.md` — the runbook (power from the DC jack, IO0 low at power-up, eFuse gate, backup first).
-2. `scripts/backup-and-gate.sh /dev/ttyUSB0` — comms → MAC → `espefuse summary` (HARD STOP if secure-boot/flash-enc) → full 16 MB backup + sha256. Copy the backup off-laptop before flashing.
-3. `esphome run hatch-rest-minimal.yaml` — first flash: boot + Wi-Fi + light only (all high-confidence). Create `secrets.yaml` first (see `notes/esphome-config.md`).
-4. `esphome run hatch-rest.yaml` — OTA the full config (adds I2S audio + amp enable). Same node name `nursery-hatch`.
-Hardware truth: `notes/gpio-map.md`, `notes/audio-init.md`, `notes/hardware-details.md`. Rollback: `esptool write-flash 0 backups/stock-flash-16MB-<date>.bin`.
+## Features
 
-## Repo layout
-- `notes/` findings, pinouts
-- `backups/` raw images (**untracked**, see .gitignore — keep a second copy off-laptop)
-- `dumps/` hashes, file listings, manifests (no secrets)
-- `scripts/` helper scripts
+- **RGBW light**: colour and warm white as one Home Assistant light, limited to the stock LED duty ceilings.
+- **Clock**: the 4-digit display shows the time (12 h, SNTP) and can be switched off for the night.
+- **Sounds from the card**: the stock tracks loop gaplessly and losslessly straight from the microSD card,
+  chosen with a `Sound` select. Works with Wi-Fi and Home Assistant down.
+- **Streaming**: the speaker is a Home Assistant media player for music, lullabies and TTS.
+- **Physical controls work on the device itself**: volume up/down, brightness up/down, nightlight button,
+  touch ring. Each is also exposed to Home Assistant.
+- **OTA updates**, encrypted native API, fallback access point.
 
-## Rules
-- Never write to the card or the device flash without an explicit decision.
-- Never commit images, certs, keys, Wi-Fi creds. Never push images anywhere.
+## Hardware
 
-## Log
-- 2026-09-26: Repo created on cutter. Card reader (Realtek 0bda:0301, slots sda–sde) reported no media; backup not yet taken. Added `scripts/backup-sd.sh`.
-- 2026-09-26 ~15:40: first attempts blocked: the bare microSD needed an adapter, then the Realtek USB reader kept dropping the USB link with the card inserted. Resolved by using the dock's microSD slot.
-- 2026-09-26 15:48: Card read via the CalDigit TS4 dock's microSD slot (the Realtek USB reader kept dropping the USB link with the card inserted). 16 GB card, MBR, one FAT32 partition (label "NO NAME", 32 KiB clusters), ~7.7 GB used.
-  ddrescue hit read errors ("Aborted Command / Incompatible medium installed") in the ~5.60–5.67 GB zone, which is exactly where the device's frequently rewritten files live (`RDL_data.ini`, `.tmpwav`, `Logs/`, `Downloaded/`). Possible worn card; watch for this.
-  Contents (from the partial image, `scripts/fat32_ls.py`): `RestMini_Sounds/` (134 mp3), `Restore_Sounds/` (273 mp3, 4.6 GB), `Sleep_Sounds/`, `Rest_Sounds/`, `Alarm_Sounds/`, `Downloaded/{COLOR,FW}/`, `Logs/`, `RDL_data.ini`, `Release_date.txt`. Sounds are plain MP3 (ID3v2.3, MPEG-1 L3 128 kbps 44.1 kHz) named like `Amber_20201201.mp3`; a few `.wav` in `Downloaded/`.
-- 2026-09-26 18:32: Backup complete. `backups/hatch-sd-20260926.img` sha256 `d140d94dda6c997bfade714f6afbdd4d759097fe0183df235d5cf4b001280b16` (in `dumps/sha256sums.txt`). ddrescue map in `dumps/hatch-sd-20260926.ddrescue.map`: 15931 MB rescued, ~88 KB bad sectors + 196 KB unscraped (stopped by hand), all inside 5.60–5.67 GB: `RDL_data.ini` (12 KB, fully unreadable), free space / `.tmpwav` fragments, part of `Downloaded/RIOT_BrownNoise_CGV3_20240115.wav`. Those bytes are zeros in the image. All other files intact. Findings in `notes/sd-card-contents.md`.
-  Plan: keep the original card untouched as fallback; write the image to a new (high-endurance, ≥16 GB) card with `scripts/write-new-card.sh` and run the Hatch from that.
-- 2026-09-26 18:50: Image written to a new 32 GB card (`scripts/write-new-card.sh`, log in logs/): dd 15931539456 B in 219 s, first 8.6 GB cmp-verified against the image (VERIFY OK). Clone has the same 14.8 GiB FAT32 partition; the rest of the 32 GB card is unpartitioned. `RDL_data.ini` is zero-filled on the clone. Original card = golden master, going back into the Hatch tonight; the clone is for the swap tests in `notes/sound-map.md`.
-- 2026-09-26 ~19:00: Chris put the CLONE into the Hatch; it boots and plays normally. So the firmware tolerates (or regenerates) a zero-filled `RDL_data.ini`. Original card is now the shelf spare / golden master. Next time the clone is read on the laptop: check whether `RDL_data.ini` was rewritten, and what appeared in `Logs/`.
-- 2026-09-26 19:40: Read the clone after its first session in the Hatch (ro udisks mount, no imaging needed). Firmware regenerated `RDL_data.ini` (binary: favorites + sound URLs), truncated `.tmpwav`, wrote `Logs/Debug-1.log` (58 KB ESP-IDF log). Log shows playback = URL basename → card-wide filename cache → `/mnt/<folder>/<name>`, per-track volume scale, 8 MiB flash `samples` cache for small tracks, AWS IoT MQTT shadow control. Details: `notes/boot-log-findings.md`. Raw files kept in `extracted/` (gitignored).
-- 2026-10-01: Off-laptop copy of the SD image DONE: `hatch-backups/hatch-sd-20260926.img` (+ sha256sums.txt, ddrescue map) on precious `chrisPrivate` share. Verified by hashing the remote copy back over SMB: sha256 matches `d140d94d…0b16`.
-- 2026-10-01 (bench): 4 wires on the WROVER-E; first IO0 attempt landed on pin 20 (NC) because the early diagram wrongly drew a WROOM-style bottom row (fixed: 19 pads per side, IO0 = 6th from the bottom right). UART boot log captured (`dumps/uart-boot-stock-20261001.log`) → real partition table. Download mode entered (`boot:0x0`). `esptool chip-id`: ESP32-D0WD-V3 rev 3.0, 40 MHz, MAC 34:94:54:4f:22:28. **eFuse gate PASSED** (no flash encryption, no secure boot; `dumps/efuse-summary.txt`).
-- 2026-10-01 (bench): **Full 16 MB flash backup taken** (`backups/stock-flash-16MB-20261001.bin`, 16,777,216 B, sha256 in dumps/sha256sums.txt; gitignored, SECRET). Validated offline: partition table matches the UART log; bootloader, factory, ota_0, ota_1 all pass checksum + embedded SHA-256; NVS holds NVSC/PEM/WFS. Device is now on **7.1.642** (ota_0, built Sep 17 2026); 7.1.641 is in ota_1. Bootloader: test-app boot (recovery) yes, factory-reset erase no. Script bug found+fixed: after a 460800-baud read the stub stays at 460800 → next esptool call can't sync; `scripts/stub-baud-reset.py` restores 115200.
-- 2026-10-01 (bench): Flash backup **VERIFIED**: a second independent full read is byte-identical (`cmp` clean, sha256 `7318e4e6b0f4504c293f6a83e45d39590c2180dc98af0b372ceb6bd0595dbd68` both times).
-- 2026-10-01 (bench): Flash backup copied off-laptop to precious `chrisPrivate/hatch-backups/` (stock-flash-16MB-20261001.bin, nvs-stock-20261001.bin, efuse-summary, partitions) and sha256-verified by read-back (`7318e4e6…5dbd68`). Backup now exists in two places.
-- 2026-10-01 17:02 (bench): **FIRST WRITE.** With Chris's explicit go: `esptool erase-flash` (9.9 s) then `write-flash 0x0 .esphome/build/nursery-hatch/build/firmware.factory.bin` (ESPHome 2026.7.4 `hatch-rest-minimal.yaml`, 1,015,632 B, hash verified). ESPHome layout: otadata 0x9000, phy 0xb000, app0 0x10000, app1 0x7d0000, nvs 0xf90000. Stock firmware now exists only in the backups (laptop + precious). Rollback: `esptool write-flash 0 backups/stock-flash-16MB-20261001.bin`.
-- 2026-10-01 17:05 (bench): **ESPHome boots on the Hatch.** First boot of `hatch-rest-minimal.yaml`: ESP-IDF v5.5.5 bootloader, app from 0x10000; I2C0 (GPIO0/22) scan finds **0x58 (AW9110B)** and **0x27 (DA213 accelerometer)**; `aw9110b: expander configured`; PSRAM 8 MB available; LEDC outputs on GPIO5/18/19/4; Wi-Fi joined, **IP 192.168.1.4**, hostname `nursery-hatch`; API (noise encryption) on 6053 and OTA on 3232 reachable; ARP shows MAC 34:94:54:4f:22:28. IO0 must be unclipped from GND after flashing (it is the I2C SDA line).
-- 2026-10-01 17:07 (bench): **Light test passed.** Over the native API (`scripts/hatch-api.py`): red, green, blue, warm-white each lit the expected LEDs → colour order R=GPIO5 / G=GPIO18 / B=GPIO19 / W=GPIO4 confirmed; LED power enable (expander OUT0) confirmed. UART adapter disconnected; the unit runs standalone on Wi-Fi.
-- 2026-10-01 17:13-17:18 (bench): OTA'd the full config (first OTA over Wi-Fi: 8 s). **Clock works** (TM1652 driven directly from a lambda; `----` then the correct time). **All 6 buttons confirmed**: brightness = OUT5/OUT8, volume = OUT4/OUT7, nightlight = OUT6, connect = GPIO36. Touch ring + speaker not yet tested (their cable to the top of the unit is still disconnected). Note: the state-watch helper misses fast events; use `esphome logs hatch-rest.yaml --device 192.168.1.4` as ground truth.
-- 2026-10-01 17:23 (bench): **AUDIO WORKS under ESPHome.** With the speaker/touch cable reconnected: FLAC clip of the stock Water track played through `media_player.speaker` → I2S (BCLK 26 / WS 25 / DOUT 21, `stand_msb`) → NS4188, amp enable on expander OUT2 switched automatically. **Touch ring works** (GPIO33 + OUT9 enable). First attempt with a .wav failed only because the build compiled the FLAC decoder alone (`ESP_ERR_NOT_SUPPORTED`); fixed by adding `audio: codecs: {flac, mp3, wav}`. Every subsystem is now confirmed on hardware: light, clock, 6 buttons, touch, speaker.
-- 2026-10-01 17:31-17:44 (bench, Chris away): OTA'd on-device controls (volume/brightness up-down confirmed OUT4/OUT7 and OUT5/OUT8, nightlight toggle, touch = light toggle). Then **SD-CARD PLAYBACK WORKS**: `hatch_sd.h` (ESPHome include) mounts the card with ESP-IDF's SDMMC host (slot 1, 1-bit, CLK 14 / CMD 15 / D0 2; card power = expander OUT1) and loops the stock WAVs from `/Rest_Sounds/WAV/` straight into the I2S speaker — lossless, gapless, no Wi-Fi. New entity `select` "Sound" (Off, Water, White Noise, Ocean, Rain, Wind, Crickets, Heartbeat, Dryer, Birds, Brahms, Twinkle, Rock-a-bye). Gotchas solved: ESPHome excludes the `fatfs` IDF component by default (`include_builtin_idf_components: [fatfs, wear_levelling]`) and forces `CONFIG_FATFS_LFN_NONE` (must set it to `n` plus `LFN_HEAP: y`, otherwise long file names can't be opened). Verified: play through the loop point, Off (amp off after 3 s), second track, and hand-over to/from the streaming media player. Git tags: `known-good-controls`, `known-good-sd`.
-- 2026-10-01 18:00-18:22 (bench, Chris away): **First SD soak was invalid, bug found and fixed.** After any media_player stream had played once, ESPHome's speaker pipeline (`audio_pipeline.cpp`) kept a stale `is_finishing_` flag and reported PLAYING whenever the speaker ran, so starting an SD loop looked like an announcement → `on_announcement` set the select Off ~100 ms later. Fix: local copy of the `speaker` component in `components/` (search "HATCH PATCH") loaded via `external_components`; plus stream→card hand-over (select stops a running stream, waits for idle, then starts the card), a truthful select (falls back to Off if the card/file is missing) and `binary_sensor` "SD Sound Playing". Verified by log: stream→stop→card, card→stream, stream→card all correct. **Real soak: Water looped 18:07:13-18:22:28 (15 min, ~16 loop points) with zero errors/stops; state read back at the end: SD Sound Playing = true, amp on, media player idle.** Not listened to by a human. Git tag `known-good-sd2`. When upgrading ESPHome, re-copy `speaker` and re-apply the patch (or drop it if upstream fixed it).
-- 2026-10-01 18:27: Clone card swapped into the unit and verified: Water and White Noise played from it, confirmed by ear (Chris). Original card back out (it auto-mounted rw on the laptop for ~1 min before being unmounted; nothing written by us).
-- 2026-10-01 18:45: Unit reassembled (serial wires removed, clone card inside), back online. Card sound + red/green/blue/white light tested and confirmed by Chris; HA's own select test passed (18:45:31). Firmware frozen at `known-good-sd2`.
-- 2026-10-01 18:51-18:58: YouTube one-off (yt-dlp → MP3 → laptop http → `play`) revealed a bug: **44.1 kHz audio plays at exactly half speed** (15 s clip: 30.0 s at 44100 WAV and MP3; 15.0 s at 32000 and 48000; `logs/ratetest2.log`). 32 kHz and 48 kHz are correct. All card tracks in the select and HA's fallback MP3s are 32 kHz, so bedtime is unaffected, but HA-proxied media/TTS (declared format FLAC 44100) would be slow. TODO: try `use_apll: true` on the speaker and/or declare 48000 in the media player format, then re-time. HA's media_extractor can't do YouTube (no JS runtime in the container).
-- 2026-10-01 19:01: OTA: media player format now FLAC **48000** (HA's proxy always converts to the declared format, so the old 44100 made every HA stream half speed), `use_apll: true` added. Re-timed: 32k 15.0 s, 48k 15.0 s, 44.1k still 30 s (APLL did not fix it; open).
-- 2026-10-01 19:05: `use_apll: true` made audio scratchy (Chris: 'like someone ripping something') at any volume → reverted by OTA at 19:05:56; same file at 80 % then 'perfect'. Device = commit tagged `known-good-48k`: media format FLAC 48000, no APLL. Direct 44.1k still half speed (open).
-- 2026-10-01 19:12: OTA: new switch `Clock Display` (off = blank display, state restored across reboots). Turned off for the night; HA to switch it off in bedtime automations and on at 06:00.
-- 2026-10-01 19:14-19:17: Audio quality sorted. Song re-prepared from the original source (mono, HPF 150 Hz, ~-5 dB peak, 48 kHz 16-bit FLAC; `scripts/prep-audio.sh`) → Chris: "perfect" at 80 %. Details: notes/esphome-config.md "Audio preparation that sounds right". HA added Clock Display off to Nap/Lullaby and on at 06:00.
+Hatch Rest 2nd gen, main board "RIoT Main V1.5". Details and evidence: [docs/hardware.md](docs/hardware.md).
+
+| Part | Details |
+|---|---|
+| MCU | ESP32-WROVER-E (ESP32-D0WD-V3), 16 MB flash, 8 MB PSRAM |
+| Light | 8 RGB + 12 warm-white LEDs on four PWM channels: R GPIO5, G GPIO18, B GPIO19, W GPIO4 |
+| I/O expander | AW9110B, I2C address 0x58 (SDA GPIO0, SCL GPIO22): LED power, SD power, amp enable, touch enable, five buttons |
+| Buttons | Five through the expander, plus the connect button on GPIO36 |
+| Touch ring | SGL8022K touch controller, output on GPIO33 |
+| Clock | TM1652 display driver, UART TX GPIO27, 19200 baud 8O1 |
+| Audio | I2S (BCLK GPIO26, WS GPIO25, DOUT GPIO21, MSB format) into an NS4188 class-D amplifier |
+| microSD | SDMMC 1-bit: CLK GPIO14, CMD GPIO15, D0 GPIO2 |
+| Not used yet | DA213 accelerometer (I2C 0x27), two status indicator LEDs (GPIO13 / GPIO32 / GPIO23) |
+
+The Rest+ 2nd gen appears to use the same main board, but it is **untested** and its battery hardware is
+not supported.
+
+## Home Assistant entities
+
+Names as defined in [`hatch-rest.yaml`](hatch-rest.yaml). More detail and example automations:
+[docs/home-assistant.md](docs/home-assistant.md).
+
+| Entity | Type | What it does |
+|---|---|---|
+| Light | `light` | RGBW light. Colour and white are separate modes (`color_interlock`). |
+| Speaker | `media_player` | Plays streams from Home Assistant (media and TTS); volume is shared with the card sounds. |
+| Sound | `select` | Loops a track from the microSD card: Off, Water, White Noise, Ocean, Rain, Wind, Crickets, Heartbeat, Dryer, Birds, Brahms, Twinkle, Rock-a-bye. |
+| SD Sound Playing | `binary_sensor` | On while a card track is looping (the media player stays idle then). |
+| Clock Display | `switch` | Off blanks the clock. The state survives reboots. |
+| Volume Up Button, Volume Down Button | `binary_sensor` | Physical buttons; also change the speaker volume on the device. |
+| Brightness Up Button, Brightness Down Button | `binary_sensor` | Physical buttons; also dim the light on the device. |
+| Nightlight Button | `binary_sensor` | Physical button; toggles a dim warm-white light on the device. |
+| Touch Ring | `binary_sensor` | Touch ring on top; toggles the light on the device. |
+| Connect Button | `binary_sensor` | The "two arrows" button. No built-in action; free for automations. |
+| LED Power Enable, Amp Enable | `switch` (config) | Low-level power enables. Managed by the firmware; leave them alone. |
+| Restart | `button` | Reboots the device. |
+
+## Quick start
+
+The full procedure, with wiring table, commands and troubleshooting, is in **[docs/flashing.md](docs/flashing.md)**.
+Read it completely before you pick up the soldering iron.
+
+**Prerequisites**
+
+- A Hatch Rest 2nd gen with its microSD card and its own 5 V power supply.
+- A 3.3 V USB-UART adapter, a soldering iron, four thin wires.
+- A computer with `esptool` 5.x and ESPHome 2026.7.4. Other ESPHome versions are untested, and the patched
+  `speaker` component is a copy of that release.
+
+**Steps**
+
+1. **Configure.** Copy `secrets.yaml.example` to `secrets.yaml` and fill it in. Set your time zone in the
+   `time:` section of `hatch-rest.yaml`.
+2. **Wire.** Solder GND, TXD0, RXD0 and IO0 to the module ([solder map](docs/wrover-solder-map.html)).
+   Power the device from its own supply and hold IO0 low while applying power to enter download mode.
+3. **Backup and eFuse gate.** Run `VERIFY=1 scripts/backup-and-gate.sh /dev/ttyUSB0`. It checks the eFuses
+   and stops if flash encryption or secure boot is enabled, then reads the whole 16 MB flash twice and
+   compares the reads. Copy the backup off the computer before going on.
+4. **First flash.** Compile `hatch-rest-minimal.yaml` (boot, Wi-Fi, light only), erase the flash and write
+   the factory image at offset 0:
+   ```sh
+   esphome compile hatch-rest-minimal.yaml
+   esptool --port /dev/ttyUSB0 erase-flash
+   esptool --port /dev/ttyUSB0 write-flash 0x0 .esphome/build/nursery-hatch/build/firmware.factory.bin
+   ```
+5. **Full config over the air.** Release IO0, power-cycle, wait for the device to join Wi-Fi, then:
+   ```sh
+   esphome run hatch-rest.yaml --device <device-ip>
+   ```
+6. **Add to Home Assistant.** The ESPHome integration discovers the device; enter the
+   `api_encryption_key` from your `secrets.yaml` when asked.
+
+## Using it
+
+- **Sounds from the card.** Pick a track in `Sound`; it loops until you select `Off`. The card must contain
+  the stock `Rest_Sounds/WAV/` folder. If the card or the file is missing, the select falls back to `Off`.
+  The selection is not restored after a reboot.
+- **Streaming.** Play media or TTS to the `Speaker` media player from Home Assistant. Starting a stream
+  switches the card sound off; selecting a card sound stops the stream.
+- **Preparing music.** The small speaker distorts on bass and full-scale peaks. `scripts/prep-audio.sh`
+  produces what was confirmed to sound right: 48 kHz, 16-bit, mono FLAC, high-pass at 150 Hz, peaks around
+  -5 dB. Never feed the device 44.1 kHz audio directly ([Known issues](#known-issues)).
+- **Buttons and touch.** Volume buttons change the speaker volume. Brightness buttons dim the light in 10 %
+  steps. The nightlight button toggles warm white at 30 % brightness. Touching the ring toggles the light.
+- **Clock.** 12-hour time; shows `----` until the time is synchronised. Use the
+  `Clock Display` switch to blank it at night.
+
+More: [docs/audio.md](docs/audio.md), [docs/home-assistant.md](docs/home-assistant.md).
+
+## Known issues
+
+- **44.1 kHz audio plays at exactly half speed.** 32 kHz and 48 kHz are correct. Streams that go through
+  Home Assistant are converted to 48 kHz and are fine; a 44.1 kHz file played from a direct URL is not.
+  The cause is unknown.
+- **Do not enable `use_apll`** on the speaker. It did not fix the 44.1 kHz problem and made all audio scratchy.
+- **Needs a patched copy of ESPHome's `speaker` component** ([components/speaker](components/speaker/README.md)).
+  Without it the card loop is switched off after any stream has played. The patch is only tested on
+  ESPHome 2026.7.4 and has to be re-applied when upgrading.
+- **Tested on a single unit** in one nursery. No second device, no long-term data yet.
+- **Rest+ 2nd gen is untested.**
+- The clock is 12-hour only, has a fixed brightness, and the time zone is set in the YAML.
+- The status indicator LEDs, the accelerometer and Bluetooth are not used.
+
+## Roadmap
+
+- On-device light effects and routines (Settle, Nightlight, Sunrise, Off fade, Lantern), triggered from
+  Home Assistant but running on the device on their own.
+- Bluetooth (BLE proxy / room presence sensor): under evaluation.
+- Fix 44.1 kHz playback.
+- Option to restore the last sound after a power loss.
+- Status indicator LEDs.
+- Touch-ring hold gesture.
+
+## Recovery and rollback
+
+- **Bad update:** if the device no longer joins Wi-Fi it opens the `Hatch-Rest Fallback` access point. If
+  it does not boot at all, re-attach the UART wires and flash again as in the first flash.
+- **Back to stock:** write your backup to offset 0. This restores the stock firmware and the cloud identity
+  exactly as they were.
+  ```sh
+  esptool --port /dev/ttyUSB0 write-flash 0 backups/stock-flash-16MB-<date>.bin
+  ```
+  Always restore the full 16 MB image, never a single partition. See [docs/flashing.md](docs/flashing.md#rollback-to-stock).
+
+## Repository layout
+
+| Path | Content |
+|---|---|
+| `hatch-rest.yaml` | The full ESPHome configuration |
+| `hatch-rest-minimal.yaml` | Boot + Wi-Fi + light only, used for the first serial flash |
+| `hatch_sd.h` | microSD mount and WAV loop player, included by the full config |
+| `components/speaker/` | Patched copy of ESPHome's `speaker` component (GPLv3) |
+| `secrets.yaml.example` | Template for your `secrets.yaml` |
+| `scripts/` | Backup and eFuse gate, audio preparation, API test helper, SD-card tools |
+| `docs/` | [Hardware](docs/hardware.md), [flashing](docs/flashing.md), [audio](docs/audio.md), [Home Assistant](docs/home-assistant.md), [development](docs/development.md), [journal](docs/journal.md) |
+| `notes/` | Reverse-engineering working notes ([index](notes/README.md)) |
+| `dumps/` | Non-secret listings and checksums from the original unit |
+| `CHANGELOG.md`, `CONTRIBUTING.md`, `HANDOFF.md` | Release notes, contribution guide, maintainer notes |
+
+`backups/`, `firmware/`, `extracted/`, `analysis/`, `logs/` and `secrets.yaml` are local only and ignored by git.
+
+## Credits
+
+- [ESPHome](https://esphome.io) and its contributors: the firmware framework, and the `speaker` component
+  vendored under `components/speaker/`.
+- [Espressif](https://www.espressif.com) for ESP-IDF and esptool.
+- "Hatch" and "Rest" are trademarks of their owner and are used here only to identify the hardware.
+
+## Licence
+
+Licence: to be decided. The vendored ESPHome code in `components/speaker/` is GPLv3 (C++) / MIT (Python)
+and stays under those terms; see [components/speaker/README.md](components/speaker/README.md).

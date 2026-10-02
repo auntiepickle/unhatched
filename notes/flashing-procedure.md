@@ -1,5 +1,15 @@
 # Tomorrow's runbook — dump stock flash & flash ESPHome (Hatch Rest 2nd gen)
 
+> **Superseded in parts — see [docs/flashing.md](../docs/flashing.md) for the procedure as it was actually done.**
+> This runbook was written the day before flashing. No longer true:
+> - §5 first flash with `esphome run hatch-rest.yaml` → `esptool erase-flash`, then `write-flash 0x0` of the `hatch-rest-minimal.yaml` factory image, then the full config by OTA;
+> - §6 `i2s_comm_fmt` **msb** → the ESPHome value is `stand_msb`;
+> - "colour→pin order is unverified" → confirmed: R GPIO5, G GPIO18, B GPIO19, W GPIO4;
+> - the recovery hold "may erase nvs" → the stock bootloader has no factory-reset erase compiled in (notes/flash-layout-nvs.md); what the vendor recovery app does is still not analysed;
+> - backup file name `stock-flash-16MB.bin` → the script writes `stock-flash-16MB-<date>.bin`.
+>
+> The wiring, the eFuse gate and the backup rules are still valid.
+
 Order matters: **confirm comms → read eFuses (gate) → full backup → only then write.** The backup is the single safety net and also the only way back to Hatch's cloud (it contains the AWS device cert/key).
 
 ## 0. Prereqs (install tonight — needs sudo)

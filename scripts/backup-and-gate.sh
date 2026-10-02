@@ -66,5 +66,5 @@ for i in range(0x8000,0x8c00,32):
 open('dumps/bootloader.bin','wb').write(d[0x1000:0x8000])
 PY
 echo
-echo "NEXT: copy $OUT off-laptop, THEN flash ESPHome:  esphome run hatch-rest.yaml"
+echo "NEXT: copy $OUT off-laptop, THEN follow docs/flashing.md (minimal factory image first, then OTA the full config)."
 echo "Rollback if needed:  esptool --port $PORT write-flash 0 $OUT"

@@ -1,0 +1,172 @@
+# Flashing
+
+This is the procedure that was used on the one unit this project runs on. The order is fixed:
+
+**wire → confirm communication → eFuse gate → full backup (verified, copied elsewhere) → erase and write → OTA.**
+
+Nothing is written to the device before the backup exists. The backup is the only way back to the stock
+firmware and to the vendor cloud, because it contains the device's own certificate and key.
+
+> [!WARNING]
+> You can permanently break the device. If the eFuse gate says STOP, stop. If you are not comfortable
+> soldering to small module pads, do not start.
+
+## What you need
+
+- 3.3 V USB-UART adapter (an FT232RL board was used). **Set it to 3.3 V before connecting anything.**
+- Soldering iron, four thin wires.
+- `esptool` 5.x (5.3.1 was used; the commands are `esptool` and `espefuse`, with dashed subcommands).
+- ESPHome 2026.7.4.
+- Permission to use the serial port (on Arch Linux: membership of the `uucp` group).
+- The device's own 5 V power supply.
+
+Opening the enclosure is not documented in this repository.
+
+## 1. Prepare the firmware first
+
+Do this before you open the device, so a build problem cannot leave you with an erased unit.
+
+```sh
+cp secrets.yaml.example secrets.yaml      # then fill it in; never commit this file
+esphome compile hatch-rest-minimal.yaml
+esphome compile hatch-rest.yaml
+```
+
+The first compile downloads the ESP-IDF toolchain and takes a while. The image for the first flash is
+`.esphome/build/nursery-hatch/build/firmware.factory.bin` (`nursery-hatch` is the `name` substitution in
+the YAML; if you change it, change it in both files and adjust the path).
+
+`hatch-rest-minimal.yaml` only brings up boot, Wi-Fi, API, OTA and the light. It exists so the first boot
+has as little as possible that can go wrong.
+
+Also reserve an IP address for the device on your router, or be ready to look the address up after the
+first boot.
+
+## 2. Wiring
+
+Solder four wires to the ESP32-WROVER-E module. The module has 19 pads per long side and none on the
+bottom edge; with the antenna at the top, the right side counts 38 (top) down to 20 (bottom). See the
+drawing in [wrover-solder-map.html](wrover-solder-map.html).
+
+| Module pin | Signal | Connect to |
+|---|---|---|
+| 38 (top right) | GND | adapter GND |
+| 35 (4th from top, right) | TXD0 / GPIO1 | adapter **RX** |
+| 34 (5th from top, right) | RXD0 / GPIO3 | adapter **TX** |
+| 25 (6th from bottom, right) | IO0 / GPIO0 | GND, only while powering up |
+
+- Power the device from **its own 5 V supply**. Do not connect the adapter's VCC pin.
+- EN is not needed.
+- The three bottom pads on each side are not connected. Counting IO0 from the wrong end lands on one of them.
+- Check pins 34 and 35 for a solder bridge.
+- While the unit still runs the stock firmware, **do not hold the connect ("two arrows") button while
+  applying power**. That starts the vendor's recovery app, whose behaviour has not been analysed.
+
+## 3. Enter download mode
+
+Hold IO0 to GND, apply power, then release IO0. A serial terminal at 115200 baud shows `boot:0x0` /
+`DOWNLOAD_BOOT` when it worked.
+
+## 4. Backup and eFuse gate
+
+```sh
+VERIFY=1 scripts/backup-and-gate.sh /dev/ttyUSB0
+```
+
+The script does not write to the device. It runs, in order:
+
+1. `esptool chip-id` and `flash-id` to confirm communication (expect a 16 MB flash).
+2. `esptool read-mac`. The script prints the MAC of the original unit as "expected"; yours will differ.
+3. `espefuse summary`, saved to `dumps/efuse-summary.txt`, followed by the **hard gate**: it continues only
+   if the summary positively shows `FLASH_CRYPT_CNT = 0`, `ABS_DONE_0 = False` and `ABS_DONE_1 = False`.
+   Anything else ends with `STOP`. Do not flash in that case. A non-zero BLOCK3 is harmless.
+4. A full read of the 16 MB flash to `backups/stock-flash-16MB-<date>.bin` and its SHA-256 in
+   `dumps/sha256sums.txt`.
+5. With `VERIFY=1`: a second full read and a byte-for-byte compare with the first.
+6. The partition table (`dumps/partitions.txt`), the NVS partition (`backups/nvs-stock-<date>.bin`) and the
+   bootloader (`dumps/bootloader.bin`), carved from the image.
+
+Then:
+
+- **Copy the backup to a second location and check its SHA-256 there.**
+- Treat the backup as a secret. It contains your Wi-Fi credentials and the device's cloud certificate and
+  private key. `backups/` is ignored by git; keep it that way.
+- Ignore the script's closing hint to run `esphome run hatch-rest.yaml`; continue with step 5 below.
+
+If a later `esptool` call fails with "No serial data received" after a command that used
+`--baud 460800 --after no-reset`, run `scripts/stub-baud-reset.py /dev/ttyUSB0` and try again.
+
+## 5. Erase and write the minimal image
+
+This is the point of no return (short of restoring the backup). With the device still in download mode:
+
+```sh
+esptool --port /dev/ttyUSB0 erase-flash
+esptool --port /dev/ttyUSB0 write-flash 0x0 .esphome/build/nursery-hatch/build/firmware.factory.bin
+```
+
+`write-flash` must end with "Hash of data verified". The factory image contains ESPHome's own bootloader
+and partition table, so nothing of the stock layout remains.
+
+## 6. First boot
+
+Make sure IO0 is no longer connected to GND (the pin is also the I2C data line), then power-cycle.
+On the serial console at 115200 baud, or with `esphome logs hatch-rest-minimal.yaml`, expect:
+
+- the I2C scan finding `0x58` (expander) and `0x27` (accelerometer),
+- `aw9110b: expander configured` without write warnings,
+- 8 MB PSRAM available,
+- the device joining your Wi-Fi.
+
+Test the light at low brightness: red, green, blue and warm white should each light the matching LEDs.
+
+## 7. Full configuration over the air
+
+```sh
+esphome run hatch-rest.yaml --device <device-ip>
+```
+
+From now on all updates go over Wi-Fi. Check the clock, each button, the touch ring, a card sound and a
+stream before closing the device. The speaker and the touch ring are connected through a cable to the top
+of the unit; they only work with that cable plugged in.
+
+The UART wires are only needed for serial logs and recovery. Remove them before reassembly if you like.
+
+## 8. Add to Home Assistant
+
+See [home-assistant.md](home-assistant.md).
+
+## Rollback to stock
+
+Enter download mode (step 3) and write the full backup to offset 0:
+
+```sh
+esptool --port /dev/ttyUSB0 write-flash 0 backups/stock-flash-16MB-<date>.bin
+```
+
+Restore the complete 16 MB image, never a single partition: the image also carries the data that selects
+the active stock firmware slot. The device then comes back as the stock product with its original identity.
+A rollback has not been performed on the reference unit yet; the backup itself was verified by two
+identical reads and by checking every application image in it.
+
+## Recovering a failed ESPHome update
+
+- No Wi-Fi: the device opens the `Hatch-Rest Fallback` access point with a captive portal.
+- No boot: enter download mode and repeat step 5.
+
+## Troubleshooting
+
+| Symptom | Check |
+|---|---|
+| `esptool` gets no reply | TX/RX swapped, adapter not at 3.3 V logic, no common ground, IO0 not low at power-up |
+| "No serial data received" after the backup | `scripts/stub-baud-reset.py` (see step 4) |
+| IO0 wire seems to do nothing | You may be on a not-connected pad; IO0 is the 6th pad from the bottom on the right |
+| ESPHome warns about strapping pins GPIO0 and GPIO5 | Expected; the stock firmware uses the same pins the same way |
+
+## Background
+
+- [notes/flashing-procedure.md](../notes/flashing-procedure.md): the original runbook (partly superseded by this page)
+- [notes/flash-paths.md](../notes/flash-paths.md): why the UART route was chosen
+- [notes/flash-layout-nvs.md](../notes/flash-layout-nvs.md): what the stock flash contains
+- [notes/recovery-reset.md](../notes/recovery-reset.md): the vendor recovery mechanism
+- [journal.md](journal.md): what happened on the bench, in order

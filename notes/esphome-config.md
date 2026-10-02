@@ -1,5 +1,17 @@
 # ESPHome config — rationale, open items, build/flash (`hatch-rest.yaml`)
 
+> **Superseded in parts — see [docs/audio.md](../docs/audio.md), [docs/flashing.md](../docs/flashing.md), [docs/hardware.md](../docs/hardware.md) and `hatch-rest.yaml`.**
+> This note describes the first draft, written before the config ran on hardware. No longer true:
+> - speaker / media player at **44100** → the media player declares FLAC **48000**; 44.1 kHz plays at half speed;
+> - `color_interlock: false` → it is `true`;
+> - green `max_power: 75%` → the caps are R 50 %, G 37.5 %, B 25 %, W 25 %;
+> - the expander bring-up (soft reset, CONFIG_P1 = 0x0A, CONFIG_P0 = 0x3F) → the config mirrors the stock init: no reset, OUT0-3 and OUT9 outputs, OUT4-8 inputs; OUT1 (SD power) is active-high;
+> - "buttons, touch, TM1652, SD are commented stretch items" and "not compiled or run on hardware yet" → all are active and confirmed on hardware;
+> - `buffer_duration: 500ms` → 1000 ms;
+> - first flash with `esphome run hatch-rest.yaml` → the first flash was `hatch-rest-minimal.yaml`'s factory image written at 0x0 after an erase, then the full config by OTA.
+>
+> The sections "SD-card playback" and "Audio preparation that sounds right" at the end are current.
+
 First-draft ESPHome configuration for the de-clouded Hatch Rest 2nd gen (RIoT Main V1.5,
 HW v7.0.0). Target release: **ESPHome 2026.7.4** (installed from pacman). Every option was
 checked against that release's component schemas in
