@@ -551,3 +551,11 @@ interval:
             id(clock_uart).write_array(fr, 6); id(clock_uart).flush(); memcpy(last, fr, 6);
           }
           n++;
+
+# Decoders compiled into the firmware. Without this only FLAC is built (the pipeline format),
+# and .wav / .mp3 URLs fail with "Media reader encountered an error: ESP_ERR_NOT_SUPPORTED".
+audio:
+  codecs:
+    flac:
+    mp3:
+    wav:
