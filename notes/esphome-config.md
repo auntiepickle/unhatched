@@ -252,4 +252,12 @@ So risk "validated ≠ compiled" is retired; tomorrow's first flash is a known-g
 ## Build check after the audit fixes (2026-09-27)
 Both configs recompile clean with the stock-mirroring AW9110B bring-up (adds an I2C read for the CTL RMW) and the LED duty caps:
 - minimal: RAM 25.9 %, flash 949,983 B.
-- full: RAM: [=== ] 27.3% (used 49328 bytes from 180736 bytes) Flash: [= ] 14.0% (used 1138207 bytes from 8126464 bytes) 
+- full: RAM: [=== ] 27.3% (used 49328 bytes from 180736 bytes) Flash: [= ] 14.0% (used 1138207 bytes from 8126464 bytes)
+
+## SD-card playback (added 2026-10-01)
+- `hatch_sd.h` is pulled in with `esphome: includes:`. `hatch_sd::mount()` uses ESP-IDF directly (`esp_vfs_fat_sdmmc_mount`, SDMMC host slot 1, width 1, internal pull-ups, 20 MHz, `format_if_mount_failed = false`). `hatch_sd::player` parses the RIFF chunks, sets the speaker stream info (rate/channels from the file) and is pumped from a 10 ms `interval:`; at end of data it seeks back to the data start → seamless loop.
+- Card power: expander OUT1 high (template output `aw_out1_sd_power`), then 1 s settle (as stock), then mount — an `on_boot` step at priority 200.
+- Required build options: `esp32: framework: advanced: include_builtin_idf_components: [fatfs, wear_levelling]` and `sdkconfig_options: CONFIG_FATFS_LFN_NONE: n, CONFIG_FATFS_LFN_HEAP: y, CONFIG_FATFS_MAX_LFN: "255"`.
+- `select` "Sound" starts/stops the loop and drives the amp enable; the streaming `media_player` sets it back to Off when it starts. Volume is the shared speaker volume (media player volume / the volume buttons).
+- Only the 16-bit mono `Rest_Sounds/WAV` set is exposed so far. `Sleep_Sounds/*.wav` are 44.1 kHz stereo (the parser accepts them; the mono speaker config hasn't been tested with stereo input).
+- The card is only read. Nothing in this firmware writes to it.
