@@ -72,6 +72,8 @@ Short orientation for whoever picks this project up next. User-facing documentat
 4. If good: commit, tag `v0.1.0-alpha.4`, push. Chris has not asked for a commit yet.
 
 ### Still open
+- Bench check: does the Hatch drop a light effect when it is turned on from off in the same call (`light.turn_on` with `effect`)? On 2026-10-03 at 06:54 a dashboard press came out as "on, effect None". HA's `script.hatch_set_effect` now works around it (turn on, wait 1 s, then set the effect).
+- Grandparents Mode stayed on into the morning and blocked the stories. Pending Chris's y/n: auto-off at 06:00. Also pending Chris's a/b/c on the feed/diaper buttons' red projector light.
 - Amp clicks/pops on transitions (Chris, 2026-10-02): the amp switches on/off around streams and stops without a fade. Fix in firmware: keep I2S running silent across amp toggles, enable the amp a few ms before audio, ramp stream stops. Daytime flash only.
 - Clock display: Chris sees the first digit's vertical segments as warm white while the rest are cool white. Check whether it's different LEDs or a display/brightness issue.
 - Pillow SPL calibration (50 dBA night ceiling): not done.
