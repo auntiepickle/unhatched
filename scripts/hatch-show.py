@@ -22,10 +22,11 @@ def url(p):
     return HA_LOCAL + (p if p.startswith(('themes/', 'sfx/')) else 'show/' + p)
 STOP = '/tmp/hatch-show.STOP'; TOOT = '/tmp/hatch-show.TOOT'
 NEXT = '/tmp/hatch-show.NEXT'   # optional: one path per line (e.g. jokes/qa/cm_01.flac), played first in its slot
-POOLS = {'song': ['themes/*.flac'], 'joke': ['jokes/call/*.flac', 'jokes/qa/[!c]*.flac'], 'chip': ['jokes/qa/cm_*.flac'],
+POOLS = {'song': ['themes/*.mp3'],   # 128 kbps MP3 (FLAC masters kept): FLAC is too heavy for the nursery link
+         'joke': ['jokes/call/*.flac', 'jokes/qa/[!c]*.flac'], 'chip': ['jokes/qa/cm_*.flac'],
          'silly': ['tts/silly_*.flac'],
          'learn': ['learn/*.flac']}
-DUBS = {'zoboomafoo': 'dubs/zoboomafoo_poo_*.flac'}
+DUBS = {'zoboomafoo': 'dubs/zoboomafoo_poo_*.mp3'}
 # Display during a song: themed picks per song, otherwise any of the lively ones (Bunny is just one of many).
 SONG_DISPLAYS = ['Bunny', 'Dance', 'Equalizer', 'Twinkle', 'Fish', 'Snake', 'Pac-Man', 'Fireworks', 'Waves', 'Rain', 'Peekaboo']
 SONG_THEMED = {'moana': ['Waves', 'Fish'], 'little_mermaid': ['Fish', 'Waves'], 'snow_white': ['Twinkle', 'Peekaboo'],
@@ -60,6 +61,7 @@ class Show:
         m = load_json('themes/manifest.json', {'items': []})
         self.colour = {stem(i['file']): i.get('colour_rgb') for i in m.get('items', [])}
         self.effect = {stem(i['file']): i.get('effect', 'Beat') for i in m.get('items', [])}   # from the beat analysis
+        self.cues = load_json('cues.json', {})             # punchline times per speech piece (scripts/show/build.py)
         idx = load_json('learn/index.json', [])
         self.learn = {os.path.basename(str(i.get('file', ''))): i.get('display') for i in (idx if isinstance(idx, list) else idx.get('items', []))}
     def on_state(self, s):
@@ -110,6 +112,11 @@ class Show:
             await asyncio.sleep(0.2)
             s = self.st.get(self.mp.key); playing = s is not None and s.state == MediaPlayerState.PLAYING
             if playing and not started: started, t_start = True, time.time()
+            if started and 'Face' in self.E and not offset:   # the Talk face reacts to the joke: surprised, happy, wink
+                el = time.time() - t_start; punch = self.cues.get(p, {}).get('punch') or self.cues.get(p, {}).get('answer')
+                face = 'Talk'
+                if punch is not None and el >= punch: face = 'Surprised' if el < punch + 1.2 else ('Happy' if el < punch + 3.0 else 'Wink')
+                if face != getattr(self, '_face', 'Talk'): self.c.select_command(self.E['Face'].key, face); self._face = face
             g = set(self.gestures); self.gestures.clear()
             if os.path.exists(TOOT): os.remove(TOOT); g.add('toot')        # HA's Toot button (via hatch-modes.py)
             if 'double_tap' in g: log('skip'); return 'skip'
@@ -140,6 +147,7 @@ class Show:
             if not started and time.time() - t0 > 8: log('did not start'); return 'skip'
             if os.path.exists(STOP): log('STOP file'); return 'stop'
             if self.state('Sound') not in (None, 'Off'): log('card sound chosen'); return 'stop'
+        if 'Face' in self.E and getattr(self, '_face', 'Talk') != 'Talk': self.c.select_command(self.E['Face'].key, 'Talk'); self._face = 'Talk'
         if time.time() - t0 < dur(p) - offset - 2.5: log('ended early: stopped from outside'); return 'stop'
         await asyncio.sleep(0.3); return 'done'
     async def run(self):

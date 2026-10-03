@@ -1024,7 +1024,13 @@ interval:
             uint8_t m1 = 0x08, m2 = 0x08;                         // closed
             if (sm > 0.55f) { m1 = 0x39; m2 = 0x0F; }              // wide "[ ]"
             else if (sm > 0.22f) { m1 = 0x58; m2 = 0x4C; }         // half
-            uint8_t fr[6] = {0x08, eye, m1, m2, eye, 0x00};
+            uint8_t el = eye, er = eye;
+            // Expressions set by the show at the punchline (Face select): Surprised -> Happy -> Wink -> back to Talk.
+            std::string face = id(face_mode).current_option().c_str();
+            if (face == "Surprised") { el = er = 0x3F; m1 = 0x39; m2 = 0x0F; }                  // big round eyes, mouth wide open
+            else if (face == "Happy") { el = er = 0x23; m1 = 0x18; m2 = 0x0C; }                 // ^ ^ eyes, smile
+            else if (face == "Wink") { el = 0x40; er = 0x23; m1 = 0x18; m2 = 0x0C; }            // one eye shut, smile
+            uint8_t fr[6] = {0x08, el, m1, m2, er, 0x00};
             send(fr); return;
           }
           if (id(display_mode).current_option() == "Custom") {
@@ -1218,6 +1224,15 @@ audio:
 # Selecting a sound loops that WAV from the card until "Off". Volume = the speaker volume
 # (media player volume / the volume buttons). Starting a media_player stream switches this Off.
 select:
+  # Talk-face expression (set by the Playtime show at punchlines; Talk = the face follows the voice).
+  - platform: template
+    id: face_mode
+    name: Face
+    icon: mdi:emoticon-happy-outline
+    optimistic: true
+    restore_value: false
+    initial_option: "Talk"
+    options: ["Talk", "Surprised", "Happy", "Wink"]
   # What the 4-digit display shows. Animations still obey Clock Display (off = blank), so night stays dark.
   - platform: template
     id: display_mode

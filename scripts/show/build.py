@@ -250,6 +250,8 @@ def plan(item, timing, mode, voices, giggle=None):
                 gap = timing['same_speaker'] if role == prev else timing['turn']
             if gap > 0:
                 parts.append(('sil', gap))
+        if seg.get('cue') in ('punch', 'answer'):
+            parts.append(('cue', seg['cue']))               # zero-length marker: when the punchline starts (for the Talk face)
         if 'sfx' in seg:
             parts.append(('sfx', seg['sfx']))
         else:
@@ -267,13 +269,26 @@ def recipe(parts):
         if p[0] == 'line': return p[1].clip
         if p[0] == 'sfx': return f"{p[1]}@{int(os.path.getmtime(os.path.join(SOUNDS, 'sfx', p[1] + '.flac')))}"
         return p[1]
-    return sha(json.dumps([[p[0], ident(p), *p[2:]] for p in parts]) + PROC + ASM + f'{TARGET_I}{TARGET_TP}{SFX_I}', 20)
+    return sha(json.dumps([[p[0], ident(p), *p[2:]] for p in parts if p[0] != 'cue']) + PROC + ASM + f'{TARGET_I}{TARGET_TP}{SFX_I}', 20)
 
 
 # ---------------------------------------------------------------- assembly
+def cue_times(parts):
+    """Seconds from the start of the piece to each cue marker, from the same clips assemble() concatenates."""
+    t, cues = 0.0, {}
+    for p in parts:
+        if p[0] == 'cue': cues.setdefault(p[1], round(t, 2))
+        elif p[0] == 'sil': t += p[1]
+        elif p[0] == 'sfx': t += len(read_pcm(sfx_clip(p[1]))) / 2 / SR
+        else: t += max(0.0, len(read_pcm(p[1].clip)) / 2 / SR - p[2])
+    return cues
+
+
 def assemble(parts, out):
     pcm = bytearray()
     for p in parts:
+        if p[0] == 'cue':
+            continue
         if p[0] == 'sil':
             pcm += b'\0\0' * int(round(p[1] * SR))
         elif p[0] == 'sfx':
@@ -420,6 +435,15 @@ def main():
     os.makedirs(CACHE, exist_ok=True)
     with open(man_path, 'w') as f:
         json.dump(manifest, f, indent=1, sort_keys=True)
+    cues_path = os.path.join(SOUNDS, 'cues.json')            # punchline times for the show's Talk face
+    cues = json.load(open(cues_path)) if os.path.exists(cues_path) else {}
+    for out, parts, _ in alljobs:
+        c = cue_times(parts)
+        if c: cues[os.path.relpath(out, SOUNDS)] = c
+    with open(cues_path + '.part', 'w') as f:
+        json.dump(cues, f, indent=1, sort_keys=True)
+    os.replace(cues_path + '.part', cues_path)
+    log(f'wrote cues.json ({len(cues)} pieces with a punchline)')
     if 'phonics' in groups:
         write_learn_index(jobs['phonics'])
     log(f'done: {len(build)} built, {len(alljobs) - len(build)} unchanged')
