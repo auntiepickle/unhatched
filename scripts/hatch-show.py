@@ -13,7 +13,7 @@ Runs on the laptop and streams from the laptop's file server (python3 -m http.se
 - Touch-ring gestures: double tap = skip, hold = pause / hold again = resume. Connect button = a toot.
 - Ends when a card sound is chosen or the stream is stopped from outside (HA / app); restores display and effect."""
 import argparse, asyncio, glob, json, os, random, re, subprocess, time
-from aioesphomeapi import APIClient, MediaPlayerCommand, MediaPlayerState
+from aioesphomeapi import APIClient, APIConnectionError, MediaPlayerCommand, MediaPlayerState
 REPO = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); SND = os.path.join(REPO, 'extracted', 'sounds')
 BASE = 'http://192.168.1.46:8099/';   # laptop: only for the toot-resume temp file now
 HA_LOCAL = 'http://192.168.1.41:8123/local/hatch/'   # HA hosts all show audio (themes/, sfx/, show/<path>)
@@ -194,11 +194,29 @@ async def main():
     a = ap.parse_args()
     if os.path.exists(STOP): os.remove(STOP)
     key = re.search(r'^api_encryption_key:\s*"?([^"\n]+)"?', open(os.path.join(REPO, 'secrets.yaml')).read(), re.M).group(1)
-    c = APIClient(os.environ.get('HATCH_HOST', '192.168.1.4'), 6053, None, noise_psk=key); await c.connect(login=True)
+    async def connect():
+        for attempt in range(30):                       # the Hatch may be rebooting or briefly off the network
+            try:
+                c = APIClient(os.environ.get('HATCH_HOST', '192.168.1.4'), 6053, None, noise_psk=key)
+                await c.connect(login=True); return c
+            except Exception as e:
+                log(f'connect failed ({e}); retrying'); await asyncio.sleep(5)
+        raise SystemExit('Hatch unreachable for 2.5 min, giving up')
+    c = await connect()
     ents, _ = await c.list_entities_services(); show = Show(c, ents, a.volume, a.preview)
     c.subscribe_states(show.on_state); await asyncio.sleep(1.5); show.gestures.clear()
-    try: await show.run()
-    finally: await c.disconnect()
+    while True:
+        try:
+            await show.run(); break                     # run() returns when the show is stopped on purpose
+        except APIConnectionError as e:                 # connection dropped: reconnect and carry on with the next item
+            log(f'connection lost ({e}); reconnecting')
+            if os.path.exists(STOP): break
+            try: await c.disconnect()
+            except Exception: pass
+            c = await connect(); show.c = c
+            c.subscribe_states(show.on_state); await asyncio.sleep(1.5); show.gestures.clear()
+    try: await c.disconnect()
+    except Exception: pass
 
 if __name__ == '__main__':
     try: asyncio.run(main())

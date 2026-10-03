@@ -44,6 +44,7 @@ esphome:
   includes:
     - hatch_sd.h                  # SD-card WAV loop player (stock tracks live on the card)
     - display_art.h               # clock-art animations for the Display select (docs/display-art.md)
+    - hatch_osd.h                 # on-screen feedback for every change (docs/ISSUES.md #25)
   on_boot:
     - priority: -100
       then:
@@ -394,6 +395,21 @@ light:
             float m = 1.0f - depth + depth * env;
             id(reactive_on) = true;
             id(hatch_out).set_modulation(m * m);
+    on_state:
+      - lambda: |-
+          // On-screen feedback: on/off, brightness, colour, effect (whoever changed it: buttons, gestures, HA).
+          static bool init = false, lon = false, lwhite = false; static float lb = 0, lr = 0, lg = 0, lbl = 0; static std::string lfx;
+          auto &v = id(hatch_light).remote_values;
+          bool on = v.is_on(), white = v.get_color_mode() == light::ColorMode::WHITE;
+          float b = v.get_brightness(), r = v.get_red(), g = v.get_green(), bl = v.get_blue();
+          std::string fx = id(hatch_light).get_effect_name().c_str();
+          if (init) {
+            if (on != lon) hatch_osd::show(on ? "ON" : "OFF");
+            else if (on && fx != lfx && fx != "None") hatch_osd::show(fx == "Beat" ? "BEAT" : fx == "Audio Reactive" ? "FLOW" : fx.substr(0, 4));
+            else if (on && fabsf(b - lb) > 0.005f) hatch_osd::show(hatch_osd::pct('b', b));
+            else if (on && (white != lwhite || fabsf(r - lr) + fabsf(g - lg) + fabsf(bl - lbl) > 0.05f)) hatch_osd::show(hatch_osd::colour_name(r, g, bl, white));
+          }
+          init = true; lon = on; lwhite = white; lb = b; lr = r; lg = g; lbl = bl; lfx = fx;
     on_turn_on:
       # Belt and braces: make sure the boost rail is on whenever the light is.
       - switch.turn_on: led_power
@@ -446,6 +462,12 @@ media_player:
       sample_rate: 48000         # 48k measured correct
       num_channels: 1
     volume_initial: 40%
+    on_state:
+      - lambda: |-
+          static float last_v = -1;
+          float v = id(hatch_player).volume;
+          if (last_v >= 0 && fabsf(v - last_v) > 0.004f) hatch_osd::show(hatch_osd::pct('U', v));
+          last_v = v;
     # --- Amp enable sequencing (audio-init.md sec.4): OUT2 high before
     #     rendering, low ~3 s after playback stops (stock one-shot timer).
     on_announcement:
@@ -504,6 +526,7 @@ script:
       - lambda: |-
           // Card sound looping: go to the next card sound. A stream is skipped by whoever plays the playlist
           // (it listens to the Gesture event).
+          hatch_osd::show("SKIP", 900);
           if (!hatch_sd::player.playing) return;
           const auto &opts = id(sd_sound).traits.get_options();
           std::string cur = id(sd_sound).current_option().c_str();
@@ -518,12 +541,15 @@ script:
       - lambda: |-
           static std::string paused_sound;
           if (id(hatch_player).state != media_player::MEDIA_PLAYER_STATE_IDLE) {
+            hatch_osd::show("PAUS");
             auto call = id(hatch_player).make_call();
             call.set_command(media_player::MEDIA_PLAYER_COMMAND_STOP); call.set_announcement(true); call.perform();
           } else if (hatch_sd::player.playing) {
+            hatch_osd::show("PAUS");
             paused_sound = id(sd_sound).current_option().c_str();
             auto call = id(sd_sound).make_call(); call.set_option("Off"); call.perform();
           } else if (!paused_sound.empty()) {
+            hatch_osd::show("PLAY");
             auto call = id(sd_sound).make_call(); call.set_option(paused_sound); call.perform(); paused_sound.clear();
           }
   - id: sd_takeover
@@ -818,6 +844,7 @@ binary_sensor:
           condition:
             switch.is_on: clock_display
           then:
+            - lambda: 'hatch_osd::show("TOOT", 900);'
             - event.trigger: { id: gesture, event_type: toot }
             - if:
                 condition:
@@ -947,7 +974,7 @@ interval:
             fr[5] = 0x01;                                          // colon on
           }
           if (!id(clock_display).state) { fr[1] = fr[2] = fr[3] = fr[4] = fr[5] = 0x00; }   // display off
-          else if (id(display_mode).current_option() != "Clock") { last[0] = 0; n++; return; }   // an animation owns it
+          else if (id(display_mode).current_option() != "Clock" || hatch_osd::active()) { last[0] = 0; n++; return; }   // an animation or the OSD owns it
           if (memcmp(fr, last, 6) != 0 || (n % 10) == 0) {         // send on change, refresh every 10 s
             id(clock_uart).write_array(fr, 6); id(clock_uart).flush(); memcpy(last, fr, 6);
           }
@@ -959,6 +986,13 @@ interval:
   - interval: 30ms
     then:
       - lambda: |-
+          // On-screen feedback (volume, colour, sound name, gestures, ...) takes the display for a moment.
+          { static uint8_t last_o[6] = {0}; uint8_t of[6];
+            if (id(clock_display).state && hatch_osd::frame(of)) {
+              if (memcmp(of, last_o, 6) != 0) { id(clock_uart).write_array(of, 6); id(clock_uart).flush(); memcpy(last_o, of, 6); }
+              return;
+            }
+            last_o[0] = 0; }
           if (!id(clock_display).state || id(display_mode).current_option() == "Clock") return;
           // Ticker: the Display Text scrolls right to left, one character every Ticker Speed ms, in the stock
           // firmware's 7-segment ASCII font (notes/tm1652-display.md); 4 blanks between repeats.
@@ -1161,6 +1195,17 @@ text:
     optimistic: true
     initial_value: "HELLO BABY"
     restore_value: true
+  # A short message from HA (mode changes etc.), shown like the other on-screen feedback; long text scrolls once.
+  - platform: template
+    id: display_message
+    name: Display Message
+    icon: mdi:message-flash
+    mode: text
+    max_length: 40
+    optimistic: true
+    initial_value: ""
+    on_value:
+      - lambda: 'hatch_osd::show(std::string(x.c_str()), 1800);'
   # Display "Custom" animation (format in the display interval; written by scripts/ai-display-art.py).
   - platform: template
     id: display_art_text
@@ -1265,6 +1310,10 @@ select:
     initial_option: "Clock"
     options: ["Clock", "Bunny", "Ticker", "Text", "Talk", "Custom", "Zzz", "Twinkle", "Moon", "Sunrise", "Rain", "Waves", "Fish", "Heartbeat",
               "Snake", "Peekaboo", "Pac-Man", "Fireworks", "Dance", "Equalizer"]   # art names = display_art.h
+    on_value:
+      - lambda: |-
+          std::string o = x.c_str();   // show the new mode's name (not for Talk/Text: they carry speech/phonics right away)
+          if (o != "Talk" && o != "Text") hatch_osd::show(o, 900);
   - platform: template
     id: sd_sound
     name: Sound
@@ -1273,6 +1322,10 @@ select:
     initial_option: "Off"
     options: ["Off", "Water", "White Noise", "Ocean", "Rain", "Wind", "Crickets", "Heartbeat", "Dryer", "Birds", "Brahms", "Twinkle", "Rock-a-bye"]
     on_value:
+      # On-screen feedback: the sound's name, or OFF when a playing sound is switched off (not when a stream takes over).
+      - lambda: |-
+          std::string o = x.c_str();
+          if (o != "Off") hatch_osd::show(o, 1200); else if (hatch_sd::player.playing) hatch_osd::show("OFF");
       # Runs as a restart-mode script so a newer selection always replaces one that is still waiting.
       - script.execute:
           id: sd_takeover
