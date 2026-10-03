@@ -15,8 +15,8 @@ Status: **open**, **watching** (fix shipped, confirming in real use), **fixed**,
 | 18 | 10-03 | Beat light doesn't match some songs (Chris 08:2x: "beat detection for this song is good") | Offline analysis: the old detector flashes 120-200/min on every song, and only 16-33 % land on beats in ballads. Fixed in two parts: the show/HA use a smooth swell for the 8 ballads, and rc5 has a 3-band onset detector, locked to the DAC. **watching** |
 | 17 | 10-03 | Effect lost when turning the light on from off | HA `script.hatch_set_effect` works around it (on, then the effect a second later). Bench: check the firmware off→on path. |
 | 16 | 10-03 | Toot should interrupt, then resume | Done in HA (card sounds, stories) and in the show. Native pause/resume needs firmware audio mixing (#5). **watching** |
-| 15 | 10-03 | Grandparents Mode stayed on into the morning and blocked stories | Pending Chris's y/n: auto-off at 06:00. |
-| 14 | 10-02 | Feed/diaper buttons turn the projector red, then off for the night | Breaks the no-red rule. Pending Chris's a/b/c (recommended: c = leave the projector alone in Grandparents Mode). |
+| 15 | 10-03 | Grandparents Mode stayed on into the morning and blocked stories | **Fixed:** HA automation turns Grandparents Mode off at 06:00 (only the flag; Water, sleep mode and lights untouched). |
+| 14 | 10-02 | Feed/diaper buttons turn the projector red, then off for the night | Breaks the no-red rule. Chris unsure (10-03), so unchanged for now. Options: a keep, b dim green/blue and keep galaxy on, c leave projector alone in Grandparents Mode. |
 | 13 | 10-02 | Clock digits: first-digit verticals warm white, the rest cool | Maybe controllable. `docs/issues/display-segment-colour.md`. Bench. |
 | 12 | 10-02 | Reactive effects could run at night | HA clears the effect on every night path. Firmware guard still to do. `docs/issues/night-effects-guard.md` |
 | 11 | 10-02 | Amp clicks/pops on transitions | `docs/issues/amp-pops.md`. Firmware (mixer, ramps). Bench, daytime. |
