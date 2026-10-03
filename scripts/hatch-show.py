@@ -17,7 +17,8 @@ from aioesphomeapi import APIClient, MediaPlayerCommand, MediaPlayerState
 REPO = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); SND = os.path.join(REPO, 'extracted', 'sounds')
 BASE = 'http://192.168.1.46:8099/'; STOP = '/tmp/hatch-show.STOP'; TOOT = '/tmp/hatch-show.TOOT'
 NEXT = '/tmp/hatch-show.NEXT'   # optional: one path per line (e.g. jokes/qa/cm_01.flac), played first in its slot
-POOLS = {'song': ['themes/*.flac'], 'joke': ['jokes/call/*.flac', 'jokes/qa/*.flac'], 'silly': ['tts/silly_*.flac'],
+POOLS = {'song': ['themes/*.flac'], 'joke': ['jokes/call/*.flac', 'jokes/qa/[!c]*.flac'], 'chip': ['jokes/qa/cm_*.flac'],
+         'silly': ['tts/silly_*.flac'],
          'learn': ['learn/*.flac']}
 DUBS = {'zoboomafoo': 'dubs/zoboomafoo_poo_*.flac'}
 # Display during a song: themed picks per song, otherwise any of the lively ones (Bunny is just one of many).
@@ -147,7 +148,7 @@ class Show:
                 tags = [t for t in files(['tags/*.flac']) if stem(t).rsplit('_', 1)[0] in stem(song)]
                 if 'zoboomafoo' in song and 'dubs/' not in song: tags += files(['tts/little_poo.flac'])
                 if tags and random.random() < 0.6: seq.append(('speech', random.choice(tags)))
-                seq.append(('speech', self.draw('joke')))
+                seq.append(('speech', self.draw('chip' if random.random() < 0.15 else 'joke')))   # chipmunks: a treat, not every gap
                 if random.random() < 0.5 and self.learn: seq.append(('learn', self.draw('learn')))
                 else: seq.append(('speech', self.draw('silly')))
                 for kind, p in seq:
