@@ -89,6 +89,8 @@ Short orientation for whoever picks this project up next. User-facing documentat
   with setsid). Both must be running for Playtime. Restart them by port pid, never `pkill -f` (it kills
   the calling shell).
 
+- **SD-card library (10-03):** `/Playtime/` on the clone card holds WAV copies of all show content (Card Sync, CRC-checked). Playtime prefers the card (no Wi-Fi in the audio path). Adding content = build, HA sync, card_export + sync card, press Card Sync (see scripts/show/README.md).
+
 ### Still open
 - Bench check: does the Hatch drop a light effect when it is turned on from off in the same call (`light.turn_on` with `effect`)? On 2026-10-03 at 06:54 a dashboard press came out as "on, effect None". HA's `script.hatch_set_effect` now works around it (turn on, wait 1 s, then set the effect).
 - Grandparents Mode stayed on into the morning and blocked the stories. Pending Chris's y/n: auto-off at 06:00. Also pending Chris's a/b/c on the feed/diaper buttons' red projector light.

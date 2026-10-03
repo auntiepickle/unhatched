@@ -51,3 +51,12 @@ An unknown voice name renders nothing; the build then stops with a clear error l
 
 Giggles at the end of jokes are off (`"giggle": null` in `config.json`). To try one, set
 `"giggle": {"role": "teller", "text": "Ha ha ha!"}`.
+
+## Adding content: card + stream (2026-10-03)
+Playtime plays from the Hatch's SD card when the card has the whole library, otherwise it streams from HA.
+After adding or changing content:
+1. `scripts/show/build.py` (speech) and/or prepare songs into `extracted/sounds/themes/` (manifest.json).
+2. Ask HA: "sync themes" / "sync show" (streaming copies).
+3. `scripts/show/card_export.py` (WAV copies + `card/index.txt`), then rebuild `card_manifest.json` and ask HA "sync card".
+4. Press **Card Sync** on the Hatch (HA dashboard or API) while nothing plays. It fetches only new or changed files (CRC),
+   and its status ends with `done: N/N on card`. Until then the show streams.
