@@ -3,6 +3,7 @@
   GET  /status          -> {"playtime": true|false}
   POST /playtime/on     -> starts scripts/hatch-show.py (the Playtime show) if it isn't running
   POST /playtime/off    -> stops it (the show restores the display and effect itself)
+  POST /scene/<cleanup|dressed> -> stops Playtime and runs a task-helper scene once (ISSUES #26)
   POST /toot            -> {"handled": true} if the show is running: it stops, toots, then carries on;
                            {"handled": false} otherwise, so HA does its own toot
 Run: scripts/hatch-modes.py [--port 8098] [--volume 0.9]. LAN only; no other actions are exposed."""
@@ -42,6 +43,14 @@ class H(BaseHTTPRequestHandler):
     def do_POST(self):
         if self.path == '/playtime/on': start(); return self.reply(200, {'playtime': True})
         if self.path == '/playtime/off': stop(); return self.reply(200, {'playtime': running()})
+        if self.path in ('/scene/cleanup', '/scene/dressed'):
+            stop()
+            if os.path.exists(STOP): os.remove(STOP)
+            global proc
+            log = open('/tmp/hatch-show.log', 'a')
+            proc = subprocess.Popen([sys.executable, os.path.join(HERE, 'hatch-show.py'), '--volume', A.volume, '--scene', self.path.rsplit('/', 1)[1]],
+                                    stdout=log, stderr=log, cwd=os.path.join(HERE, '..'))
+            return self.reply(200, {'scene': self.path.rsplit('/', 1)[1]})
         if self.path == '/toot':
             if running(): open(TOOT, 'w').close(); return self.reply(200, {'handled': True})
             return self.reply(200, {'handled': False})

@@ -359,6 +359,11 @@ def jobs_tags(voices, giggle):
     return [(os.path.join(SOUNDS, 'tags', it['id'] + '.flac'), plan(it, d['timing'], 'voiced', voices), it) for it in d['items']]
 
 
+def jobs_scenes(voices, giggle):
+    d = load('scenes.json')
+    return [(os.path.join(SOUNDS, 'scenes', it['id'] + '.flac'), plan(it, d['timing'], 'voiced', voices), it) for it in d['items']]
+
+
 def duration(path):
     return float(subprocess.check_output(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', path]))
 
@@ -383,7 +388,7 @@ def write_learn_index(jobs):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--only', choices=['jokes', 'phonics', 'tags'], action='append', help='build only this group (repeatable)')
+    ap.add_argument('--only', choices=['jokes', 'phonics', 'tags', 'scenes'], action='append', help='build only this group (repeatable)')
     ap.add_argument('--voices', help='role->voice JSON (inline or a file path), merged over config.json')
     ap.add_argument('--force', action='store_true', help='re-render every line on the server, ignoring caches')
     ap.add_argument('--jobs', type=int, default=os.cpu_count() or 4)
@@ -396,10 +401,10 @@ def main():
     if a.voices:
         voices.update(json.load(open(a.voices)) if os.path.exists(a.voices) else json.loads(a.voices))
     giggle = cfg.get('giggle')
-    groups = a.only or ['jokes', 'phonics', 'tags']
+    groups = a.only or ['jokes', 'phonics', 'tags', 'scenes']
     log('voices: ' + ', '.join(f'{k}={v}' for k, v in voices.items()) + (f' | giggle: {giggle["text"]}' if giggle else ' | no giggle'))
 
-    builders = {'jokes': jobs_jokes, 'phonics': jobs_phonics, 'tags': jobs_tags}
+    builders = {'jokes': jobs_jokes, 'phonics': jobs_phonics, 'tags': jobs_tags, 'scenes': jobs_scenes}
     jobs = {g: builders[g](voices, giggle) for g in groups}
     alljobs = [j for g in groups for j in jobs[g]]
     lines = [p[1] for _, parts, _ in alljobs for p in parts if p[0] == 'line']

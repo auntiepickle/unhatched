@@ -1,0 +1,243 @@
+{
+ "_about": "Task-helper scenes (ISSUES #26): Clean Up and Getting Dressed. Played by scripts/hatch-show.py --scene <name>.",
+ "timing": {
+  "lead": 0.3,
+  "same_speaker": 0.35,
+  "turn": 0.6,
+  "beat": 1.0,
+  "tail": 0.8
+ },
+ "items": [
+  {
+   "id": "cleanup_start",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "It's clean up time!"
+    },
+    {
+     "pause": 0.4
+    },
+    {
+     "role": "teller",
+     "text": "Let's put the toys away. Ready? Go!"
+    }
+   ]
+  },
+  {
+   "id": "cleanup_cheer_01",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "You're doing great! Keep going!"
+    }
+   ]
+  },
+  {
+   "id": "cleanup_cheer_02",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Put the toys in the basket!"
+    }
+   ]
+  },
+  {
+   "id": "cleanup_cheer_03",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Wow, it's getting so tidy!"
+    }
+   ]
+  },
+  {
+   "id": "cleanup_cheer_04",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Teddy goes on the shelf!"
+    }
+   ]
+  },
+  {
+   "id": "cleanup_cheer_05",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Books go back on the bookshelf!"
+    }
+   ]
+  },
+  {
+   "id": "cleanup_cheer_06",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "You're a super cleaner!"
+    }
+   ]
+  },
+  {
+   "id": "cleanup_cheer_07",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Almost done! Just a few more!"
+    }
+   ]
+  },
+  {
+   "id": "cleanup_cheer_08",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Look at you go!"
+    }
+   ]
+  },
+  {
+   "id": "cleanup_done",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "You did it!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teller",
+     "text": "The room is all clean!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teller",
+     "text": "High five, superstar!"
+    }
+   ]
+  },
+  {
+   "id": "dressed_start",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "It's time to get dressed!"
+    },
+    {
+     "pause": 0.4
+    },
+    {
+     "role": "teller",
+     "text": "Let's do it together."
+    }
+   ]
+  },
+  {
+   "id": "dressed_shirt",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "First, your shirt! Arms in, head through!"
+    }
+   ]
+  },
+  {
+   "id": "dressed_pants",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Now your pants! One leg, two legs!"
+    }
+   ]
+  },
+  {
+   "id": "dressed_socks",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Socks next! One sock, two socks!"
+    }
+   ]
+  },
+  {
+   "id": "dressed_shoes",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "And now your shoes! Left foot, right foot!"
+    }
+   ]
+  },
+  {
+   "id": "dressed_cheer_01",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Great job!"
+    }
+   ]
+  },
+  {
+   "id": "dressed_cheer_02",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "You're so fast!"
+    }
+   ]
+  },
+  {
+   "id": "dressed_cheer_03",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Wonderful!"
+    }
+   ]
+  },
+  {
+   "id": "dressed_cheer_04",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Nice work!"
+    }
+   ]
+  },
+  {
+   "id": "dressed_hurry",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Keep going, you can do it!"
+    }
+   ]
+  },
+  {
+   "id": "dressed_done",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "You're all dressed!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teller",
+     "text": "You look amazing!"
+    },
+    {
+     "pause": 0.4
+    },
+    {
+     "role": "teller",
+     "text": "Ready for a fun day!"
+    }
+   ]
+  }
+ ]
+}

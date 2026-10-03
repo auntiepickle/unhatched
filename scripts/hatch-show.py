@@ -12,7 +12,7 @@ Runs on the laptop and streams from the laptop's file server (python3 -m http.se
   display, so the light and the mouth move with the voice. Phonics: the letter/word on the display (Text).
 - Touch-ring gestures: double tap = skip, hold = pause / hold again = resume. Connect button = a toot.
 - Ends when a card sound is chosen or the stream is stopped from outside (HA / app); restores display and effect."""
-import argparse, asyncio, glob, json, os, random, re, subprocess, time
+import argparse, asyncio, glob, json, os, random, re, subprocess, time, urllib.request
 from aioesphomeapi import APIClient, APIConnectionError, MediaPlayerCommand, MediaPlayerState
 REPO = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); SND = os.path.join(REPO, 'extracted', 'sounds')
 BASE = 'http://192.168.1.46:8099/';   # laptop: only for the toot-resume temp file now
@@ -71,6 +71,18 @@ class Show:
         if s.key == self.E['Gesture'].key and getattr(s, 'event_type', ''): self.gestures.append(s.event_type); log('gesture:', s.event_type)
         self.st[s.key] = s
     def state(self, name): s = self.st.get(self.E[name].key); return getattr(s, 'state', None)
+    def refresh_overrides(self):
+        """Portal edits (HA /local/hatch/overrides.json): disabled items and per-song colour/effect."""
+        try:
+            o = json.load(urllib.request.urlopen(HA_LOCAL + f'overrides.json?t={int(time.time())}', timeout=5)).get('items', {})
+        except Exception:
+            return
+        self.overrides = o
+        self.disabled = {k for k, v in o.items() if v.get('enabled') is False}
+        for k, v in o.items():
+            st = stem(k)
+            if 'colour_rgb' in v: self.colour[st] = v['colour_rgb']
+            if 'effect' in v: self.effect[st] = v['effect']
     def draw(self, kind):
         try:                                            # "play next" queue: the first queued file from this pool wins
             q = [l.strip() for l in open(NEXT) if l.strip()]
@@ -82,16 +94,20 @@ class Show:
                         if f in b: b.remove(f)
                     return f
         except FileNotFoundError: pass
-        if not self.bags[kind]: self.bags[kind] = files(POOLS[kind]); random.shuffle(self.bags[kind])
+        dis = getattr(self, 'disabled', set())
+        self.bags[kind] = [f for f in self.bags[kind] if f not in dis]
+        if not self.bags[kind]: self.bags[kind] = [f for f in files(POOLS[kind]) if f not in dis]; random.shuffle(self.bags[kind])
         return self.bags[kind].pop() if self.bags[kind] else None
     # --- looks -------------------------------------------------------------------------------------------------
     def look_song(self, p):
         rgb = next((v for k, v in self.colour.items() if v and k in p), None) or (1.0, 0.3, 0.55)
+        if isinstance(rgb, dict) and rgb.get('white'): rgb = None
         fx = next((v for k, v in self.effect.items() if k in p), 'Beat')
         self.c.number_command(self.E['Reactive Depth'].key, 70 if fx == 'Beat' else 45)
         if fx != 'Beat': self.c.number_command(self.E['Reactive Smoothing'].key, 60)   # ballads: a slow swell, not flashes
         # colour first (with a fade), then the effect: the device rejects an effect combined with a transition
-        self.c.light_command(self.E['Light'].key, state=True, rgb=tuple(rgb), color_brightness=1.0, white=0.0, transition_length=1.5)
+        if rgb is None: self.c.light_command(self.E['Light'].key, state=True, white=1.0, color_brightness=0.0, transition_length=1.5)
+        else: self.c.light_command(self.E['Light'].key, state=True, rgb=tuple(rgb), color_brightness=1.0, white=0.0, transition_length=1.5)
         self._pending_fx = fx
         themed = next((v for k, v in SONG_THEMED.items() if k in p), [])
         self.c.select_command(self.E['Display'].key, random.choice(themed or SONG_DISPLAYS))   # a song's own display whenever it has one
@@ -177,6 +193,53 @@ class Show:
         if 'Face' in self.E and getattr(self, '_face', 'Talk') != 'Talk': self.c.select_command(self.E['Face'].key, 'Talk'); self._face = 'Talk'
         if time.time() - t0 < dur(p) - offset - 2.5: log('ended early: stopped from outside'); return 'stop'
         await asyncio.sleep(0.3); return 'done'
+    async def wait_step(self, secs, hurry=None):
+        """Wait while the child does a task; double tap = done early; a nudge halfway if given. -> 'next' | 'stop'"""
+        t0 = time.time(); nudged = False
+        while time.time() - t0 < secs:
+            await asyncio.sleep(0.25)
+            g = set(self.gestures); self.gestures.clear()
+            if os.path.exists(STOP): return 'stop'
+            if 'double_tap' in g: return 'next'
+            if hurry and not nudged and time.time() - t0 > secs / 2:
+                nudged = True; self.look_speech()
+                if await self.play(hurry) == 'stop': return 'stop'
+        return 'next'
+    async def scene(self, name):
+        """Task helpers (ISSUES #26): 'cleanup' (Barney's Clean Up song with cheers) and 'dressed' (step-by-step)."""
+        self.refresh_card()
+        if self.vol > 0: self.c.media_player_command(self.mp.key, command=MediaPlayerCommand.UNMUTE)
+        self.c.media_player_command(self.mp.key, volume=self.vol)
+        cheers = lambda pre: random.sample(files([f'scenes/{pre}_cheer_*.flac']), len(files([f'scenes/{pre}_cheer_*.flac'])))
+        async def say(p, text=None):
+            self.look_speech(text); return await self.play(p)
+        async def celebrate(p):
+            self.c.light_command(self.E['Light'].key, state=True, rgb=(1.0, 0.3, 0.55), color_brightness=1.0, white=0.0, transition_length=1.0)
+            self._pending_fx = 'Beat'; self.c.select_command(self.E['Display'].key, 'Fireworks')
+            r = await self.play(p); await asyncio.sleep(4); return r
+        try:
+            if name == 'cleanup':
+                if await say('scenes/cleanup_start.flac') == 'stop': return
+                c = cheers('cleanup')
+                for i in range(3):
+                    self.c.light_command(self.E['Light'].key, state=True, rgb=(0.3, 1.0, 0.4), color_brightness=1.0, white=0.0, transition_length=1.0)
+                    self._pending_fx = 'Beat'; self.c.select_command(self.E['Display'].key, 'Snake')
+                    if await self.play('scenes/cleanup_song.flac') == 'stop': return
+                    if i < 2 and await say(c[i % len(c)]) == 'stop': return
+                await celebrate('scenes/cleanup_done.flac')
+            elif name == 'dressed':
+                if await say('scenes/dressed_start.flac') == 'stop': return
+                c = cheers('dressed')
+                for i, (k, word) in enumerate([('shirt', 'SHRT'), ('pants', 'PANT'), ('socks', 'SOCK'), ('shoes', 'SHOE')]):
+                    if await say(f'scenes/dressed_{k}.flac', word) == 'stop': return
+                    self.c.text_command(self.E['Display Text'].key, word); self.c.select_command(self.E['Display'].key, 'Text')
+                    if await self.wait_step(40, 'scenes/dressed_hurry.flac') == 'stop': return
+                    if await say(c[i % len(c)]) == 'stop': return
+                await celebrate('scenes/dressed_done.flac')
+        finally:
+            self.c.select_command(self.E['Display'].key, 'Clock'); self.c.light_command(self.E['Light'].key, effect='None')
+            await asyncio.sleep(0.5)
+
     async def run(self):
         saved = {n: self.state(n) for n in ('Display', 'Reactive Smoothing')}
         saved_fx = getattr(self.st.get(self.E['Light'].key), 'effect', 'None')
@@ -187,7 +250,7 @@ class Show:
                 first = self.draw('joke'); self.look_speech()
                 if first and await self.play(first) == 'stop': return
             while True:
-                self.refresh_card()
+                self.refresh_card(); self.refresh_overrides()
                 song = self.draw('song')
                 for k, g in DUBS.items():
                     if k in song and random.random() < 0.4 and files([g]): song = random.choice(files([g]))
@@ -219,6 +282,7 @@ class Show:
 async def main():
     ap = argparse.ArgumentParser(); ap.add_argument('--volume', type=float, default=0.9)
     ap.add_argument('--preview', type=float, default=0, help='testing: play only the first N seconds of each item')
+    ap.add_argument('--scene', choices=['cleanup', 'dressed'], help='run a task-helper scene once instead of the show')
     a = ap.parse_args()
     if os.path.exists(STOP): os.remove(STOP)
     key = re.search(r'^api_encryption_key:\s*"?([^"\n]+)"?', open(os.path.join(REPO, 'secrets.yaml')).read(), re.M).group(1)
@@ -233,6 +297,10 @@ async def main():
     c = await connect()
     ents, _ = await c.list_entities_services(); show = Show(c, ents, a.volume, a.preview)
     c.subscribe_states(show.on_state); await asyncio.sleep(1.5); show.gestures.clear()
+    if a.scene:
+        try: await show.scene(a.scene)
+        finally: await c.disconnect()
+        return
     while True:
         try:
             await show.run(); break                     # run() returns when the show is stopped on purpose

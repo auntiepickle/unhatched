@@ -348,6 +348,8 @@ light:
             // Auto-gain start/floor are tuned for the alpha.3 levels (card stock gain, streams at half scale).
             static float env = 0, env2 = 0, gain_ref = 0.025f;
             if (initial_run) { env = 0.7f; env2 = 0.7f; }
+            // Night guard (ISSUES #12): with the clock display off (night) the light never moves with sound.
+            if (!id(clock_display).state) { id(reactive_on) = true; id(hatch_out).set_modulation(1.0f); return; }
             // Theme: each card sound has its own colour (r, g, b; all zero = warm white). Streams keep the current colour.
             struct Theme { const char *sound; float r, g, b; };
             static const Theme THEMES[] = {
@@ -393,6 +395,7 @@ light:
           lambda: |-
             static float env = 0; static uint32_t seen = 0, last_t = 0;
             if (initial_run) { env = 1.0f; last_t = millis(); seen = hatch_level::hits; }
+            if (!id(clock_display).state) { id(reactive_on) = true; id(hatch_out).set_modulation(1.0f); return; }   // night guard
             hatch_level::sens = id(beat_sensitivity).state / 100.0f;
             hatch_level::current();
             uint32_t now = millis(); float dt = (now - last_t) / 1000.0f; last_t = now;

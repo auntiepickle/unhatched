@@ -8,7 +8,7 @@ import glob, os, subprocess, zlib
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'); SND = os.path.join(ROOT, 'extracted', 'sounds')
 OUT = os.path.join(SND, 'card')
 SOURCES = ['themes/*.flac', 'jokes/call/*.flac', 'jokes/qa/*.flac', 'learn/*.flac', 'tags/*.flac', 'dubs/*.flac',
-           'tts/silly_*.flac', 'tts/little_poo.flac', 'sfx/toot_*.flac']
+           'tts/silly_*.flac', 'tts/little_poo.flac', 'sfx/toot_*.flac', 'scenes/*.flac']
 
 def crc32(p):
     c = 0
