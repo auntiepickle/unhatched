@@ -91,7 +91,7 @@ class Show:
         self.c.light_command(self.E['Light'].key, state=True, rgb=tuple(rgb), color_brightness=1.0, white=0.0, transition_length=1.5)
         self._pending_fx = fx
         themed = next((v for k, v in SONG_THEMED.items() if k in p), [])
-        self.c.select_command(self.E['Display'].key, random.choice(themed if themed and random.random() < 0.7 else SONG_DISPLAYS))
+        self.c.select_command(self.E['Display'].key, random.choice(themed or SONG_DISPLAYS))   # a song's own display whenever it has one
     def look_speech(self, text=None):
         self.c.number_command(self.E['Reactive Smoothing'].key, 10)
         self.c.light_command(self.E['Light'].key, state=True, effect='Audio Reactive')
@@ -144,7 +144,9 @@ class Show:
                 await asyncio.sleep(0.6)
                 if self.gestures: continue                      # a gesture stopped it; handle it on the next pass
                 break
-            if not started and time.time() - t0 > 8: log('did not start'); return 'skip'
+            if not started and time.time() - t0 > 15:          # stop the half-started stream so it can't collide with the next one
+                self.c.media_player_command(self.mp.key, command=MediaPlayerCommand.STOP, announcement=True)
+                await asyncio.sleep(0.8); log('did not start'); return 'skip'
             if os.path.exists(STOP): log('STOP file'); return 'stop'
             if self.state('Sound') not in (None, 'Off'): log('card sound chosen'); return 'stop'
         if 'Face' in self.E and getattr(self, '_face', 'Talk') != 'Talk': self.c.select_command(self.E['Face'].key, 'Talk'); self._face = 'Talk'
