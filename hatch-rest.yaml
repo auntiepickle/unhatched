@@ -1168,6 +1168,12 @@ interval:
 debug:
   update_interval: 30s
 
+text_sensor:
+  - platform: debug
+    reset_reason:
+      name: Reset Reason
+      entity_category: diagnostic
+
 sensor:
   - platform: debug
     free:
@@ -1181,6 +1187,11 @@ sensor:
       entity_category: diagnostic
   - platform: wifi_signal
     name: WiFi Signal
+    update_interval: 60s
+    entity_category: diagnostic
+  # When did the Hatch last start, and why (diagnosis of dropped connections, docs/ISSUES.md #27).
+  - platform: uptime
+    name: Uptime
     update_interval: 60s
     entity_category: diagnostic
 

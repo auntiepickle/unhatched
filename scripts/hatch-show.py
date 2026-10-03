@@ -22,11 +22,11 @@ def url(p):
     return HA_LOCAL + (p if p.startswith(('themes/', 'sfx/')) else 'show/' + p)
 STOP = '/tmp/hatch-show.STOP'; TOOT = '/tmp/hatch-show.TOOT'
 NEXT = '/tmp/hatch-show.NEXT'   # optional: one path per line (e.g. jokes/qa/cm_01.flac), played first in its slot
-POOLS = {'song': ['themes/*.mp3'],   # 128 kbps MP3 (FLAC masters kept): FLAC is too heavy for the nursery link
+POOLS = {'song': ['themes/*.flac'],   # FLAC (the MP3 detour is reverted: the stutter was CPU starvation, fixed in rc9)
          'joke': ['jokes/call/*.flac', 'jokes/qa/[!c]*.flac'], 'chip': ['jokes/qa/cm_*.flac'],
          'silly': ['tts/silly_*.flac'],
          'learn': ['learn/*.flac']}
-DUBS = {'zoboomafoo': 'dubs/zoboomafoo_poo_*.mp3'}
+DUBS = {'zoboomafoo': 'dubs/zoboomafoo_poo_*.flac'}
 # Display during a song: themed picks per song, otherwise any of the lively ones (Bunny is just one of many).
 SONG_DISPLAYS = ['Bunny', 'Dance', 'Equalizer', 'Twinkle', 'Fish', 'Snake', 'Pac-Man', 'Fireworks', 'Waves', 'Rain', 'Peekaboo']
 SONG_THEMED = {'moana': ['Waves', 'Fish'], 'little_mermaid': ['Fish', 'Waves'], 'snow_white': ['Twinkle', 'Peekaboo'],
@@ -148,6 +148,10 @@ class Show:
                 self.c.media_player_command(self.mp.key, command=MediaPlayerCommand.STOP, announcement=True)
                 await asyncio.sleep(0.8); log('did not start'); return 'skip'
             if os.path.exists(STOP): log('STOP file'); return 'stop'
+            if started and time.time() - t0 > dur(p) - offset + 30:   # watchdog: the item should have ended by now
+                log('stuck past its length; stopping it and moving on')
+                self.c.media_player_command(self.mp.key, command=MediaPlayerCommand.STOP, announcement=True)
+                await asyncio.sleep(0.8); return 'skip'
             if self.state('Sound') not in (None, 'Off'): log('card sound chosen'); return 'stop'
         if 'Face' in self.E and getattr(self, '_face', 'Talk') != 'Talk': self.c.select_command(self.E['Face'].key, 'Talk'); self._face = 'Talk'
         if time.time() - t0 < dur(p) - offset - 2.5: log('ended early: stopped from outside'); return 'stop'
