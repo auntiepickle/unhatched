@@ -2211,6 +2211,816 @@
      "cue": "punch"
     }
    ]
+  },
+  {
+   "id": "fa_01",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Animal fact time!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "A baby kangaroo is called a joey, and it rides in its mommy's pouch!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "Isn't that amazing?"
+    }
+   ]
+  },
+  {
+   "id": "fa_02",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Guess what?"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "An octopus has three hearts!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "Wow!"
+    }
+   ]
+  },
+  {
+   "id": "fa_03",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Here's an animal fact!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "A group of flamingos is called a flamboyance!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "Wow!"
+    }
+   ]
+  },
+  {
+   "id": "fa_04",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Animal fact time!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "Sea otters hold hands while they sleep, so they don't float away!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "Wow!"
+    }
+   ]
+  },
+  {
+   "id": "fa_05",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Did you know?"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "Elephants are so big, they can't jump!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "Wow!"
+    }
+   ]
+  },
+  {
+   "id": "fa_06",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Here's an animal fact!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "A giraffe's tongue is dark blue!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "Wow, wow, wow!"
+    }
+   ]
+  },
+  {
+   "id": "fa_07",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Guess what?"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "Butterflies taste with their feet!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "Wow!"
+    }
+   ]
+  },
+  {
+   "id": "fa_08",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Did you know?"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "A hummingbird's heart can beat more than a thousand times a minute!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "Wow!"
+    }
+   ]
+  },
+  {
+   "id": "fa_09",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Guess what?"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "Koalas sleep up to twenty hours a day!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "Wow!"
+    }
+   ]
+  },
+  {
+   "id": "fa_10",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Here's an animal fact!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "A baby goat is called a kid, just like you!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "Isn't that amazing?"
+    }
+   ]
+  },
+  {
+   "id": "fa_11",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Here's an animal fact!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "Dolphins sleep with one eye open!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "Wow, wow, wow!"
+    }
+   ]
+  },
+  {
+   "id": "fa_12",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Here's an animal fact!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "Starfish don't have a brain!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "Isn't that amazing?"
+    }
+   ]
+  },
+  {
+   "id": "fa_13",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Here's an animal fact!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "Owls can turn their heads almost all the way around!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "Isn't that amazing?"
+    }
+   ]
+  },
+  {
+   "id": "fa_14",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Animal fact time!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "The cheetah is the fastest runner of all the animals!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "Wow, wow, wow!"
+    }
+   ]
+  },
+  {
+   "id": "fa_15",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Did you know?"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "Honeybees dance to tell their friends where the flowers are!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "Wow!"
+    }
+   ]
+  },
+  {
+   "id": "fa_16",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Animal fact time!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "Frogs drink water through their skin!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "Isn't that amazing?"
+    }
+   ]
+  },
+  {
+   "id": "fa_17",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Here's an animal fact!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "Polar bears have black skin under their fluffy white fur!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "Isn't that amazing?"
+    }
+   ]
+  },
+  {
+   "id": "fa_18",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Animal fact time!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "Puppies are born with their eyes closed!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "Wow!"
+    }
+   ]
+  },
+  {
+   "id": "fa_19",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Here's an animal fact!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "Ladybugs can be red, yellow, orange, or even black!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "Wow!"
+    }
+   ]
+  },
+  {
+   "id": "fa_20",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Did you know?"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "Humpback whales sing songs to each other under the sea!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "Wow, wow, wow!"
+    }
+   ]
+  },
+  {
+   "id": "fa_21",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Guess what?"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "A blue whale's heart is as big as a little car!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "How cool is that?"
+    }
+   ]
+  },
+  {
+   "id": "fa_22",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Guess what?"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "Ducks have waterproof feathers, so they stay dry in the rain!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "Wow, wow, wow!"
+    }
+   ]
+  },
+  {
+   "id": "fa_23",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Animal fact time!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "Pandas spend most of the day eating bamboo!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "How cool is that?"
+    }
+   ]
+  },
+  {
+   "id": "fa_24",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Did you know?"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "Seahorse daddies carry the babies!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "Isn't that amazing?"
+    }
+   ]
+  },
+  {
+   "id": "fa_25",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Did you know?"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "Cats sleep for most of the day!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "Wow!"
+    }
+   ]
+  },
+  {
+   "id": "fa_26",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Animal fact time!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "Squirrels plant trees by forgetting where they buried their nuts!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "Wow, wow, wow!"
+    }
+   ]
+  },
+  {
+   "id": "fa_27",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Animal fact time!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "Penguins can't fly, but they are super fast swimmers!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "Wow, wow, wow!"
+    }
+   ]
+  },
+  {
+   "id": "fa_28",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Animal fact time!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "Cows have best friends, and they are happier together!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "Wow!"
+    }
+   ]
+  },
+  {
+   "id": "fa_29",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Here's an animal fact!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "A snail carries its house on its back!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "Wow, wow, wow!"
+    }
+   ]
+  },
+  {
+   "id": "fa_30",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Did you know?"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "Some people call a group of bunnies a fluffle!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "How cool is that?"
+    }
+   ]
   }
  ],
  "dropped": {
