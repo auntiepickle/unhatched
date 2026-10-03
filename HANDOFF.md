@@ -100,6 +100,8 @@ Short orientation for whoever picks this project up next. User-facing documentat
 - Selecting Sound=Off doesn't stop a stream. That's by design so far; HA's `hatch_stop` does both.
 - Loop Time: about 20 ms idle, 50-70 ms while streaming with API clients. Watch it before adding Bluetooth.
 
+**Living issue list: `docs/ISSUES.md`. Keep it current.** Rule change 2026-10-03: Chris lifted "the firmware must never write to the card" for a dedicated `/Playtime/` folder on the clone card (never `Rest_Sounds`, never format; temp file + rename; write only while idle).
+
 ## Check-in routine (run this when asked to "check in", or at the start of a session)
 
 Durable version of the old session-only 10am cron — it lives here so it survives a context clear.
@@ -167,7 +169,7 @@ Do it read-only; never flash or change sound/light without Chris's go-ahead.
 - **LED duty ceilings are the stock limits:** red 50 %, green 37.5 %, blue 25 %, white 25 %. Never raise
   `max_power`.
 - **The original SD card is the read-only golden master.** Experiments happen on the clone. The firmware
-  must never write to or format a card.
+  must never format a card. Writes are allowed only into `/Playtime/` on the clone (Chris, 2026-10-03).
 - **No 44.1 kHz and no `use_apll`.** Prepare music with `scripts/prep-audio.sh`.
 - **On a unit that still runs stock firmware, do not hold the connect button (GPIO36) while applying
   power.** It starts the vendor recovery app, which has not been analysed.

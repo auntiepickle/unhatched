@@ -10,52 +10,92 @@
 #include "esphome/components/speaker/speaker.h"
 #include "esphome/components/audio/audio.h"
 #include "esphome/core/log.h"
+#include <cmath>
 
 
-// ---- Audio level tap (for the audio-reactive light effect) -------------------------------------
-// Both audio paths report the PCM they hand to the speaker: the SD loop below and the media
-// pipeline (HATCH PATCH in components/speaker). The speaker buffers ~1 s, so levels are queued
-// with a due time and read back when the sound actually comes out.
+// ---- Audio level tap (for the audio-reactive light effects and the Talk face) ------------------
+// Both audio paths report the PCM they hand to the speaker: the SD loop below and the media pipeline
+// (HATCH PATCH in components/speaker). Each 10 ms block of AUDIO gets a level, an onset strength and a due
+// time; the light reads a block back when that audio actually reaches the amplifier. The due time comes
+// from the speaker's own output callback (frames handed in minus frames the DAC has played), so the light
+// stays locked to the sound however full the speaker buffer is (weak Wi-Fi, stream start, a 3 s buffer).
 namespace hatch_level {
-static const int N = 256;                     // ring of (due time, level, flux) entries, ~10 ms apart
+static const int N = 512;                     // ring of (due time, level, onset) entries, 10 ms of audio apart
 static volatile uint32_t due_ms[N];
 static volatile uint16_t peak[N];
-static volatile uint16_t flux_q[N];
+static volatile uint16_t onset_q[N];          // onset strength x 1000
 static volatile uint32_t head = 0;            // written by the audio producer
-static uint32_t tail = 0;                     // read by the light effect (main loop)
-static volatile uint32_t delay_ms = 1000;     // speaker buffer_duration
-// Per ~10 ms block: mean |sample| (level, far steadier than the peak) and mean |x[i] - x[i-1]| (flux: the
-// first difference stresses attacks and highs, so drum hits stand out of vocals and bass for the Beat effect).
-static uint32_t acc_sum = 0, acc_flux = 0, acc_n = 0, acc_start = 0;
+static uint32_t tail = 0;                     // read by the main loop
+static esphome::speaker::Speaker *spk = nullptr;
+static volatile uint32_t pushed_frames = 0, played_frames = 0;   // since the last reset (wrap-safe differences)
+
+// Speaker output callback: frames that reached the DAC.
+inline void on_played(uint32_t frames, int64_t) { played_frames += frames; }
+// A new stream or card track starts with an empty speaker buffer.
+inline void reset() { pushed_frames = 0; played_frames = 0; }
+inline void attach(esphome::speaker::Speaker *s) {
+  spk = s; s->add_audio_output_callback([](uint32_t frames, int64_t t) { on_played(frames, t); });
+}
+
+// 3-band onset detector (validated offline against the songs, see docs/issues/beat-detection.md): two one-pole
+// low-passes split each sample into low (<200 Hz), mid (200 Hz-2 kHz) and high; per block the onset strength is
+// the weighted sum of positive rises of each band's log energy over its own ~60 ms running mean.
+static float lp1 = 0, lp2 = 0, a1 = 0, a2 = 0; static uint32_t a_rate = 0;
+static float e_lo = 0, e_mid = 0, e_hi = 0, ref_lo = 0, ref_mid = 0, ref_hi = 0;
+static uint32_t acc_sum = 0, acc_n = 0, blk_frames = 0;
 
 inline void push(const uint8_t *data, size_t len, uint8_t channels) {
-  const int16_t *s = (const int16_t *) data; size_t n = len / 2;
-  for (size_t i = 1; i < n; i += 4) {
-    int v = s[i]; if (v < 0) v = -v; acc_sum += (uint32_t) v;
-    int d = s[i] - s[i - 1]; if (d < 0) d = -d; acc_flux += (uint32_t) d; acc_n++;
-  }
-  uint32_t now = esphome::millis();
-  if (acc_start == 0) acc_start = now;
-  if (now - acc_start >= 10 && acc_n > 0) {
-    uint32_t p = acc_sum / acc_n, fx = acc_flux / acc_n;
-    uint32_t h = head % N;
-    due_ms[h] = now + delay_ms; peak[h] = (uint16_t) (p > 32767 ? 32767 : p); flux_q[h] = (uint16_t) (fx > 65535 ? 65535 : fx);
-    head = head + 1; acc_sum = 0; acc_flux = 0; acc_n = 0; acc_start = now;
+  const int16_t *s = (const int16_t *) data;
+  if (channels < 1) channels = 1;
+  size_t frames = len / 2 / channels;
+  uint32_t rate = spk ? spk->get_audio_stream_info().get_sample_rate() : 48000;
+  if (rate == 0) rate = 48000;
+  if (rate != a_rate) { a_rate = rate; a1 = expf(-2.0f * 3.14159265f * 200.0f / rate); a2 = expf(-2.0f * 3.14159265f * 2000.0f / rate); }
+  const uint32_t blk = rate / 100;
+  for (size_t i = 0; i < frames; i++) {
+    float x = s[i * channels] / 32768.0f;
+    lp1 = (1 - a1) * x + a1 * lp1; lp2 = (1 - a2) * x + a2 * lp2;
+    float lo = lp1, mid = lp2 - lp1, hi = x - lp2;
+    e_lo += lo * lo; e_mid += mid * mid; e_hi += hi * hi;
+    if ((i & 3) == 0) { int v = s[i * channels]; acc_sum += (uint32_t) (v < 0 ? -v : v); acc_n++; }
+    pushed_frames++;
+    if (++blk_frames >= blk) {
+      float El = logf(e_lo / blk_frames + 1e-9f), Em = logf(e_mid / blk_frames + 1e-9f), Eh = logf(e_hi / blk_frames + 1e-9f);
+      float on = 1.5f * fmaxf(0, El - ref_lo) + 1.0f * fmaxf(0, Em - ref_mid) + 0.7f * fmaxf(0, Eh - ref_hi);
+      ref_lo = 0.15f * El + 0.85f * ref_lo; ref_mid = 0.15f * Em + 0.85f * ref_mid; ref_hi = 0.15f * Eh + 0.85f * ref_hi;
+      uint32_t buffered = pushed_frames - played_frames;                  // frames still ahead of the DAC
+      if (buffered > rate * 5) buffered = rate * 5;
+      uint32_t h = head % N, p = acc_n ? acc_sum / acc_n : 0;
+      due_ms[h] = esphome::millis() + (uint32_t) ((uint64_t) buffered * 1000 / rate);
+      peak[h] = (uint16_t) (p > 32767 ? 32767 : p);
+      onset_q[h] = (uint16_t) (on * 1000 > 65535 ? 65535 : on * 1000);
+      head = head + 1; acc_sum = acc_n = 0; e_lo = e_mid = e_hi = 0; blk_frames = 0;
+    }
   }
 }
 
-static float flux_now = 0;                    // flux of the block due now; updated by current()
+// Beat detection on the due blocks: adaptive threshold (running mean + k x mean deviation, ~0.5 s), 110 ms hold-off.
+static volatile float sens = 0.5f;            // set by the Beat effect (Beat Sensitivity / 100)
+static uint32_t hits = 0, last_hit_ms = 0;    // read by the Beat effect and the display animations
+static float hit_strength = 0, flux_now = 0;  // flux_now: latest onset strength (kept for older callers)
+static float o_mean = 0, o_dev = 0;
 
-// Level (mean |sample|, 0..1) of the audio that is coming out of the speaker now; decays to 0 when nothing plays.
-// Also refreshes flux_now. Call once per effect tick.
+// Level (mean |sample|, 0..1) of the audio coming out of the speaker now; decays to 0 when nothing plays.
+// Also runs the beat detector over every block that became due. Safe to call from several places per loop.
 inline float current() {
   static float lvl = 0; static uint32_t last = 0;
-  uint32_t now = esphome::millis(); float got = -1, gotf = 0;
+  uint32_t now = esphome::millis(); float got = -1;
   if (head - tail > (uint32_t) N) tail = head - N;
   while (tail != head && (int32_t) (now - due_ms[tail % N]) >= 0) {
-    got = peak[tail % N] / 32767.0f; float f = flux_q[tail % N] / 32767.0f; if (f > gotf) gotf = f; tail++;
+    got = peak[tail % N] / 32767.0f; float o = onset_q[tail % N] / 1000.0f; tail++;
+    float k = 2.6f - 1.6f * sens;
+    if (o > o_mean + k * o_dev && o > 0.6f && now - last_hit_ms > 110) {
+      hits++; last_hit_ms = now; hit_strength = o_dev > 0 ? (o - o_mean) / (k * o_dev) : 1.0f;
+    }
+    o_mean += (o - o_mean) * 0.02f; o_dev += (fabsf(o - o_mean) - o_dev) * 0.02f;
+    flux_now = o;
   }
-  if (got >= 0) { lvl = got; flux_now = gotf; last = now; } else if (now - last > 300) { lvl *= 0.95f; flux_now *= 0.95f; }
+  if (got >= 0) { lvl = got; last = now; } else if (now - last > 300) { lvl *= 0.95f; }
   return lvl;
 }
 }  // namespace hatch_level
@@ -150,6 +190,7 @@ struct Player {
     if (data_len < ch * 2 || rate == 0) { ESP_LOGE(TAG, "empty or invalid WAV"); stop(spk); return false; }
     remaining = data_len; have = off = 0; loops = 0;
     spk->set_audio_stream_info(esphome::audio::AudioStreamInfo(bits, ch, rate));
+    hatch_level::reset();                                    // new track: empty speaker buffer (light sync)
     playing = true; this->path = path; rate_ = rate; ch_ = ch; gain = 0.0f; track_gain = stock_gain(path, ch);
     ESP_LOGI(TAG, "playing %s: %u Hz, %u ch, %ld bytes (%.1f s), looping", path.c_str(), (unsigned) rate, ch, data_len, data_len / (double) (rate * ch * 2));
     return true;
@@ -208,7 +249,7 @@ struct Player {
         }
       }
       size_t w = spk->play(buf + off, have - off);
-      if (w > 0) hatch_level::push(buf + off, w, 1);
+      if (w > 0) hatch_level::push(buf + off, w, ch_);
       off += w;
       if (off < have) return;                        // speaker buffer full, come back next tick
     }

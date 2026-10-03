@@ -85,7 +85,9 @@ class Show:
         fx = next((v for k, v in self.effect.items() if k in p), 'Beat')
         self.c.number_command(self.E['Reactive Depth'].key, 70 if fx == 'Beat' else 45)
         if fx != 'Beat': self.c.number_command(self.E['Reactive Smoothing'].key, 60)   # ballads: a slow swell, not flashes
-        self.c.light_command(self.E['Light'].key, state=True, rgb=tuple(rgb), color_brightness=1.0, white=0.0, effect=fx, transition_length=1.5)
+        # colour first (with a fade), then the effect: the device rejects an effect combined with a transition
+        self.c.light_command(self.E['Light'].key, state=True, rgb=tuple(rgb), color_brightness=1.0, white=0.0, transition_length=1.5)
+        self._pending_fx = fx
         themed = next((v for k, v in SONG_THEMED.items() if k in p), [])
         self.c.select_command(self.E['Display'].key, random.choice(themed if themed and random.random() < 0.7 else SONG_DISPLAYS))
     def look_speech(self, text=None):
@@ -95,6 +97,8 @@ class Show:
         else: self.c.select_command(self.E['Display'].key, 'Talk')
     # --- playback ----------------------------------------------------------------------------------------------
     async def play(self, p, offset=0.0):
+        if getattr(self, '_pending_fx', None):
+            await asyncio.sleep(1.6); self.c.light_command(self.E['Light'].key, effect=self._pending_fx); self._pending_fx = None
         """Play p (from offset seconds) -> 'done' | 'skip' | 'stop'"""
         src = resume_copy(p, offset) if offset > 0.5 else p
         log('play', p, f'({dur(p):.1f} s)' + (f' from {offset:.0f} s' if src != p else ''))

@@ -1,0 +1,49 @@
+# Issues: living list
+
+The one place to see what's open. Update it whenever an issue is found, changes or is fixed. Newest first
+within each section. Detail lives in `docs/issues/<name>.md` where noted.
+Status: **open**, **watching** (fix shipped, confirming in real use), **fixed**, **won't fix**.
+
+## Open
+
+| # | Found | Issue | Notes / next step |
+|---|---|---|---|
+| 21 | 10-03 | Songs stuttered in the nursery | Two causes. (1) 07:50-07:59: TTS-model downloads on cutter saturated the network; router logs prove it. (2) After that: the Hatch's own link is slow even when idle (ping 87-346 ms, spikes to 1.5 s). The galaxy projector in the same room answers in 16 ms, and the router counted 3,666 retries in 5 min. Power save is already off; the LED dithering is ruled out. **rc5 flashed 08:13: 3 s speaker buffer (PSRAM).** Next: find what makes the Hatch's Wi-Fi slow (loop time 55-365 ms, "interval took a long time"); then the SD-card library (#22). |
+| 22 | 10-03 | Store everything on the SD card, stream as fallback | Chris lifted the "never write to the card" rule for a dedicated Playtime folder. Design: firmware downloads to `/Playtime/` while idle, temp file + rename, never touches `Rest_Sounds`; the player prefers the card copy. |
+| 20 | 10-03 | Speech still a bit robotic | Kokoro at speed 0.88 for now. Comparing Kokoro, Chatterbox and Dia: paused (its downloads caused #21). Resume only with Playtime off, throttled. |
+| 19 | 10-03 | Chipmunk phrasing was off | Re-rendered slow, then sped up like tape. Chris: pitch good. Check the new phrasing by ear. |
+| 18 | 10-03 | Beat light doesn't match some songs | Offline analysis: the old detector flashes 120-200/min on every song, and only 16-33 % land on beats in ballads. Fixed in two parts: the show/HA use a smooth swell for the 8 ballads, and rc5 has a 3-band onset detector, locked to the DAC. **watching** |
+| 17 | 10-03 | Effect lost when turning the light on from off | HA `script.hatch_set_effect` works around it (on, then the effect a second later). Bench: check the firmware off→on path. |
+| 16 | 10-03 | Toot should interrupt, then resume | Done in HA (card sounds, stories) and in the show. Native pause/resume needs firmware audio mixing (#5). **watching** |
+| 15 | 10-03 | Grandparents Mode stayed on into the morning and blocked stories | Pending Chris's y/n: auto-off at 06:00. |
+| 14 | 10-02 | Feed/diaper buttons turn the projector red, then off for the night | Breaks the no-red rule. Pending Chris's a/b/c (recommended: c = leave the projector alone in Grandparents Mode). |
+| 13 | 10-02 | Clock digits: first-digit verticals warm white, the rest cool | Maybe controllable. `docs/issues/display-segment-colour.md`. Bench. |
+| 12 | 10-02 | Reactive effects could run at night | HA clears the effect on every night path. Firmware guard still to do. `docs/issues/night-effects-guard.md` |
+| 11 | 10-02 | Amp clicks/pops on transitions | `docs/issues/amp-pops.md`. Firmware (mixer, ramps). Bench, daytime. |
+| 10 | 10-02 | Sound=Off doesn't stop a stream | `docs/issues/sound-off-vs-stream.md`. Decide. |
+| 9 | 10-02 | Heartbeat inaudible at night volumes | `docs/issues/heartbeat-quiet.md`. Decide. |
+| 8 | 10-02 | Loop Time high | 20 ms idle on alpha.4, 50-365 ms while streaming or after boot. Likely tied to #21. `docs/issues/loop-time.md` |
+| 7 | 10-02 | Playtime runs on the laptop | Audio now streams from HA (10-03); control still on cutter (`hatch-modes.py`). Move the show logic into HA. `docs/issues/playtime-show-in-ha.md` |
+| 6 | 10-02 | AI display animations are hit and miss | `scripts/ai-display-art.py`, an 8B model. Low priority. |
+| 5 | 10-01 | Speaker patch instead of a mixer | Needed for #11 and #16 (native pause). |
+| 4 | 10-01 | 44.1 kHz plays at half speed | Prepare all audio at 48 kHz (prep-audio does). Cause unknown. |
+| 3 | 10-01 | Pillow SPL calibration (50 dBA night ceiling) | Not done. |
+| 2 | 10-01 | Bluetooth proxy / room sensor | `docs/issues/bluetooth.md`. Needs loop-time headroom (#8). |
+| 1 | 10-01 | Status indicator LEDs, touch-ring hold gesture, licence choice | Backlog. |
+
+## Fixed
+
+| Found | Fixed | Issue | Fix |
+|---|---|---|---|
+| 10-03 | 10-03 | Songs streamed from the laptop, so laptop activity could stutter them | HA hosts all show audio (`/local/hatch/{themes,sfx,show}`) |
+| 10-03 | 10-03 | Kazoo Kid "full video" stuttered | Replaced with the 29 s original clip |
+| 10-03 | 10-03 | Chipmunk skits played too often | Play-next queue cleared; chipmunks are their own pool at 15 % |
+| 10-03 | 10-03 | Song light effect never applied (effect + transition rejected) | Show sends the colour, then the effect |
+| 10-03 | 10-03 | Toots inaudible (bass below the speaker's range) | 9 real CC0 recordings at -14 LUFS |
+| 10-03 | 10-03 | Asked for 5 stories, got 1 | HA chain restarted; Grandparents guard root cause (#15) |
+| 10-02 | 10-02 | Grandparents Mode: card Water never started (HA command burst) | HA starts the card first, then clock/display/light |
+| 10-02 | 10-02 | Beat effect left on after Playtime flashed at night | HA calm-light script on every night path; the show ends with effect None |
+| 10-02 | 10-02 | Songs 13-16 dB apart in loudness | All levelled to -17 LUFS (`scripts/loudnorm.py`, prep-audio) |
+| 10-02 | 10-02 | Wrong Cinderella (live-action) | 1950 Ilene Woods soundtrack |
+| 10-02 | 10-02 | Punchlines too fast; robotic voice; awkward giggles | Beats before punchlines, Kokoro voices, giggles removed |
+| 10-02 | 10-02 | Amp dropped 3 s into a stream | alpha.3 |

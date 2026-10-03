@@ -45,6 +45,9 @@ esphome:
     - hatch_sd.h                  # SD-card WAV loop player (stock tracks live on the card)
     - display_art.h               # clock-art animations for the Display select (docs/display-art.md)
   on_boot:
+    - priority: -100
+      then:
+        - lambda: 'hatch_level::attach(id(i2s_speaker));'   # light sync follows the DAC (hatch_sd.h)
     # Priority 900 = after the I2C buses (setup_priority::BUS = 1000) and
     # before outputs/switches/lights (setup_priority::HARDWARE = 800), so the
     # expander is in a known state before anything drives it.
@@ -363,33 +366,28 @@ light:
             float m = 1.0f - depth + depth * env2;
             id(reactive_on) = true;
             id(hatch_out).set_modulation(m * m);          // squared: the driver's output is linear light, eyes are not
-      # Flashes on transients (drum hits, claps) for songs: the light rests at a dimmed base and jumps to its
-      # set level on each hit, then decays. A hit is a flux value well above its own running average (~1 s), so
-      # sustained vocals and bass don't count. Colour is never touched: whatever is set (by HA) stays.
+      # Flashes on beats for songs: the light rests at a dimmed base and jumps to its set level on each hit, then
+      # decays. Hits come from the 3-band onset detector in the level tap (hatch_sd.h, validated offline against the
+      # songs), timed to when the audio reaches the amplifier. Colour is never touched: whatever is set stays.
       # Base level = Reactive Depth (shared), threshold = Beat Sensitivity, fall time = Beat Decay.
       - lambda:
           name: Beat
           update_interval: 16ms
           lambda: |-
-            static float avg = 0, env = 0; static uint32_t last_hit = 0, last_t = 0;
-            if (initial_run) { avg = 0; env = 1.0f; last_t = millis(); }
+            static float env = 0; static uint32_t seen = 0, last_t = 0;
+            if (initial_run) { env = 1.0f; last_t = millis(); seen = hatch_level::hits; }
+            hatch_level::sens = id(beat_sensitivity).state / 100.0f;
             hatch_level::current();
-            float f = hatch_level::flux_now;
             uint32_t now = millis(); float dt = (now - last_t) / 1000.0f; last_t = now;
             if (dt <= 0 || dt > 0.2f) dt = 0.016f;
-            float sens = id(beat_sensitivity).state / 100.0f;
-            float thr = 2.2f - 1.0f * sens;                         // 0 -> 2.2x average, 100 -> 1.2x average
-            float ratio = avg > 0.0005f ? f / avg : 0;
-            if (ratio > thr && now - last_hit > 90) {
-              float strength = 0.6f + 0.4f * (ratio - thr) / thr;   // harder hits flash brighter
-              if (strength > 1.0f) strength = 1.0f;
+            if (hatch_level::hits != seen) {
+              seen = hatch_level::hits;
+              float strength = 0.6f + 0.4f * fminf(1.0f, fmaxf(0.0f, hatch_level::hit_strength - 1.0f));   // harder hits flash brighter
               if (strength > env) env = strength;
-              last_hit = now; id(beat_hits)++; id(beat_last_ms) = now;
+              id(beat_hits)++; id(beat_last_ms) = now;
             }
             float tau_d = id(beat_decay).state / 1000.0f;
             env *= expf(-dt / (tau_d > 0.02f ? tau_d : 0.02f));
-            float fa = f < avg * 3.0f || avg == 0 ? f : avg * 3.0f;  // a hit only nudges the average
-            avg += (fa - avg) * (dt / 1.0f > 1.0f ? 1.0f : dt / 1.0f);
             float depth = id(reactive_depth).state / 100.0f;
             float m = 1.0f - depth + depth * env;
             id(reactive_on) = true;
@@ -427,7 +425,8 @@ speaker:
     # `mono` = one channel, sent into BOTH slots, so it works whichever L/R
     # slot the amp is strapped to. Stock renders mono with slot_mask=RIGHT.
     channel: mono
-    buffer_duration: 1000ms   # was 500ms; a short stutter was audible at stream start
+    buffer_duration: 3000ms   # 500 ms stuttered at stream start; 3 s (PSRAM) rides out decoder/network hiccups.
+                              # The light no longer assumes this value: it follows the DAC (hatch_level::attach).
     # timeout: never             # keep BCLK/WS running between tracks (closer to
                                  # stock, which never stops I2S) if you hear pops
 
@@ -449,11 +448,13 @@ media_player:
     #     rendering, low ~3 s after playback stops (stock one-shot timer).
     on_announcement:
       - lambda: 'hatch_sd::player.stop(id(i2s_speaker));'   # a stream owns the speaker now: no fade, stop at once
+      - lambda: 'hatch_level::reset();'   # a new stream starts with an empty speaker buffer (light sync)
       - select.set: { id: sd_sound, option: "Off" }
       - script.stop: amp_off_delayed
       - switch.turn_on: amp_enable
     on_play:
       - lambda: 'hatch_sd::player.stop(id(i2s_speaker));'
+      - lambda: 'hatch_level::reset();'   # a new stream starts with an empty speaker buffer (light sync)
       - select.set: { id: sd_sound, option: "Off" }
       - script.stop: amp_off_delayed
       - switch.turn_on: amp_enable
