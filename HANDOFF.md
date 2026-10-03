@@ -71,6 +71,24 @@ Short orientation for whoever picks this project up next. User-facing documentat
    while precious is busy, and the quality varies.
 4. If good: commit, tag `v0.1.0-alpha.4`, push. Chris has not asked for a commit yet.
 
+### 2026-10-03 morning (first Grandparents night, then Playtime)
+- The night went fine. Grandparents Mode stayed on into the morning and blocked a story. Grandparents Mode
+  auto-off at 06:00 is still pending Chris's y/n.
+- The toot button now stops what's playing, toots, then resumes the same spot: HA's `script.hatch_toot` for
+  card sounds and HA streams, the laptop show via `hatch-modes.py /toot`. The native version (ESPHome mixer)
+  is a bench job.
+- Toots are now 9 real CC0 recordings from Freesound (`extracted/sounds/sfx/LICENSES.md`), mirrored to HA.
+  Not yet judged by ear.
+- Speech re-rendered at Kokoro speed 0.88 (Chris: "a little fast"). The webhook takes `speed`.
+- Chipmunk mice Pip and Dot (tape-speed voices), 14 skits in `jokes/qa/cm_*`.
+- 21 songs in themes/: added Baby Beluga, Send Me on My Way, the Ice Age theme, Slippery Fish, Animal Freeze
+  Dance, Following the Leader, Hop Little Bunnies and Kazoo Kid. HA mirrors them: ping "sync themes" after
+  a manifest change.
+- `/tmp/hatch-show.NEXT` = play-next queue for the show (one path per line).
+- Laptop services: the content server on :8099 (since 2026-10-01) and `hatch-modes.py` on :8098 (started
+  with setsid). Both must be running for Playtime. Restart them by port pid, never `pkill -f` (it kills
+  the calling shell).
+
 ### Still open
 - Bench check: does the Hatch drop a light effect when it is turned on from off in the same call (`light.turn_on` with `effect`)? On 2026-10-03 at 06:54 a dashboard press came out as "on, effect None". HA's `script.hatch_set_effect` now works around it (turn on, wait 1 s, then set the effect).
 - Grandparents Mode stayed on into the morning and blocked the stories. Pending Chris's y/n: auto-off at 06:00. Also pending Chris's a/b/c on the feed/diaper buttons' red projector light.
