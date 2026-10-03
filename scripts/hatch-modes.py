@@ -3,10 +3,12 @@
   GET  /status          -> {"playtime": true|false}
   POST /playtime/on     -> starts scripts/hatch-show.py (the Playtime show) if it isn't running
   POST /playtime/off    -> stops it (the show restores the display and effect itself)
+  POST /toot            -> {"handled": true} if the show is running: it stops, toots, then carries on;
+                           {"handled": false} otherwise, so HA does its own toot
 Run: scripts/hatch-modes.py [--port 8098] [--volume 0.9]. LAN only; no other actions are exposed."""
 import argparse, json, os, subprocess, sys, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-HERE = os.path.dirname(os.path.abspath(__file__)); STOP = '/tmp/hatch-show.STOP'
+HERE = os.path.dirname(os.path.abspath(__file__)); STOP = '/tmp/hatch-show.STOP'; TOOT = '/tmp/hatch-show.TOOT'
 ap = argparse.ArgumentParser(); ap.add_argument('--port', type=int, default=8098); ap.add_argument('--volume', default='0.9')
 A = ap.parse_args()
 proc = None
@@ -37,6 +39,9 @@ class H(BaseHTTPRequestHandler):
     def do_POST(self):
         if self.path == '/playtime/on': start(); return self.reply(200, {'playtime': True})
         if self.path == '/playtime/off': stop(); return self.reply(200, {'playtime': running()})
+        if self.path == '/toot':
+            if running(): open(TOOT, 'w').close(); return self.reply(200, {'handled': True})
+            return self.reply(200, {'handled': False})
         self.reply(404, {'error': 'not found'})
     def log_message(self, fmt, *args): print(time.strftime('%H:%M:%S'), self.client_address[0], fmt % args, flush=True)
 ThreadingHTTPServer(('0.0.0.0', A.port), H).serve_forever()

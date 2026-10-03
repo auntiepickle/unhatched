@@ -15,7 +15,7 @@ Runs on the laptop and streams from the laptop's file server (python3 -m http.se
 import argparse, asyncio, glob, json, os, random, re, subprocess, time
 from aioesphomeapi import APIClient, MediaPlayerCommand, MediaPlayerState
 REPO = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); SND = os.path.join(REPO, 'extracted', 'sounds')
-BASE = 'http://192.168.1.46:8099/'; STOP = '/tmp/hatch-show.STOP'
+BASE = 'http://192.168.1.46:8099/'; STOP = '/tmp/hatch-show.STOP'; TOOT = '/tmp/hatch-show.TOOT'
 POOLS = {'song': ['themes/*.flac'], 'joke': ['jokes/call/*.flac', 'jokes/qa/*.flac'], 'silly': ['tts/silly_*.flac'],
          'learn': ['learn/*.flac']}
 DUBS = {'zoboomafoo': 'dubs/zoboomafoo_poo_*.flac'}
@@ -30,6 +30,12 @@ def dur(p):
     if p not in _dur:
         _dur[p] = float(subprocess.check_output(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', os.path.join(SND, p)]))
     return _dur[p]
+def resume_copy(p, offset):
+    """The rest of p from offset seconds, with a short fade-in, as a temporary file the Hatch can stream."""
+    out = os.path.join('tmp', 'resume.flac'); os.makedirs(os.path.join(SND, 'tmp'), exist_ok=True)
+    subprocess.run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', '-ss', f'{offset:.2f}', '-i', os.path.join(SND, p),
+                    '-af', 'afade=t=in:d=0.15', '-ar', '48000', '-ac', '1', '-sample_fmt', 's16', '-c:a', 'flac', os.path.join(SND, out)], check=True)
+    _dur.pop(out, None); return out
 def files(globs): return sorted({os.path.relpath(p, SND) for g in globs for p in glob.glob(os.path.join(SND, g))})
 def stem(p): return os.path.splitext(os.path.basename(p))[0]
 def load_json(p, default):
@@ -66,27 +72,37 @@ class Show:
         if text: self.c.text_command(self.E['Display Text'].key, text); self.c.select_command(self.E['Display'].key, 'Text')
         else: self.c.select_command(self.E['Display'].key, 'Talk')
     # --- playback ----------------------------------------------------------------------------------------------
-    async def play(self, p):
-        """-> 'done' | 'skip' | 'stop'"""
-        log('play', p, f'({dur(p):.1f} s)')
-        self.c.media_player_command(self.mp.key, media_url=BASE + p, announcement=True)
-        t0, started = time.time(), False; self.gestures.clear()
+    async def play(self, p, offset=0.0):
+        """Play p (from offset seconds) -> 'done' | 'skip' | 'stop'"""
+        src = resume_copy(p, offset) if offset > 0.5 else p
+        log('play', p, f'({dur(p):.1f} s)' + (f' from {offset:.0f} s' if src != p else ''))
+        self.c.media_player_command(self.mp.key, media_url=BASE + src, announcement=True)
+        t0, started, t_start = time.time(), False, None; self.gestures.clear()
+        def heard():                                    # seconds of p heard so far (speaker buffers about 1 s)
+            return offset + max(0.0, time.time() - (t_start or time.time()) - 1.0)
         while True:
             await asyncio.sleep(0.2)
             s = self.st.get(self.mp.key); playing = s is not None and s.state == MediaPlayerState.PLAYING
-            if playing: started = True
+            if playing and not started: started, t_start = True, time.time()
             g = set(self.gestures); self.gestures.clear()
+            if os.path.exists(TOOT): os.remove(TOOT); g.add('toot')        # HA's Toot button (via hatch-modes.py)
             if 'double_tap' in g: log('skip'); return 'skip'
-            if 'toot' in g:
-                await self.play(random.choice(files(['sfx/toot_*.flac']))); return 'skip'
+            if 'toot' in g:                             # stop, toot, then carry on from where it was
+                at = heard()
+                self.c.media_player_command(self.mp.key, command=MediaPlayerCommand.STOP, announcement=True)
+                await asyncio.sleep(0.4)
+                r = await self.play(random.choice(files(['sfx/toot_*.flac'])))
+                if r == 'stop': return 'stop'
+                return await self.play(p, at) if at < dur(p) - 1.5 else 'done'
             if 'hold' in g:
+                at = heard()
                 self.c.media_player_command(self.mp.key, command=MediaPlayerCommand.STOP, announcement=True)
                 log('paused: hold again to resume, double tap to skip')
                 while True:
                     await asyncio.sleep(0.2)
                     g = set(self.gestures); self.gestures.clear()
                     if os.path.exists(STOP): return 'stop'
-                    if 'hold' in g: log('resume'); return await self.play(p)
+                    if 'hold' in g: log('resume'); return await self.play(p, at)
                     if 'double_tap' in g: return 'skip'
             if self.preview and started and time.time() - t0 > self.preview:
                 self.c.media_player_command(self.mp.key, command=MediaPlayerCommand.STOP, announcement=True)
@@ -98,7 +114,7 @@ class Show:
             if not started and time.time() - t0 > 8: log('did not start'); return 'skip'
             if os.path.exists(STOP): log('STOP file'); return 'stop'
             if self.state('Sound') not in (None, 'Off'): log('card sound chosen'); return 'stop'
-        if time.time() - t0 < dur(p) - 2.5: log('ended early: stopped from outside'); return 'stop'
+        if time.time() - t0 < dur(p) - offset - 2.5: log('ended early: stopped from outside'); return 'stop'
         await asyncio.sleep(0.3); return 'done'
     async def run(self):
         saved = {n: self.state(n) for n in ('Display', 'Reactive Smoothing')}
