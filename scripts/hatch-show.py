@@ -77,6 +77,7 @@ class Show:
             o = json.load(urllib.request.urlopen(HA_LOCAL + f'overrides.json?t={int(time.time())}', timeout=5)).get('items', {})
         except Exception:
             return
+        o = {(k[5:] if k.startswith('show/') else k): v for k, v in o.items()}   # HA keys speech items as show/<path>
         self.overrides = o
         self.disabled = {k for k, v in o.items() if v.get('enabled') is False}
         for k, v in o.items():

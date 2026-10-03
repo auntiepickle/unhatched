@@ -13,6 +13,7 @@ Many notes start with a corrections banner or end with correction sections. Read
 | [hardware-details.md](hardware-details.md) | AW9110B pin map, buttons, LED topology, touch | Current; read its corrections banner |
 | [audio-init.md](audio-init.md) | How the stock firmware sets up I2S and the amplifier | Current |
 | [tm1652-display.md](tm1652-display.md) | Clock display protocol, font table, brightness | Current |
+| [clock-segment-colour.md](clock-segment-colour.md) | Is there warm/cool control on the clock? Every TM1652 frame and GRID5 bit the stock firmware produces, plus a bench test plan | Current; from firmware analysis only, bench test pending |
 | [ls-ledc-group.md](ls-ledc-group.md) | The status indicator LEDs on GPIO13 / GPIO32 / GPIO23 | Current; from firmware analysis only, not verified on hardware |
 | [flash-layout-nvs.md](flash-layout-nvs.md) | Stock partitions, OTA scheme, NVS contents, what the flash dump contains | Current for the stock firmware; the last three sections are the measured facts |
 | [recovery-reset.md](recovery-reset.md) | Stock recovery reset, touch hold-to-off, pause | Reference for stock behaviour |
