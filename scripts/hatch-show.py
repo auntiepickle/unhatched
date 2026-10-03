@@ -62,6 +62,9 @@ class Show:
         self.colour = {stem(i['file']): i.get('colour_rgb') for i in m.get('items', [])}
         self.effect = {stem(i['file']): i.get('effect', 'Beat') for i in m.get('items', [])}   # from the beat analysis
         self.cues = load_json('cues.json', {})             # punchline times per speech piece (scripts/show/build.py)
+        try: self.card_index = {l.split('\t')[0] for l in open(os.path.join(SND, 'card', 'index.txt')) if l.strip()}
+        except FileNotFoundError: self.card_index = set()
+        self.card_ok = False                                # set per round from the device's Card Sync Status
         idx = load_json('learn/index.json', [])
         self.learn = {os.path.basename(str(i.get('file', ''))): i.get('display') for i in (idx if isinstance(idx, list) else idx.get('items', []))}
     def on_state(self, s):
@@ -98,19 +101,37 @@ class Show:
         if text: self.c.text_command(self.E['Display Text'].key, text); self.c.select_command(self.E['Display'].key, 'Text')
         else: self.c.select_command(self.E['Display'].key, 'Talk')
     # --- playback ----------------------------------------------------------------------------------------------
+    def card_path(self, p):
+        w = p[:-5] + '.wav' if p.endswith('.flac') else (p[:-4] + '.wav' if p.endswith('.mp3') else None)
+        return w if (self.card_ok and w in self.card_index) else None
+    def refresh_card(self):
+        st = str(self.state('Card Sync Status') or '')
+        m = re.match(r'done: (\d+)/(\d+) on card', st)
+        ok = bool(m) and m[1] == m[2] and int(m[2]) == len(self.card_index) and 'Card Play' in self.E
+        if ok != self.card_ok: log('playing from the SD card' if ok else f'streaming (card: {st or "unknown"})')
+        self.card_ok = ok
     async def play(self, p, offset=0.0):
         if getattr(self, '_pending_fx', None):
             await asyncio.sleep(1.6); self.c.light_command(self.E['Light'].key, effect=self._pending_fx); self._pending_fx = None
         """Play p (from offset seconds) -> 'done' | 'skip' | 'stop'"""
-        src = resume_copy(p, offset) if offset > 0.5 else p
-        log('play', p, f'({dur(p):.1f} s)' + (f' from {offset:.0f} s' if src != p else ''))
-        self.c.media_player_command(self.mp.key, media_url=url(src), announcement=True)
+        card = self.card_path(p)                      # the SD card copy if the card has the whole library, else stream
+        if card:
+            log('play', p, f'({dur(p):.1f} s) from card' + (f' at {offset:.0f} s' if offset > 0.5 else ''))
+            self.c.text_command(self.E['Card Play'].key, card + (f'@{offset:.2f}' if offset > 0.5 else ''))
+        else:
+            src = resume_copy(p, offset) if offset > 0.5 else p
+            log('play', p, f'({dur(p):.1f} s)' + (f' from {offset:.0f} s' if src != p else ''))
+            self.c.media_player_command(self.mp.key, media_url=url(src), announcement=True)
+        def stop_it():
+            if card: self.c.text_command(self.E['Card Play'].key, 'STOP')
+            else: self.c.media_player_command(self.mp.key, command=MediaPlayerCommand.STOP, announcement=True)
         t0, started, t_start = time.time(), False, None; self.gestures.clear()
-        def heard():                                    # seconds of p heard so far (speaker buffers about 1 s)
-            return offset + max(0.0, time.time() - (t_start or time.time()) - 1.0)
+        def heard():                                    # seconds of p heard so far (a stream's speaker buffer delays it ~1 s)
+            return offset + max(0.0, time.time() - (t_start or time.time()) - (0.3 if card else 1.0))
         while True:
             await asyncio.sleep(0.2)
-            s = self.st.get(self.mp.key); playing = s is not None and s.state == MediaPlayerState.PLAYING
+            if card: playing = bool(self.state('SD Sound Playing'))
+            else: s = self.st.get(self.mp.key); playing = s is not None and s.state == MediaPlayerState.PLAYING
             if playing and not started: started, t_start = True, time.time()
             if started and 'Face' in self.E and not offset:   # the Talk face reacts to the joke: surprised, happy, wink
                 el = time.time() - t_start; punch = self.cues.get(p, {}).get('punch') or self.cues.get(p, {}).get('answer')
@@ -122,14 +143,14 @@ class Show:
             if 'double_tap' in g: log('skip'); return 'skip'
             if 'toot' in g:                             # stop, toot, then carry on from where it was
                 at = heard()
-                self.c.media_player_command(self.mp.key, command=MediaPlayerCommand.STOP, announcement=True)
+                stop_it()
                 await asyncio.sleep(0.4)
                 r = await self.play(random.choice(files(['sfx/toot_*.flac'])))
                 if r == 'stop': return 'stop'
                 return await self.play(p, at) if at < dur(p) - 1.5 else 'done'
             if 'hold' in g:
                 at = heard()
-                self.c.media_player_command(self.mp.key, command=MediaPlayerCommand.STOP, announcement=True)
+                stop_it()
                 log('paused: hold again to resume, double tap to skip')
                 while True:
                     await asyncio.sleep(0.2)
@@ -138,19 +159,19 @@ class Show:
                     if 'hold' in g: log('resume'); return await self.play(p, at)
                     if 'double_tap' in g: return 'skip'
             if self.preview and started and time.time() - t0 > self.preview:
-                self.c.media_player_command(self.mp.key, command=MediaPlayerCommand.STOP, announcement=True)
+                stop_it()
                 await asyncio.sleep(0.8); return 'done'
             if started and not playing:
                 await asyncio.sleep(0.6)
                 if self.gestures: continue                      # a gesture stopped it; handle it on the next pass
                 break
             if not started and time.time() - t0 > 15:          # stop the half-started stream so it can't collide with the next one
-                self.c.media_player_command(self.mp.key, command=MediaPlayerCommand.STOP, announcement=True)
+                stop_it()
                 await asyncio.sleep(0.8); log('did not start'); return 'skip'
             if os.path.exists(STOP): log('STOP file'); return 'stop'
             if started and time.time() - t0 > dur(p) - offset + 30:   # watchdog: the item should have ended by now
                 log('stuck past its length; stopping it and moving on')
-                self.c.media_player_command(self.mp.key, command=MediaPlayerCommand.STOP, announcement=True)
+                stop_it()
                 await asyncio.sleep(0.8); return 'skip'
             if self.state('Sound') not in (None, 'Off'): log('card sound chosen'); return 'stop'
         if 'Face' in self.E and getattr(self, '_face', 'Talk') != 'Talk': self.c.select_command(self.E['Face'].key, 'Talk'); self._face = 'Talk'
@@ -166,6 +187,7 @@ class Show:
                 first = self.draw('joke'); self.look_speech()
                 if first and await self.play(first) == 'stop': return
             while True:
+                self.refresh_card()
                 song = self.draw('song')
                 for k, g in DUBS.items():
                     if k in song and random.random() < 0.4 and files([g]): song = random.choice(files([g]))

@@ -138,6 +138,9 @@ struct Player {
   bool fading_out = false, fade_done = false, draining = false; uint32_t drain_since = 0;
   std::string next_path;                             // track to start once the fade-out has drained
   static constexpr float FADE_S = 1.5f;
+  // Play-once mode (Playtime from the card, /Playtime/...): no loop, a 30 ms fade-in so the first word of a joke
+  // isn't swallowed, the stream path's half-scale gain (so card and stream copies sound the same), optional start offset.
+  bool once = false; float fade_s = FADE_S;
   // Stock playback gain (notes/stock-audio-analysis.md): the built-in files are peak-normalised to 0 dBFS and
   // the stock firmware plays mono files at 50 % and stereo at 64 %, with extra cuts for the loudest/bassiest
   // tracks, so that all tracks sit at a similar loudness and nothing above about -6 dBFS reaches the amp.
@@ -158,7 +161,7 @@ struct Player {
   }
 
   // Parse RIFF chunks (handles the JUNK/fact/bext chunks some stock files carry), then start looping.
-  bool start(esphome::speaker::Speaker *spk, const std::string &path) {
+  bool start(esphome::speaker::Speaker *spk, const std::string &path, bool play_once = false, float offset_s = 0.0f) {
     stop(spk);
     if (!mount()) return false;
     f = fopen(path.c_str(), "rb");
@@ -189,10 +192,15 @@ struct Player {
     data_len -= data_len % (ch * 2);                 // whole frames only
     if (data_len < ch * 2 || rate == 0) { ESP_LOGE(TAG, "empty or invalid WAV"); stop(spk); return false; }
     remaining = data_len; have = off = 0; loops = 0;
+    if (offset_s > 0) {                                // resume part-way (toot / pause in Playtime)
+      long skip = (long) (offset_s * rate) * ch * 2; if (skip >= data_len) skip = data_len - ch * 2;
+      fseek(f, data_start + skip, SEEK_SET); remaining = data_len - skip;
+    }
     spk->set_audio_stream_info(esphome::audio::AudioStreamInfo(bits, ch, rate));
     hatch_level::reset();                                    // new track: empty speaker buffer (light sync)
-    playing = true; this->path = path; rate_ = rate; ch_ = ch; gain = 0.0f; track_gain = stock_gain(path, ch);
-    ESP_LOGI(TAG, "playing %s: %u Hz, %u ch, %ld bytes (%.1f s), looping", path.c_str(), (unsigned) rate, ch, data_len, data_len / (double) (rate * ch * 2));
+    once = play_once; fade_s = once ? 0.03f : FADE_S;
+    playing = true; this->path = path; rate_ = rate; ch_ = ch; gain = 0.0f; track_gain = once ? 0.5f : stock_gain(path, ch);
+    ESP_LOGI(TAG, "playing %s: %u Hz, %u ch, %ld bytes (%.1f s), %s", path.c_str(), (unsigned) rate, ch, data_len, data_len / (double) (rate * ch * 2), once ? "once" : "looping");
     return true;
   }
 
@@ -207,6 +215,9 @@ struct Player {
     next_path = p; fading_out = true;
     return true;
   }
+
+  // Play a file once from the start (or offset), replacing whatever the card is playing without a fade.
+  bool play_once(esphome::speaker::Speaker *spk, const std::string &p, float offset_s = 0.0f) { return start(spk, p, true, offset_s); }
 
   // Called from the main loop every few ms: top up the speaker's buffer, rewind at the end (seamless loop).
   void pump(esphome::speaker::Speaker *spk) {
@@ -225,6 +236,7 @@ struct Player {
     for (int i = 0; i < 6; i++) {
       if (off >= have && fade_done) { spk->finish(); draining = true; drain_since = esphome::millis(); return; }
       if (off >= have) {
+        if (remaining <= 0 && once) { fade_done = true; continue; }   // end of a play-once file: drain and stop
         if (remaining <= 0) { fseek(f, data_start, SEEK_SET); remaining = data_len; loops++; }
         size_t want = remaining < (long) sizeof(buf) ? (size_t) remaining : sizeof(buf);
         have = fread(buf, 1, want, f); off = 0;
@@ -234,7 +246,7 @@ struct Player {
         {
           int16_t *s = (int16_t *) buf; size_t n = have / 2;
           if (gain < 1.0f || fading_out) {
-            const float step = 1.0f / (FADE_S * (float) rate_ * (float) ch_);
+            const float step = 1.0f / (fade_s * (float) rate_ * (float) ch_);
             for (size_t k = 0; k < n; k++) {
               gain += fading_out ? -step : step;
               if (gain > 1.0f) gain = 1.0f;
