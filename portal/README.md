@@ -17,6 +17,9 @@ designed for a phone (360 px and up).
     white), and the effect (None / Audio Reactive / Beat).
   - Display mode and "Say on display" (Display Message), with a live 7-segment preview.
   - Mode toggles: Playtime, Room Theme and Grandparents. Sleep mode is shown but can't be changed here.
+- **Scenes** (on the Now tab): two big buttons, **Clean Up** (`script.hatch_scene_cleanup`) and **Get
+  Dressed** (`script.hatch_scene_dressed`). They only appear when the scripts exist. They are disabled in night
+  mode, and HA guards them too.
 - **Library**
   - Songs (with colour swatch, effect badge and duration), jokes (knock-knock with two voices or call &
     answer, princess, riddles), animal facts, phonics (letters, words, rhymes), Pip & Dot chipmunk skits,
@@ -28,6 +31,15 @@ designed for a phone (360 px and up).
   - **SD** (shown only when the file is in the card index) plays it from the card through
     `text.nursery_hatch_card_play`, so no Wi-Fi is involved.
   - Playing a song with the light on also sets the light to the song's colour and effect.
+- **Editing (v2)**: tap ✎ on a library item to open its editor. Changes are saved through HA, which owns
+  `overrides.json`.
+  - Songs: "In the show" toggle, colour (pink, lavender, blue, teal, mint), effect (Beat / Audio Reactive /
+    None) and "Reset to default". There's no warm white: the backend stores RGB colours only.
+  - Jokes, facts, chipmunks, phonics, silly lines and song tags: "In the show" toggle and reset. Toots, dubs
+    and scene clips can't be edited.
+  - In the list, items that are off are greyed out with an OFF badge. Edited items show their override colour
+    and effect, marked "• edited".
+  - Editing is allowed in night mode (it plays nothing).
 - **Display**
   - All display modes and the Display on/off switch.
   - Display Text, with a 7-segment preview in both Text (still) and Ticker (scrolling) styles. It uses the
@@ -106,6 +118,26 @@ On a phone, you may also need to pull to refresh, or clear the companion app's f
 | `/local/hatch/show/cues.json` (optional) | Not used yet |
 | `/local/hatch/card/index.txt` | SD buttons and the Card tab file counts |
 | `/local/hatch/sfx/toot_*.flac` | Toots (fixed list of 13 names, plus any `sfx/toot_*` in the card index) |
+
+## Editing backend (HA)
+
+These names are constants at the top of `hatch-portal.js` (`SVC_SET`, `SVC_RESET`, `SCENES`, `OVERRIDES_URL`).
+
+- `script.hatch_portal_set` takes `{path, field, value}`.
+  - `path` is `themes/<file>` for songs and `show/<path>` for speech.
+  - `field` is `enabled`, `colour_rgb` or `effect`. `value` is a bool, `[r,g,b]` with values 0..1, or
+    `"Beat" | "Audio Reactive" | "None"`.
+  - The response is `{ok, message}`.
+- `script.hatch_portal_reset` takes `{path}` and gives the same response.
+- How the page calls them: `call_service` over the websocket with `return_response: true`. If
+  `callWS` isn't available, it uses `callService(..., returnResponse)`.
+  - `ok: false` undoes the change in the page and shows HA's message.
+  - A successful change shows immediately. It is then replaced by whatever HA actually stored (HA may swap
+    red or orange for pink).
+- Where the stored values come from:
+  - `sensor.hatch_overrides` (attribute `items`) when it exists. Its state changes trigger the re-render.
+  - Otherwise `/local/hatch/overrides.json?t=<now>`, re-fetched after each write.
+  - A missing file means no overrides.
 
 ## HA helpers it uses when present
 

@@ -12,7 +12,7 @@
  * base handed to the Hatch in play_media (the Hatch fetches the file itself, so it needs a LAN URL).
  */
 
-const VERSION = '1.0.0';
+const VERSION = '2.0.0';
 const FALLBACK_BASE = 'http://192.168.1.41:8123';
 const HATCH = '/local/hatch';
 const PREFIX = 'nursery_hatch_';
@@ -59,6 +59,25 @@ const HELPERS = {
   song: 'input_select.nursery_hatch_song',
 };
 
+// ---- v2: library editing + scenes. Service/script names are pending HA's confirmation: change them here only. ----
+const OVERRIDES_URL = `${HATCH}/overrides.json`;          // {"items": {"<path>": {enabled, colour_rgb, effect}}, "updated": "..."}
+const SVC_SET = ['script', 'hatch_portal_set'];          // data: {path, field, value}
+const SVC_RESET = ['script', 'hatch_portal_reset'];      // data: {path}
+// Override key for an item (HA contract): "themes/<file>" for songs, "show/<path>" for speech items, i.e. the path
+// relative to /local/hatch. On read, the show-relative form and, for songs, the bare file name are tolerated too.
+// Both scripts answer {ok, message} (called with return_response); HA may store a different colour (no red/orange).
+const OV_PATH = (it) => it.file;
+const SCENES = [
+  { key: 'sceneCleanup', entity: 'script.hatch_scene_cleanup', label: 'Clean Up', icon: 'sparkle' },
+  { key: 'sceneDressed', entity: 'script.hatch_scene_dressed', label: 'Get Dressed', icon: 'shirt' },
+];
+const EDIT_EFFECTS = ['Beat', 'Audio Reactive', 'None'];
+const WARM_SWATCH = '#ffd9a8';
+for (const sc of SCENES) HELPERS[sc.key] = sc.entity;
+if (SVC_SET[0] === 'script') HELPERS.portalSet = `script.${SVC_SET[1]}`;
+if (SVC_RESET[0] === 'script') HELPERS.portalReset = `script.${SVC_RESET[1]}`;
+HELPERS.overridesSensor = 'sensor.hatch_overrides';     // optional: HA mirrors overrides.json here (attribute "items")
+
 // Nursery palette (no red or orange). rgb in 0..1, as in the themes manifest.
 const PALETTE = [
   { name: 'Pink', rgb: [1, 0.3, 0.55] },
@@ -79,11 +98,11 @@ const CATS = [
   { id: 'facts', label: 'Facts' },
   { id: 'phonics', label: 'Phonics', subs: [['letter', 'Letters'], ['blend', 'Words'], ['rhyme', 'Rhymes']] },
   { id: 'chipmunks', label: 'Chipmunks' },
-  { id: 'extras', label: 'Silly', subs: [['silly', 'Silly lines'], ['tags', 'Song tags'], ['dubs', 'Dubs']] },
+  { id: 'extras', label: 'More', subs: [['silly', 'Silly lines'], ['tags', 'Song tags'], ['dubs', 'Dubs'], ['scenes', 'Scene clips']] },
   { id: 'toots', label: 'Toots' },
 ];
 const SUB_LABEL = { 'kk-duet': 'Two voices', 'kk-call': 'Call & answer', princess: 'Princess', riddles: 'Riddle',
-  letter: 'Letter', blend: 'Word', rhyme: 'Rhyme', silly: 'Silly', tags: 'Song tag', dubs: 'Dub', other: '' };
+  letter: 'Letter', blend: 'Word', rhyme: 'Rhyme', silly: 'Silly', tags: 'Song tag', dubs: 'Dub', scenes: 'Scene', other: '' };
 
 // The stock firmware's 7-segment ASCII font (index = charCode - 32). Bits: a=0x01 b=0x02 c=0x04 d=0x08
 // e=0x10 f=0x20 g=0x40 (dp 0x80, dropped by the firmware). Same table as hatch_osd.h.
@@ -106,6 +125,9 @@ const ICON = {
   search: '<path d="M10 3a7 7 0 0 1 5.6 11.2l4.6 4.6-1.4 1.4-4.6-4.6A7 7 0 1 1 10 3zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10z"/>',
   bulb: '<path d="M12 2a7 7 0 0 0-4 12.7V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.3A7 7 0 0 0 12 2zM9 20h6v.5a1.5 1.5 0 0 1-1.5 1.5h-3A1.5 1.5 0 0 1 9 20.5z"/>',
   cloud: '<path d="M7 18a5 5 0 0 1-.6-10A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z"/>',
+  edit: '<path d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75zM20.7 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75z"/>',
+  sparkle: '<path d="M11 2l2.1 6.4L19.5 10.5l-6.4 2.1L11 19l-2.1-6.4L2.5 10.5l6.4-2.1zM19 14l1 2.9 3 1.1-3 1-1 3-1-3-3-1 3-1.1z"/>',
+  shirt: '<path d="M8.5 3L3 6l2 4.2 2-1V21h10V9.2l2 1L21 6l-5.5-3a3.5 3.5 0 0 1-7 0z"/>',
 };
 const svg = (name, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICON[name]}</svg>`;
 
@@ -120,6 +142,15 @@ const cleanSpeech = (t) => String(t).replace(/\[([^\]]+)\]\(\/[^)]*\/\)/g, '$1')
 const fmtDur = (s) => { if (!(s > 0)) return ''; s = Math.round(s); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const toCardPath = (p) => p.replace(/\.(flac|mp3|wav)$/i, '.wav');
 const rgbCss = (rgb) => `rgb(${rgb.map((v) => Math.round(clamp(v, 0, 1) * 255)).join(',')})`;
+// Effective song look / show membership after overrides.json.
+const isWhite = (c) => !!c && !Array.isArray(c) && c.white === true;
+const effColour = (it) => { const o = it.ov || {}; if (o.white === true || isWhite(o.colour_rgb)) return { white: true }; return Array.isArray(o.colour_rgb) ? o.colour_rgb : it.colour; };
+const effEffect = (it) => (it.ov && typeof it.ov.effect === 'string' ? it.ov.effect : it.effect);
+const isEnabled = (it) => !(it.ov && it.ov.enabled === false);
+const isEdited = (it) => !!it.ov && ['enabled', 'colour_rgb', 'effect', 'white'].some((k) => k in it.ov);
+const colourCss = (c) => (isWhite(c) ? WARM_SWATCH : Array.isArray(c) ? rgbCss(c) : 'var(--hs-soft)');
+const presetIndex = (c) => (isWhite(c) ? PALETTE.findIndex((p) => p.white)
+  : Array.isArray(c) ? PALETTE.findIndex((p) => p.rgb && p.rgb.every((v, j) => Math.abs(v - c[j]) < 0.02)) : -1);
 
 function fmtUptime(sec) {
   if (!(sec >= 0)) return '';
@@ -338,6 +369,33 @@ select:focus, input:focus, textarea:focus { outline: 2px solid var(--hs-accent);
 .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--hs-muted); align-items: center; }
 .legend span { display: inline-flex; align-items: center; gap: 4px; }
 .legend .ic { width: 16px; height: 16px; }
+.item, .song { flex-wrap: wrap; }
+.item.off .meta, .item.off > .pv, .song.off .body, .song.off .swatch { opacity: .45; }
+.badge.offb { background: rgba(128,128,128,.22); color: var(--hs-muted); text-transform: uppercase; letter-spacing: .05em; font-weight: 600; }
+.badge.ed { background: none; color: var(--hs-accent); padding: 2px 0; }
+.eb { width: 32px; height: 40px; border: 0; background: none; color: var(--hs-muted); cursor: pointer; display: inline-flex;
+  align-items: center; justify-content: center; border-radius: 10px; flex: none; padding: 0; }
+.eb .ic { width: 18px; height: 18px; }
+.eb.sel { color: var(--hs-accent); background: var(--hs-soft); }
+.edit { flex-basis: 100%; display: grid; gap: 8px; padding: 10px 2px 2px; margin-top: 2px; border-top: 1px dashed var(--hs-divider); }
+.erow { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--hs-muted); flex-wrap: wrap; }
+.erow select { width: auto; min-height: 36px; padding: 6px 10px; }
+.erow.end { justify-content: flex-end; }
+.swatches.sm { gap: 6px; }
+.swatches.sm .sw { width: 32px; height: 32px; border-width: 2px; }
+.link { background: none; border: 0; color: var(--hs-accent); cursor: pointer; padding: 6px 0; font-size: 13px; text-decoration: underline; }
+.scenes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.scene { min-height: 92px; border: 0; border-radius: 18px; cursor: pointer; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 6px; font-size: 17px; font-weight: 600; color: var(--hs-text); background: var(--sc, var(--hs-soft)); }
+.scene .ic { width: 30px; height: 30px; }
+.scene:active { transform: scale(.98); }
+.scene:disabled { opacity: .4; cursor: not-allowed; }
+.scene.c0 { --sc: rgba(76,213,154,.22); }
+.scene.c1 { --sc: rgba(153,89,255,.20); }
+@supports (color: color-mix(in srgb, red 50%, blue)) {
+  .scene.c0 { --sc: color-mix(in srgb, #4cd59a 24%, var(--hs-card)); }
+  .scene.c1 { --sc: color-mix(in srgb, #9959ff 20%, var(--hs-card)); }
+}
 .badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; align-items: center; }
 .badge { font-size: 11px; padding: 2px 7px; border-radius: 999px; background: var(--hs-soft); color: var(--hs-text); }
 .badge.dur { background: none; color: var(--hs-muted); padding-left: 0; }
@@ -398,6 +456,8 @@ class HatchPortal extends HTMLElement {
     this._audio = null;
     this._previewI = -1;
     this._lastSent = null;
+    this._editI = -1;          // library item whose editor is open
+    this._pending = [];        // optimistic override writes not yet seen in overrides.json
     this._previewMode = null;  // Display tab: 'Text' | 'Ticker' | null (= follow the device)
     this._hold = new WeakMap(); // slider -> hold-until (ms) so incoming states don't yank it while dragging
     // Delegated listeners on the shadow root: attached once, survive rebuilds.
@@ -492,7 +552,7 @@ class HatchPortal extends HTMLElement {
     if (banner && root === this.shadowRoot) {
       banner.hidden = !night;
       const why = [isOn(this._st('grandparents')) && 'Grandparents mode', isOn(this._st('sleep')) && 'Sleep mode'].filter(Boolean).join(' and ');
-      banner.querySelector('span').textContent = `${why} is on. Sounds, light and display changes are paused here; Stop still works.`;
+      banner.querySelector('span').textContent = `${why} is on. Sounds, scenes, light and display changes are paused here; Stop and library edits still work.`;
     }
   }
 
@@ -580,6 +640,12 @@ class HatchPortal extends HTMLElement {
       ${has('toot') ? `<div class="btns"><button class="btn" data-act="toot" data-guard="audio">${svg('cloud')}Toot!</button></div>` : ''}
       <div class="note" id="gesture"></div>
     </div>`;
+    // Scenes (HA scripts; play audio, so locked at night)
+    const scenes = SCENES.filter((sc) => has(sc.key));
+    if (scenes.length) {
+      h += `<div class="card"><h2>${svg('sparkle')}Scenes</h2><div class="scenes">${scenes.map((sc, i) =>
+        `<button class="scene c${i % 2}" data-act="scene" data-key="${sc.key}" data-guard="audio">${svg(sc.icon)}<span>${esc(sc.label)}</span></button>`).join('')}</div></div>`;
+    }
     // Light
     if (has('light')) {
       h += `<div class="card">
@@ -713,7 +779,7 @@ class HatchPortal extends HTMLElement {
       if (on && a.effect && a.effect !== 'None') name += ` · ${a.effect}`;
       if (!usable(s)) name = s ? 'Unavailable' : 'Not found';
       $('light-t').textContent = name;
-      this.shadowRoot.querySelectorAll('.sw').forEach((b, i) => b.classList.toggle('sel', i === sel));
+      this.shadowRoot.querySelectorAll('.sw[data-act="colour"]').forEach((b, i) => b.classList.toggle('sel', i === sel));
       const list = a.effect_list || ['None', 'Audio Reactive', 'Beat'];
       const cur = on ? (a.effect || 'None') : null;
       const wrap = $('effects');
@@ -785,6 +851,12 @@ class HatchPortal extends HTMLElement {
     }
     if (this._has('sleep')) this._bind('sleep', () => { const on = isOn(this._st('sleep')); $('sleep-v').textContent = on ? 'On' : 'Off'; });
 
+    // Overrides via HA's sensor (when present): every state change re-merges and re-renders the library.
+    if (this._has('overridesSensor')) this._bind('overridesSensor', () => {
+      const items = this._ovSensorItems(); if (!items) return;
+      this._ovFetched = items; this._applyOverrides();
+      if (this._lib) this._renderLibrary();
+    });
     // Card
     if (this._has('cardStatus')) this._bind(['cardStatus', 'sdPlaying', 'cardPlay'], () => this._renderCardStatus());
   }
@@ -953,8 +1025,126 @@ class HatchPortal extends HTMLElement {
     try { this._lib = buildLibrary({ themes: val(themes), show: val(show), learn: val(learn), cues: val(cues), jokes: val(jokes), card: val(card) }); }
     catch (e) { console.error('hatch-portal: library', e); this._lib = { items: [], cardSet: new Set(), cardStats: null }; errors.push(String(e.message || e)); }
     this._lib.errors = errors;
+    await this._loadOverrides(false);
     this._libLoading = false;
     if (this._built) { this._renderLibrary(); this._renderCardLibrary(); this._renderNow(); }
+  }
+
+  // --- overrides (v2) ---
+  // Source of truth: HA. sensor.hatch_overrides (attribute "items") when it exists, else /local/hatch/overrides.json
+  // (fetched with a cache-busting query). A write shows at once as a "pending" change layered over that source.
+  // It is dropped when the source shows the value, or, once HA has answered ok, as soon as the stored entry for
+  // that path changes at all (HA may store something else, e.g. pink instead of red), or after a timeout.
+  _ovSensorItems() {
+    const it = this._st('overridesSensor')?.attributes?.items;
+    return it && typeof it === 'object' && !Array.isArray(it) ? it : null;
+  }
+  async _loadOverrides(render = true) {
+    let items = this._ovSensorItems();
+    if (!items) {
+      let data = null;
+      try {
+        const r = await fetch(`${OVERRIDES_URL}?t=${Date.now()}`, { cache: 'no-store', credentials: 'same-origin' });
+        if (r.ok) data = await r.json();
+      } catch (e) { /* missing or invalid = no overrides */ }
+      items = data && data.items && typeof data.items === 'object' && !Array.isArray(data.items) ? data.items : {};
+      this._ovUpdated = data && data.updated;
+    }
+    this._ovFetched = items;
+    this._applyOverrides();
+    if (render && this._built) this._renderLibrary();
+  }
+  _applyOverrides() {
+    const now = Date.now(), fetched = this._ovFetched || {};
+    const J = (v) => JSON.stringify(v === undefined ? null : v);
+    this._pending = (this._pending || []).filter((p) => {
+      if (p.until <= now) return false;
+      const cur = fetched[p.path];
+      if (p.reset ? !cur : cur && J(cur[p.field]) === J(p.value)) return false;   // source shows it
+      if (p.committed && J(cur) !== p.before) return false;                        // HA stored something (maybe different)
+      return true;
+    });
+    const merged = {};
+    for (const [k, v] of Object.entries(fetched)) if (v && typeof v === 'object') merged[k] = { ...v };
+    for (const p of this._pending) {
+      if (p.reset) delete merged[p.path];
+      else merged[p.path] = { ...(merged[p.path] || {}), [p.field]: p.value };
+    }
+    this._ov = merged;
+    if (!this._lib) return;
+    for (const it of this._lib.items) {
+      const keys = [OV_PATH(it), it.file.replace(/^show\//, '')];
+      if (it.cat === 'songs') keys.push(it.file.split('/').pop());
+      const k = keys.find((x) => merged[x]);
+      it.ov = k ? merged[k] : null;
+    }
+  }
+  _refetchOverrides() {
+    if (this._ovSensorItems()) return;            // the sensor's state updates drive re-renders
+    (this._ovTimers || []).forEach(clearTimeout);
+    this._ovTimers = [0, 800, 2500, 6000].map((ms) => setTimeout(() => this._loadOverrides(true), ms));
+  }
+  _canEdit(it) {
+    if (!this._has('portalSet') && SVC_SET[0] === 'script') return false;
+    return ['songs', 'jokes', 'facts', 'chipmunks', 'phonics'].includes(it.cat) || (it.cat === 'extras' && ['silly', 'tags'].includes(it.sub));
+  }
+  // Service call that returns the service response (HA's {ok, message}). callWS is used when available because
+  // older frontends silently ignore callService's returnResponse argument.
+  async _callResp(domain, service, data) {
+    const h = this._hass;
+    const res = typeof h.callWS === 'function'
+      ? await h.callWS({ type: 'call_service', domain, service, service_data: data, return_response: true })
+      : await h.callService(domain, service, data, undefined, false, true);
+    return res && typeof res === 'object' && 'response' in res ? res.response : undefined;
+  }
+  async _ovSend(pend, domain, service, data, okMsg) {
+    const path = pend.path;
+    pend.before = JSON.stringify((this._ovFetched || {})[path] ?? null);
+    pend.until = Date.now() + 15000;
+    this._pending.push(pend);
+    this._applyOverrides(); this._renderLibrary();
+    let resp, err;
+    try { resp = await this._callResp(domain, service, data); } catch (e) { err = e?.message || e?.error || String(e); }
+    if (!err && resp && resp.ok === false) err = resp.message || 'Home Assistant refused the change';
+    if (err) {
+      this._pending = this._pending.filter((p) => p !== pend);
+      this._applyOverrides(); this._renderLibrary();
+      this._toast(`Not saved: ${err}`, true);
+      return false;
+    }
+    pend.committed = true;
+    pend.until = Date.now() + 7000;
+    this._toast(resp && resp.message && resp.message !== 'ok' ? resp.message : okMsg);
+    this._applyOverrides(); this._renderLibrary();
+    this._refetchOverrides();
+    return true;
+  }
+  _ovWrite(i, field, value) {
+    const it = this._lib?.items[i]; if (!it) return;
+    const path = OV_PATH(it);
+    this._pending = this._pending.filter((p) => !(p.path === path && (p.reset || p.field === field)));
+    return this._ovSend({ path, field, value }, SVC_SET[0], SVC_SET[1], { path, field, value }, 'Saved');
+  }
+  _ovReset(i) {
+    const it = this._lib?.items[i]; if (!it) return;
+    const path = OV_PATH(it);
+    this._pending = this._pending.filter((p) => p.path !== path);
+    return this._ovSend({ path, reset: true }, SVC_RESET[0], SVC_RESET[1], { path }, 'Reset to default');
+  }
+  _editorHtml(it) {
+    const en = isEnabled(it);
+    let h = `<div class="edit">
+      <div class="erow"><span>In the show</span><span class="switch"><input type="checkbox" data-act="ov-enabled" data-i="${it.i}"${en ? ' checked' : ''} aria-label="${esc(it.title)} in the show"><span></span></span></div>`;
+    if (it.cat === 'songs') {
+      const sel = presetIndex(effColour(it)), fx = effEffect(it) || 'None';
+      h += `<div class="erow"><span>Colour</span><div class="swatches sm">${PALETTE.map((p, j) => p.white ? '' :
+        `<button class="sw esw${j === sel ? ' sel' : ''}" data-act="ov-colour" data-i="${it.i}" data-c="${j}" title="${p.name}" aria-label="${p.name}" style="background:${p.white ? WARM_SWATCH : rgbCss(p.rgb)}"></button>`).join('')}</div></div>
+        <div class="erow"><span>Effect</span><select data-act="ov-effect" data-i="${it.i}" aria-label="Effect">${EDIT_EFFECTS.map((e) =>
+          `<option value="${esc(e)}"${e === fx ? ' selected' : ''}>${esc(e)}</option>`).join('')}</select></div>`;
+    }
+    const canReset = SVC_RESET[0] !== 'script' || this._has('portalReset');
+    h += `<div class="erow end">${isEdited(it) && canReset ? `<button class="link" data-act="ov-reset" data-i="${it.i}">Reset to default</button>` : '<span>Default settings</span>'}</div></div>`;
+    return h;
   }
 
   _renderLibrary() {
@@ -982,25 +1172,32 @@ class HatchPortal extends HTMLElement {
     const songs = items.filter((i) => i.cat === 'songs'), rest = items.filter((i) => i.cat !== 'songs');
     if (songs.length || rest.length) h += `<div class="legend"><span>${svg('play')}Preview on this phone</span><span>${svg('speaker')}Play on Hatch</span>${canSd ? '<span><b>SD</b>&nbsp;from the card (no Wi-Fi)</span>' : ''}</div>`;
     if (songs.length) {
-      h += `<div class="songs">${songs.map((it) => `<div class="song" style="--sw:${it.colour ? rgbCss(it.colour) : 'var(--hs-soft)'}">
+      h += `<div class="songs">${songs.map((it) => { const fx = effEffect(it); return `<div class="song${isEnabled(it) ? '' : ' off'}" style="--sw:${colourCss(effColour(it))}">
         <div class="swatch"></div>
-        <div class="body"><div class="t">${esc(it.title)}</div><div class="badges">${it.effect ? `<span class="badge">${esc(it.effect)}</span>` : ''}<span class="badge dur">${fmtDur(it.dur)}</span></div></div>
+        <div class="body"><div class="t">${esc(it.title)}</div><div class="badges">${isEnabled(it) ? '' : '<span class="badge offb">off</span>'}${fx ? `<span class="badge">${esc(fx)}</span>` : ''}<span class="badge dur">${fmtDur(it.dur)}</span>${isEdited(it) ? '<span class="badge ed">• edited</span>' : ''}</div></div>
         <div class="acts"><button class="pv${this._previewI === it.i ? ' playing' : ''}" data-act="prev" data-i="${it.i}" aria-label="Preview ${esc(it.title)}">${svg(this._previewI === it.i ? 'pause' : 'play')}</button>
           <button class="btn small primary" data-act="hatch" data-i="${it.i}" data-guard="audio"${g} aria-label="Play ${esc(it.title)} on the Hatch" title="Play on Hatch">${svg('speaker')}</button>
-          ${canSd && it.onCard ? `<button class="btn small" data-act="sd" data-i="${it.i}" data-guard="audio"${g} title="Play from the card (no Wi-Fi)">SD</button>` : ''}</div></div>`).join('')}</div>`;
+          ${canSd && it.onCard ? `<button class="btn small" data-act="sd" data-i="${it.i}" data-guard="audio"${g} title="Play from the card (no Wi-Fi)">SD</button>` : ''}${this._editBtn(it)}</div>
+        ${this._editI === it.i && this._canEdit(it) ? this._editorHtml(it) : ''}</div>`; }).join('')}</div>`;
     }
     if (rest.length) {
       const shown = rest.slice(0, 400);
-      h += `<div class="list">${shown.map((it) => `<div class="item">
+      h += `<div class="list">${shown.map((it) => `<div class="item${isEnabled(it) ? '' : ' off'}">
         <button class="pv${this._previewI === it.i ? ' playing' : ''}" data-act="prev" data-i="${it.i}" aria-label="Preview ${esc(it.title)}">${svg(this._previewI === it.i ? 'pause' : 'play')}</button>
-        <div class="meta"><div class="t">${esc(it.title)}</div><div class="s">${[SUB_LABEL[it.sub] && !this._sub ? `<span class="badge">${esc(SUB_LABEL[it.sub])}</span>` : '', it.dur ? fmtDur(it.dur) : '', esc(it.sub2 || '')].filter(Boolean).join(' ')}</div></div>
+        <div class="meta"><div class="t">${esc(it.title)}</div><div class="s">${[isEnabled(it) ? '' : '<span class="badge offb">off</span>', isEdited(it) ? '<span class="badge ed">• edited</span>' : '', SUB_LABEL[it.sub] && !this._sub ? `<span class="badge">${esc(SUB_LABEL[it.sub])}</span>` : '', it.dur ? fmtDur(it.dur) : '', esc(it.sub2 || '')].filter(Boolean).join(' ')}</div></div>
         <button class="btn small primary" data-act="hatch" data-i="${it.i}" data-guard="audio"${g} aria-label="Play ${esc(it.title)} on the Hatch">${svg('speaker')}</button>
-        ${canSd && it.onCard ? `<button class="btn small" data-act="sd" data-i="${it.i}" data-guard="audio"${g} title="Play from the card (no Wi-Fi)">SD</button>` : ''}</div>`).join('')}</div>`;
+        ${canSd && it.onCard ? `<button class="btn small" data-act="sd" data-i="${it.i}" data-guard="audio"${g} title="Play from the card (no Wi-Fi)">SD</button>` : ''}${this._editBtn(it)}
+        ${this._editI === it.i && this._canEdit(it) ? this._editorHtml(it) : ''}</div>`).join('')}</div>`;
     }
     if (!songs.length && !rest.length) h += `<div class="empty">${lib.items.length ? 'Nothing matches.' : 'The library is empty.'}</div>`;
     out.innerHTML = h;
   }
 
+  _editBtn(it) {
+    if (!this._canEdit(it)) return '';
+    const open = this._editI === it.i;
+    return `<button class="eb${open ? ' sel' : ''}" data-act="edit" data-i="${it.i}" aria-expanded="${open}" aria-label="Edit ${esc(it.title)}" title="Edit">${svg('edit')}</button>`;
+  }
   _setPreviewIcon(i, playing) {
     this.shadowRoot.querySelectorAll(`.pv[data-act="prev"][data-i="${i}"]`).forEach((b) => { b.classList.toggle('playing', playing); b.innerHTML = svg(playing ? 'pause' : 'play'); });
   }
@@ -1042,7 +1239,7 @@ class HatchPortal extends HTMLElement {
       const key = f && ['file', 'song', 'title', 'name', 'track'].find((k) => k in f);
       if (key) {
         this._lastSent = { title: it.title, at: Date.now() };
-        await this._call('script', this._ids.playSong.split('.')[1], { [key]: key === 'file' ? it.file.split('/').pop() : it.title }, `Playing ${it.title}`);
+        await this._call('script', this._ids.playSong.split('.')[1], { [key]: key === 'file' ? it.file.split('/').pop() : it.title }, `Playing ${it.title}`).catch(() => {});
         return;
       }
     }
@@ -1052,9 +1249,12 @@ class HatchPortal extends HTMLElement {
       entity_id: mp, media_content_id: url, media_content_type: 'music', announce: true, extra: { bypass_proxy: true },
     }, `Playing ${it.title} on the Hatch`).catch(() => {});
     // Songs carry a look: if the light is on, match its colour and effect (HA's song script would do this itself).
-    if (it.cat === 'songs' && it.colour && isOn(this._st('light')) && this._matchSongLight) {
-      const data = { entity_id: this._ids.light, rgb_color: it.colour.map((v) => Math.round(clamp(v, 0, 1) * 255)) };
-      if (it.effect) data.effect = it.effect;
+    const col = it.cat === 'songs' ? effColour(it) : null;
+    if (col && isOn(this._st('light')) && this._matchSongLight) {
+      const data = { entity_id: this._ids.light };
+      if (isWhite(col)) data.white = this._st('light').attributes.brightness || 102;
+      else data.rgb_color = col.map((v) => Math.round(clamp(v, 0, 1) * 255));
+      const fx = effEffect(it); if (fx) data.effect = fx;
       this._call('light', 'turn_on', data).catch(() => {});
     }
   }
@@ -1126,6 +1326,15 @@ class HatchPortal extends HTMLElement {
       case 'prev': this._preview(+el.dataset.i); break;
       case 'prev-stop': this._stopPreview(); break;
       case 'hatch': this._playOnHatch(+el.dataset.i); break;
+      case 'scene': {
+        if (this._guardBlocked()) break;
+        const sc = SCENES.find((x) => x.key === el.dataset.key); if (!sc || !this._ids[sc.key]) break;
+        this._call('script', this._ids[sc.key].split('.')[1], {}, `${sc.label}!`).catch(() => {});
+        break;
+      }
+      case 'edit': this._editI = this._editI === +el.dataset.i ? -1 : +el.dataset.i; this._renderLibrary(); break;
+      case 'ov-colour': { const p = PALETTE[+el.dataset.c]; if (p && p.rgb) this._ovWrite(+el.dataset.i, 'colour_rgb', p.rgb.slice()); break; }
+      case 'ov-reset': this._ovReset(+el.dataset.i); break;
       case 'sd': this._playFromCard(+el.dataset.i); break;
       default: break;
     }
@@ -1166,6 +1375,8 @@ class HatchPortal extends HTMLElement {
         this._call('input_boolean', el.checked ? 'turn_on' : 'turn_off', { entity_id: this._ids[k] }).catch(() => { el.checked = !el.checked; });
         break;
       }
+      case 'ov-enabled': this._ovWrite(+el.dataset.i, 'enabled', !!el.checked); break;
+      case 'ov-effect': this._ovWrite(+el.dataset.i, 'effect', v); break;
       case 'num': {
         this._hold.set(el, Date.now() + 1500);
         this._call('number', 'set_value', { entity_id: this._ids[el.dataset.key], value: +v }).catch(() => {});
@@ -1281,6 +1492,10 @@ function buildLibrary({ themes, show, learn, jokes, card }) {
       it.cat = 'extras'; it.sub = 'tags'; it.title = `${pretty(stem.replace(/_\d+$/, ''))} tag ${n(p)}`;
     } else if (p.startsWith('dubs/')) {
       it.cat = 'extras'; it.sub = 'dubs'; it.title = pretty(stem);
+    } else if (p.startsWith('scenes/')) {     // audio for the Clean Up / Get Dressed scenes (played by HA's scene scripts)
+      const m = /^(cleanup|dressed)_(.+)$/.exec(stem);
+      it.cat = 'extras'; it.sub = 'scenes';
+      it.title = m ? `${m[1] === 'cleanup' ? 'Clean Up' : 'Get Dressed'}: ${pretty(m[2]).toLowerCase().replace(/ 0*(\d+)$/, ' $1')}` : pretty(stem);
     } else if (p.startsWith('tts/')) {
       it.cat = 'extras'; it.sub = 'silly'; it.title = /^silly_\d+$/.test(stem) ? `Silly line ${n(p)}` : pretty(stem);
     } else {
