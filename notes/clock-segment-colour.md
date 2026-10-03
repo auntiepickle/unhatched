@@ -176,3 +176,101 @@ remaps SEG8 to a sixth grid and makes the result meaningless (harmless, but conf
 - What GRID5 bit 1 drives physically (U → step 4).
 - Whether any DP or GRID5 bit 3-7 position is populated (U → steps 4-5).
 - The cause of the warm cast: LED bin, optics, leakage or current (U → steps 1-3, 6).
+
+## Display hardware (datasheet / FCC photos)
+
+Researched 2026-10-03, read-only (no device, no flash backup). Sources: the two Hatch FCC internal-photo
+exhibits, decrypted and viewed in the browser (the PDFs are AES/RC4-protected with an empty user
+password; images are only ~1050×787 px, so detail below ~3 px is not resolvable):
+- Rest 2nd gen, FCC ID 2AFYZ-HBREST2: <https://fccid.io/2AFYZ-HBREST2/Internal-Photos/Internal-Photos-5375161>
+  (photos 11, 12 and 14 of 16 show the display module from the top, the back and the U6 side).
+- Rest+ 2nd gen, FCC ID 2AFYZ-HBRESTPLUS2 (same RIoT main board, D10/U6 footprint):
+  <https://fccid.io/2AFYZ-HBRESTPLUS2/Internal-Photos/Internal-Photos-5418666> (photo 7 of 11: the
+  board with the display module **unclipped from its white housing and folded out, LED face up**. This
+  is the only public view of the LEDs).
+
+### The part
+
+| finding | ev. |
+|---|---|
+| Board ref **D10**, a 12-pin through-hole module in a white moulded housing whose front is curved to follow the base. It is printed **`SKT18411WAAW-6210601`** on its top face (Rest photo 11). `6210601` looks like a 2021-06-01 date/lot code (main board silkscreen is 2021-06-5). | P (marking), I (date) |
+| **No datasheet is public.** Searches for `SKT18411WAAW`, `SKT18411`, `18411WAAW` (web, LCSC/Alibaba/1688 terms, Chinese 数码管 terms) return nothing. The curved housing makes it a custom part for Hatch. "SKT" is probably the maker's prefix (not identified). | P (no hit), I (custom) |
+| Speculation only: the suffix `WAAW` has four letters for four digits, and the photo shows the outer two digits built differently from the inner two (below). It *could* be a per-digit LED code (W = white, A = something else). There is nothing to confirm this. | U |
+
+### Construction (Rest+ photo 7, LED face)
+
+Inside the white reflector housing is a small **black PCB with discrete SMD LEDs, one LED per segment**,
+plus clear epoxy/lens dots. It is not a bi-colour or dual-die display.
+
+| position | LEDs | package seen | ev. |
+|---|---|---|---|
+| Digit 0 (left) a, g, d (horizontals) | 3 | "winged" package (yellow phosphor body with white tabs at both ends), no silkscreen outline | P (shape), U (colour) |
+| Digit 0 b, c, e, f (verticals) | 4 | plain rectangular chip LED with a white end cap, no silkscreen outline | P (shape), U (colour) |
+| Digit 1 all 7 | 7 | rectangular chip LEDs inside white silkscreen boxes | P (shape) |
+| Colon (centre, between digits 1 and 2) | **2** (stacked vertically) | same boxed chip LEDs | P |
+| Digit 2 all 7 | 7 | boxed chip LEDs, like digit 1 | P |
+| Digit 3 (right) | 7 | same as digit 0: winged horizontals, plain-chip verticals | P (shape) |
+| Decimal points, icons, alarm/PM symbols | **none populated** | 4 dark, square, unlit-looking pads at the bottom edge (2 in the digit 0/1 gap, 2 in the digit 2/3 gap, mirror-symmetric about the colon). No yellow phosphor, so either empty footprints or non-LED parts | I (weak) |
+
+**30 LEDs in total = 4 × 7 + 2.** Digit 0 is a **full 7-segment digit**, not a "1-only" half digit (P).
+Every LED body photographs the same pale-yellow phosphor colour. Pixel sampling gives avg RGB around
+180/190/150 on all 30 positions, with no position-dependent cast beyond JPEG noise, so **CCT cannot
+be read from the photos** (U). Orientation note: the outer digits 0 and 3 are built the same way, so
+the findings do not depend on whether the photo shows the module mirrored or rotated. (Reasoning from
+how the module is folded, with the component/ESP side facing down in the base, the photo is the
+normal front view, left = digit 0. I.)
+
+### Wiring (inferred, no datasheet)
+
+12 pins = **GRID1-5 + SEG1-7**. That is the only split of TM1652's 13 lines (5 grids + 8 segs) into 12
+pins that keeps GRID5, and GRID5 bit 0 visibly drives the colon. So **SEG8 (DP) is not brought out**
+(I, strong; consistent with F3: the factory all-on patterns exclude DP).
+
+| TM1652 bit | GRID1 (byte 1) | GRID2 | GRID3 | GRID4 (byte 4) | GRID5 (byte 5) |
+|---|---|---|---|---|---|
+| 0x01 SEG1 | d0 a, winged LED | d1 a, boxed | d2 a, boxed | d3 a, winged | **colon** (I: one or both of the 2 LEDs) |
+| 0x02 SEG2 | d0 b, plain chip | d1 b, boxed | d2 b, boxed | d3 b, plain chip | nothing populated, or the 2nd colon dot (U) |
+| 0x04 SEG3 | d0 c, plain chip | d1 c | d2 c | d3 c, plain chip | nothing populated, or the 2nd colon dot (U) |
+| 0x08 SEG4 | d0 d, winged | d1 d | d2 d | d3 d, winged | none seen (I) |
+| 0x10 SEG5 | d0 e, plain chip | d1 e | d2 e | d3 e, plain chip | none seen (I) |
+| 0x20 SEG6 | d0 f, plain chip | d1 f | d2 f | d3 f, plain chip | none seen (I) |
+| 0x40 SEG7 | d0 g, winged | d1 g | d2 g | d3 g, winged | none seen (I) |
+| 0x80 SEG8 | DP, **not wired** (I) | not wired | not wired | not wired | not wired |
+
+All LEDs look white, but whether each is warm or cool is **U** from photos. The segment order a..g =
+SEG1..7 is P from the font and from ESPHome's clock reading correctly. Common-anode/cathode polarity
+does not matter here, because the TM1652 handles it.
+
+### Verdict
+
+- **Separately addressable warm vs cool: NO** (I, strong). There is one LED per segment, 30 in total,
+  and no second die or second LED per segment. The 12-pin module has no spare line for a second colour
+  plane. The only unused matrix positions are GRID5 × SEG2-7 and the unwired DP column, and the photo
+  shows no LED for them, except possibly the 2nd colon dot.
+- **But digit 0 is physically different, which supports the "it's the LEDs" explanation in F6:** the
+  outer digits (0 and 3) use a different LED package for their **vertical** segments (plain chips) than
+  for their **horizontal** segments (winged package), while the inner digits 1-2 use boxed chips for
+  everything (P for the shapes). The owner's "digit 0 verticals warm, its horizontals cool" therefore
+  falls exactly on a part boundary that exists on the board: different LED parts, or a different
+  phosphor bin, at GRID1 × SEG2/3/5/6 (I).
+- **Prediction to check:** if this is right, **digit 3's verticals (GRID4 × b, c, e, f) should show the
+  same warm cast** as digit 0's. Stock never lit them on their own, and the clock rarely lights e/f on
+  digit 3, so it would have gone unnoticed. If digit 3's verticals look cool, the module in the owner's
+  unit differs from the FCC sample, or the cause is optical (housing ends) (U).
+
+### Frames to settle it (add to the bench plan above, same conditions: dark room, nightlight off)
+
+Custom-mode `Display Art` strings (no firmware change needed):
+- `36000000/5000` vs `00000036/5000`: digit 0 verticals vs digit 3 verticals. **The key test.** Both
+  warm = LED part (expected).
+- `49000049/5000` vs `00494900/5000`: outer-digit horizontals (winged) vs inner horizontals (boxed).
+- `36363636/5000`: all verticals side by side.
+
+Raw TM1652 frames (need the temporary raw-frame change from step 4), each after `18 AE`:
+- `08 00 00 00 00 01`, then `08 00 00 00 00 02`, then `08 00 00 00 00 04`: see whether bit 0 lights
+  **both** colon dots and whether bit 1 or bit 2 lights one of them. Expected: 01 = both dots, 02/04 = nothing.
+- `08 80 80 80 80 00`: DP column. Expected: nothing (not wired).
+- `08 00 00 00 00 F8`: GRID5 × SEG4-8. Expected: nothing.
+
+No frame selects warm or cool, because no such line exists. If a GRID5/DP position unexpectedly lights
+something, record it here and expose it as a raw indicator bit (see Proposal).
