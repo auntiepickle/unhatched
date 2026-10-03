@@ -1,6 +1,9 @@
 #pragma once
 
+#include <atomic>
 #include <cmath>
+
+#include "esp_timer.h"
 
 #include "esphome/components/light/light_output.h"
 #include "esphome/components/light/light_state.h"
@@ -38,6 +41,15 @@ class HatchLightOutput final : public light::LightOutput, public Component {
 
   void setup_state(light::LightState *state) override { this->state_ = state; }
 
+  void setup() override {
+    esp_timer_create_args_t a{};
+    a.callback = &HatchLightOutput::dither_tick_;
+    a.arg = this;
+    a.dispatch_method = ESP_TIMER_TASK;
+    a.name = "hatch_dither";
+    esp_timer_create(&a, &this->timer_);
+  }
+
   void write_state(light::LightState *state) override {
     this->state_ = state;
     const auto &v = state->current_values;
@@ -55,14 +67,22 @@ class HatchLightOutput final : public light::LightOutput, public Component {
     this->target_[1] = this->map_(g, i, with_blue ? 273.0f : 238.0f);
     this->target_[2] = this->map_(b, i, 405.0f);
     this->target_[3] = this->map_(w, i, 355.0f);
+    // The dither timer may be mid-update; wait for it (it holds the flag for a few microseconds at most).
+    for (int k = 0; this->busy_.exchange(true) && k < 500; k++) delayMicroseconds(4);
     this->apply_();
+    this->busy_ = false;
   }
 
   // Low levels are only a few dozen duty steps of 4095, so one step is a visible jump (3-5 %). While any
-  // channel is that low, the loop runs continuously and alternates between the two neighbouring steps
-  // (first-order sigma-delta, far above flicker frequencies), which gives fractional steps and smooth dimming.
-  void loop() override {
-    if (this->dithering_) this->apply_();
+  // channel is that low, a 1 kHz timer alternates between the two neighbouring steps (first-order sigma-delta,
+  // far above flicker frequencies), which gives fractional steps and smooth dimming. It used to run the whole
+  // main loop flat out (HighFrequencyLoopRequester); with an effect and animations that took a full core at
+  // inherited priority 18-23 and starved audio decoding (docs/ISSUES.md #21).
+  static void dither_tick_(void *arg) {
+    auto *self = static_cast<HatchLightOutput *>(arg);
+    if (self->busy_.exchange(true)) return;            // write_state is updating; the next tick catches up
+    self->apply_();
+    self->busy_ = false;
   }
   float get_setup_priority() const override { return setup_priority::HARDWARE; }
 
@@ -105,9 +125,9 @@ class HatchLightOutput final : public light::LightOutput, public Component {
       float level = n / (cap * MAX_DUTY);             // pre-cap level that lands exactly on duty step n
       outs[c]->set_level(level > 1.0f ? 1.0f : level);
     }
-    if (need != this->dithering_) {
+    if (need != this->dithering_ && this->timer_ != nullptr) {
       this->dithering_ = need;
-      if (need) this->high_freq_.start(); else this->high_freq_.stop();
+      if (need) esp_timer_start_periodic(this->timer_, 1000); else esp_timer_stop(this->timer_);
     }
   }
 
@@ -116,7 +136,8 @@ class HatchLightOutput final : public light::LightOutput, public Component {
   float target_[4] = {0, 0, 0, 0};
   float acc_[4] = {0, 0, 0, 0};
   bool dithering_{false};
-  HighFrequencyLoopRequester high_freq_;
+  esp_timer_handle_t timer_{nullptr};
+  std::atomic<bool> busy_{false};
 
   output::FloatOutput *red_{nullptr};
   output::FloatOutput *green_{nullptr};

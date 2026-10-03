@@ -121,6 +121,8 @@ esp32:
       CONFIG_FATFS_LFN_NONE: n        # ESPHome defaults to no long-file-name support; must be switched off explicitly
       CONFIG_FATFS_LFN_HEAP: y        # the stock tracks have long file names
       CONFIG_FATFS_MAX_LFN: "255"
+      CONFIG_FREERTOS_USE_TRACE_FACILITY: y          # per-task CPU accounting (stutter diagnosis, docs/ISSUES.md #21)
+      CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS: y
 
 psram:
   mode: quad                     # WROVER-E = quad-SPI ESP-PSRAM64H
@@ -1106,6 +1108,26 @@ interval:
           if (memcmp(fr, last, 6) != 0 || now - last_tx > 5000) {
             id(clock_uart).write_array(fr, 6); id(clock_uart).flush(); memcpy(last, fr, 6); last_tx = now;
           }
+
+  # Diagnostics: per-task CPU share over the last 10 s, logged as "tasks: name pct ..." (top 8). For the stutter hunt.
+  - interval: 10s
+    then:
+      - lambda: |-
+          static uint32_t prev_total = 0; static std::map<std::string, uint32_t> prev;
+          UBaseType_t n = uxTaskGetNumberOfTasks(); if (n > 40) n = 40;
+          TaskStatus_t st[40]; uint32_t total = 0;
+          n = uxTaskGetSystemState(st, n, &total);
+          uint32_t dt = total - prev_total; prev_total = total;
+          if (dt == 0) return;
+          std::vector<std::pair<uint32_t, std::string>> rows;
+          for (UBaseType_t i = 0; i < n; i++) {
+            std::string nm = st[i].pcTaskName; uint32_t used = st[i].ulRunTimeCounter - prev[nm]; prev[nm] = st[i].ulRunTimeCounter;
+            rows.push_back({used, nm + "(" + std::to_string(st[i].uxCurrentPriority) + ")"});
+          }
+          std::sort(rows.rbegin(), rows.rend());
+          std::string out;
+          for (size_t i = 0; i < rows.size() && i < 9; i++) { char b[48]; snprintf(b, sizeof b, " %s %.0f%%", rows[i].second.c_str(), 100.0 * rows[i].first / dt / 2); out += b; }
+          ESP_LOGI("tasks", "%s", out.c_str());
 
 # Health sensors: baseline for memory and main-loop timing (needed before Bluetooth is added, see
 # docs/issues/bluetooth.md) and for spotting audio starvation.

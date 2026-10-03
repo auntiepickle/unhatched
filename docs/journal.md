@@ -97,3 +97,8 @@ It is a historical record, not documentation: for the current state read the [RE
   - Fix: pipeline task priority 5 (HATCH PATCH). The same test was then clean.
   - Also: songs moved to 128k MP3 streamed from HA; HA plays prepared files with bypass_proxy; 3 s speaker buffer.
   - Lessons: measure with a controlled A/B instead of reasoning from anecdotes, and take the parent's read of the cause seriously.
+- 2026-10-03 09:10-09:25: **Stutter, real root cause** (per-task CPU accounting: `uxTaskGetSystemState` logged every 10 s).
+  - With a dim light and an effect running, `hatch_led` used `HighFrequencyLoopRequester`, so the main loop spun flat out to dither the LEDs.
+  - Together with the Beat effect, an animation and API/lwIP traffic, loopTask took a whole core at an inherited priority of 18-23. Idle CPU was about 12 %, and the decoder (priority 5) starved, so the 3 s buffer occasionally drained.
+  - Fix (rc9): dithering moved to a 1 kHz `esp_timer` (about 5 % CPU). loopTask 49 % -> 4 %, idle about 63 %, the failing case was clean.
+  - Also kept: pipeline tasks at priority 5 (rc7), the 3 s speaker buffer (rc5), and 128k MP3 songs served by HA with bypass_proxy.
