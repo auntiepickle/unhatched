@@ -16,6 +16,7 @@ import argparse, asyncio, glob, json, os, random, re, subprocess, time
 from aioesphomeapi import APIClient, MediaPlayerCommand, MediaPlayerState
 REPO = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); SND = os.path.join(REPO, 'extracted', 'sounds')
 BASE = 'http://192.168.1.46:8099/'; STOP = '/tmp/hatch-show.STOP'; TOOT = '/tmp/hatch-show.TOOT'
+NEXT = '/tmp/hatch-show.NEXT'   # optional: one path per line (e.g. jokes/qa/cm_01.flac), played first in its slot
 POOLS = {'song': ['themes/*.flac'], 'joke': ['jokes/call/*.flac', 'jokes/qa/*.flac'], 'silly': ['tts/silly_*.flac'],
          'learn': ['learn/*.flac']}
 DUBS = {'zoboomafoo': 'dubs/zoboomafoo_poo_*.flac'}
@@ -24,7 +25,9 @@ SONG_DISPLAYS = ['Bunny', 'Dance', 'Equalizer', 'Twinkle', 'Fish', 'Snake', 'Pac
 SONG_THEMED = {'moana': ['Waves', 'Fish'], 'little_mermaid': ['Fish', 'Waves'], 'snow_white': ['Twinkle', 'Peekaboo'],
                'sleeping_beauty': ['Moon', 'Twinkle', 'Zzz'], 'cinderella': ['Twinkle', 'Fireworks'], 'aladdin': ['Fireworks', 'Twinkle'],
                'pocahontas': ['Rain', 'Waves'], 'mulan': ['Fireworks', 'Dance'], 'beauty_beast': ['Dance', 'Twinkle'],
-               'peppa': ['Bunny', 'Rain'], 'zoboomafoo': ['Bunny', 'Dance'], 'tiny_chef': ['Pac-Man', 'Dance'], 'wallace': ['Snake', 'Equalizer']}
+               'peppa': ['Bunny', 'Rain'], 'zoboomafoo': ['Bunny', 'Dance'], 'tiny_chef': ['Pac-Man', 'Dance'], 'wallace': ['Snake', 'Equalizer'],
+               'bunnies': ['Bunny'], 'kazoo': ['Dance', 'Equalizer'], 'beluga': ['Fish', 'Waves'], 'send_me': ['Dance', 'Equalizer'],
+               'ice_age': ['Snake', 'Twinkle'], 'slippery_fish': ['Fish', 'Waves'], 'freeze_dance': ['Dance', 'Equalizer'], 'peter_pan': ['Snake', 'Dance']}
 _dur = {}
 def dur(p):
     if p not in _dur:
@@ -57,6 +60,16 @@ class Show:
         self.st[s.key] = s
     def state(self, name): s = self.st.get(self.E[name].key); return getattr(s, 'state', None)
     def draw(self, kind):
+        try:                                            # "play next" queue: the first queued file from this pool wins
+            q = [l.strip() for l in open(NEXT) if l.strip()]
+            for i, f in enumerate(q):
+                ok = f in files(POOLS['song']) if kind == 'song' else any(f in files(g) for k, g in POOLS.items() if k != 'song')
+                if ok:                                         # songs only in song slots; anything else in the other slots
+                    open(NEXT, 'w').write(''.join(x + '\n' for j, x in enumerate(q) if j != i))
+                    for b in self.bags.values():
+                        if f in b: b.remove(f)
+                    return f
+        except FileNotFoundError: pass
         if not self.bags[kind]: self.bags[kind] = files(POOLS[kind]); random.shuffle(self.bags[kind])
         return self.bags[kind].pop() if self.bags[kind] else None
     # --- looks -------------------------------------------------------------------------------------------------
@@ -122,6 +135,9 @@ class Show:
         if self.vol > 0: self.c.media_player_command(self.mp.key, command=MediaPlayerCommand.UNMUTE)   # volume 0 mutes
         self.c.media_player_command(self.mp.key, volume=self.vol)
         try:
+            if os.path.exists(NEXT) and open(NEXT).read().strip():   # queued items go first, before the first song
+                first = self.draw('joke'); self.look_speech()
+                if first and await self.play(first) == 'stop': return
             while True:
                 song = self.draw('song')
                 for k, g in DUBS.items():

@@ -19,6 +19,9 @@ def running():
     return subprocess.run(['pgrep', '-f', 'scripts/hatch-show.py'], capture_output=True).returncode == 0
 def start():
     global proc
+    for _ in range(50):                       # a show that was just told to stop may need a few seconds
+        if not (running() and os.path.exists(STOP)): break
+        time.sleep(0.2)
     if running(): return
     if os.path.exists(STOP): os.remove(STOP)
     log = open('/tmp/hatch-show.log', 'a')
@@ -26,7 +29,7 @@ def start():
                             cwd=os.path.join(HERE, '..'))
 def stop():
     open(STOP, 'w').close()
-    for _ in range(30):
+    for _ in range(60):
         if not running(): break
         time.sleep(0.2)
 class H(BaseHTTPRequestHandler):

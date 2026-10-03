@@ -29,7 +29,7 @@ REMOTE_DIR = 'show'
 PROC = 'p2'                    # bump when the per-clip processing chain changes (invalidates processed clips)
 ASM = 'a3'                     # bump when assembly/levelling changes (rebuilds every piece)
 TARGET_I, TARGET_TP, SR = -16.0, -1.5, 48000
-SFX_I = -18.0                  # toots sit a little under the voice
+SFX_I = -15.0                  # toots sit just above the voice (lower ones were inaudible on the small speaker)
 BATCH = 40                     # the webhook queues up to 50
 MARKUP = re.compile(r'\[([^\]]+)\]\(/[^)]*/\)')   # [text](/ipa/): misaki (Kokoro) pronunciation override
 
@@ -57,12 +57,16 @@ def plain(text):
 
 
 # ---------------------------------------------------------------- voices
+SPEED = 1.0                    # Kokoro speaking speed for every voice (config.json "speed"; per role {"speed": ...})
+
+
 def voice_spec(v):
-    """'af_heart' | 'lessac' | 'lessac@1.4' | {'voice': 'lessac', 'pitch': 1.4} -> (name, pitch)."""
+    """'af_heart' | 'lessac' | 'lessac@1.4' | {'voice': 'af_heart', 'pitch': 1.0, 'tempo': 1.0, 'speed': 0.88}
+    -> (name, pitch, tempo, speed). pitch + tempo together = a sped-up tape (chipmunk / Cinderella-mice voice)."""
     if isinstance(v, dict):
-        return v['voice'], float(v.get('pitch', 1.0))
+        return v['voice'], float(v.get('pitch', 1.0)), float(v.get('tempo', 1.0)), float(v.get('speed', SPEED))
     name, _, p = str(v).partition('@')
-    return name, float(p or 1.0)
+    return name, float(p or 1.0), 1.0, SPEED
 
 
 class Line:
@@ -70,21 +74,23 @@ class Line:
     def __init__(self, role, text, voices):
         if role not in voices:
             raise SystemExit(f'no voice configured for role "{role}" (config.json / --voices)')
-        self.voice, self.pitch = voice_spec(voices[role])
+        self.voice, self.pitch, self.tempo, self.speed = voice_spec(voices[role])
         self.piper = self.voice == 'lessac'
         self.text = plain(text) if self.piper else text      # Piper would read the override markup aloud
         if not 1 <= len(self.text) <= 300:
             raise SystemExit(f'text must be 1-300 chars: {self.text!r}')
-        self.key = sha(f'{self.voice}|{self.text}')
+        if self.piper: self.speed = 1.0
+        self.key = sha(f'{self.voice}|{self.text}' + (f'|s{self.speed:g}' if self.speed != 1 else ''))
         self.id = 'c' + self.key                               # [a-z0-9_]{1,40}, stable, re-POST overwrites
         self.raw = os.path.join(CACHE, 'raw', self.key + '.wav')
-        pk = f'{self.key}_{PROC}' + (f'_p{self.pitch:g}' if self.pitch != 1 else '')
+        pk = f'{self.key}_{PROC}' + (f'_p{self.pitch:g}' if self.pitch != 1 else '') + (f'_t{self.tempo:g}' if self.tempo != 1 else '')
         self.clip = os.path.join(CACHE, 'clip', pk + '.wav')
 
     def body(self):
         b = {'id': self.id, 'dir': REMOTE_DIR, 'text': self.text}
         if not self.piper:
             b['voice'] = self.voice
+            if self.speed != 1: b['speed'] = self.speed
         return json.dumps(b).encode()
 
     def url(self):
@@ -182,9 +188,9 @@ def loud_measure(src, pre='', loop=0):
     return json.loads(m.group(0))
 
 
-def normalize(src, dst, pitch=1.0, target=TARGET_I):
+def normalize(src, dst, pitch=1.0, target=TARGET_I, tempo=1.0):
     """highpass -> (kid pitch) -> two-pass loudnorm -> 48 kHz mono s16, leading/trailing silence trimmed. WAV out."""
-    pre = 'highpass=f=150:poles=2' + (f',rubberband=pitch={pitch:g}' if pitch != 1 else '')
+    pre = 'highpass=f=150:poles=2' + (f',rubberband=pitch={pitch:g}:tempo={tempo:g}' if pitch != 1 or tempo != 1 else '')
     trim = ('silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.03,areverse,'
             'silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.06,areverse,afade=t=in:d=0.005')
     os.makedirs(os.path.dirname(dst), exist_ok=True)
@@ -256,7 +262,12 @@ def plan(item, timing, mode, voices, giggle=None):
 
 
 def recipe(parts):
-    return sha(json.dumps([[p[0], p[1].clip if p[0] == 'line' else p[1], *p[2:]] for p in parts]) + PROC + ASM + f'{TARGET_I}{TARGET_TP}', 20)
+    # sfx parts carry their source file's mtime, so replacing a toot sample rebuilds the pieces that use it
+    def ident(p):
+        if p[0] == 'line': return p[1].clip
+        if p[0] == 'sfx': return f"{p[1]}@{int(os.path.getmtime(os.path.join(SOUNDS, 'sfx', p[1] + '.flac')))}"
+        return p[1]
+    return sha(json.dumps([[p[0], ident(p), *p[2:]] for p in parts]) + PROC + ASM + f'{TARGET_I}{TARGET_TP}{SFX_I}', 20)
 
 
 # ---------------------------------------------------------------- assembly
@@ -365,6 +376,7 @@ def main():
     a = ap.parse_args()
 
     cfg = json.load(open(os.path.join(HERE, 'config.json')))
+    global SPEED; SPEED = float(cfg.get('speed', 1.0))
     voices = dict(cfg['voices'])
     if a.voices:
         voices.update(json.load(open(a.voices)) if os.path.exists(a.voices) else json.loads(a.voices))
@@ -387,7 +399,7 @@ def main():
 
     todo_clips = [l for l in uniq if a.force or not os.path.exists(l.clip)]
     with cf.ThreadPoolExecutor(a.jobs) as ex:
-        list(ex.map(lambda l: normalize(l.raw, l.clip, l.pitch), todo_clips))
+        list(ex.map(lambda l: normalize(l.raw, l.clip, l.pitch, tempo=l.tempo), todo_clips))
     for name in {p[1] for _, parts, _ in alljobs for p in parts if p[0] == 'sfx'}:
         sfx_clip(name)
     log(f'processed {len(todo_clips)} clip(s)')

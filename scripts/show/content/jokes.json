@@ -1890,6 +1890,327 @@
      "cue": "answer"
     }
    ]
+  },
+  {
+   "id": "cm_01",
+   "type": "qa",
+   "kind": "chipmunk",
+   "source": "written by hand (Pip and Dot, chipmunk mice)",
+   "segments": [
+    {
+     "role": "pip",
+     "text": "Hi hi hi! I'm Pip!"
+    },
+    {
+     "role": "dot",
+     "text": "And I'm Dot! We're mice!"
+    },
+    {
+     "role": "pip",
+     "text": "Teeny tiny mice!"
+    },
+    {
+     "role": "dot",
+     "text": "With teeny tiny toots!",
+     "cue": "punch"
+    },
+    {
+     "sfx": "toot_squeak"
+    }
+   ]
+  },
+  {
+   "id": "cm_02",
+   "type": "qa",
+   "kind": "chipmunk",
+   "source": "written by hand (Pip and Dot, chipmunk mice)",
+   "segments": [
+    {
+     "role": "dot",
+     "text": "Pip! Pip! I found a crumb!"
+    },
+    {
+     "role": "pip",
+     "text": "A crumb? Let's share it!"
+    },
+    {
+     "role": "dot",
+     "text": "Nom nom nom!"
+    },
+    {
+     "role": "pip",
+     "text": "Yummy in my tummy!",
+     "cue": "punch"
+    }
+   ]
+  },
+  {
+   "id": "cm_03",
+   "type": "qa",
+   "kind": "chipmunk",
+   "source": "written by hand (Pip and Dot, chipmunk mice)",
+   "segments": [
+    {
+     "role": "pip",
+     "text": "Why did the mouse take a bath?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "dot",
+     "text": "To be squeaky clean!",
+     "cue": "answer"
+    }
+   ]
+  },
+  {
+   "id": "cm_04",
+   "type": "qa",
+   "kind": "chipmunk",
+   "source": "written by hand (Pip and Dot, chipmunk mice)",
+   "segments": [
+    {
+     "role": "dot",
+     "text": "Shh! The cat is coming!"
+    },
+    {
+     "role": "pip",
+     "text": "Quick! Hide in the sock drawer!"
+    },
+    {
+     "pause": 1.0
+    },
+    {
+     "role": "dot",
+     "text": "Phew! It was just a fluffy slipper!",
+     "cue": "punch"
+    }
+   ]
+  },
+  {
+   "id": "cm_05",
+   "type": "qa",
+   "kind": "chipmunk",
+   "source": "written by hand (Pip and Dot, chipmunk mice)",
+   "segments": [
+    {
+     "role": "dot",
+     "text": "Pip, you've got cheese on your nose!"
+    },
+    {
+     "role": "pip",
+     "text": "Where? Here? Here?"
+    },
+    {
+     "role": "dot",
+     "text": "Now it's on your ear!",
+     "cue": "punch"
+    }
+   ]
+  },
+  {
+   "id": "cm_06",
+   "type": "qa",
+   "kind": "chipmunk",
+   "source": "written by hand (Pip and Dot, chipmunk mice)",
+   "segments": [
+    {
+     "role": "pip",
+     "text": "One, two, three, jump!"
+    },
+    {
+     "sfx": "toot_short"
+    },
+    {
+     "role": "dot",
+     "text": "Pip! That wasn't a jump, that was a toot!",
+     "cue": "punch"
+    }
+   ]
+  },
+  {
+   "id": "cm_07",
+   "type": "qa",
+   "kind": "chipmunk",
+   "source": "written by hand (Pip and Dot, chipmunk mice)",
+   "segments": [
+    {
+     "role": "dot",
+     "text": "What's a mouse's favorite game?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "pip",
+     "text": "Hide and squeak!",
+     "cue": "answer"
+    }
+   ]
+  },
+  {
+   "id": "cm_08",
+   "type": "qa",
+   "kind": "chipmunk",
+   "source": "written by hand (Pip and Dot, chipmunk mice)",
+   "segments": [
+    {
+     "role": "pip",
+     "text": "We're making a pretty dress!"
+    },
+    {
+     "role": "dot",
+     "text": "With pink ribbons!"
+    },
+    {
+     "role": "pip",
+     "text": "And a big bow on the bottom!"
+    },
+    {
+     "role": "dot",
+     "text": "Ooh la la!",
+     "cue": "punch"
+    }
+   ]
+  },
+  {
+   "id": "cm_09",
+   "type": "qa",
+   "kind": "chipmunk",
+   "source": "written by hand (Pip and Dot, chipmunk mice)",
+   "segments": [
+    {
+     "role": "dot",
+     "text": "Let's count our cheese! One!"
+    },
+    {
+     "role": "pip",
+     "text": "Two!"
+    },
+    {
+     "role": "dot",
+     "text": "Three!"
+    },
+    {
+     "role": "pip",
+     "text": "Four... oops, I ate four!",
+     "cue": "punch"
+    }
+   ]
+  },
+  {
+   "id": "cm_10",
+   "type": "qa",
+   "kind": "chipmunk",
+   "source": "written by hand (Pip and Dot, chipmunk mice)",
+   "segments": [
+    {
+     "role": "pip",
+     "text": "What do you call a mouse who toots?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "dot",
+     "text": "A squeaky bottom!",
+     "cue": "answer"
+    },
+    {
+     "sfx": "toot_squeak"
+    }
+   ]
+  },
+  {
+   "id": "cm_11",
+   "type": "qa",
+   "kind": "chipmunk",
+   "source": "written by hand (Pip and Dot, chipmunk mice)",
+   "segments": [
+    {
+     "role": "dot",
+     "text": "Can you squeak like a mouse? Squeak squeak!"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "pip",
+     "text": "Great squeaking! You're a mouse too!",
+     "cue": "punch"
+    }
+   ]
+  },
+  {
+   "id": "cm_12",
+   "type": "qa",
+   "kind": "chipmunk",
+   "source": "written by hand (Pip and Dot, chipmunk mice)",
+   "segments": [
+    {
+     "role": "pip",
+     "text": "What's big, gray, and goes squeak?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "dot",
+     "text": "A mouse in an elephant costume!",
+     "cue": "answer"
+    }
+   ]
+  },
+  {
+   "id": "cm_13",
+   "type": "qa",
+   "kind": "chipmunk",
+   "source": "written by hand (Pip and Dot, chipmunk mice)",
+   "segments": [
+    {
+     "role": "dot",
+     "text": "Pip, why are you wearing a sock?"
+    },
+    {
+     "role": "pip",
+     "text": "It's my sleeping bag!"
+    },
+    {
+     "role": "dot",
+     "text": "It smells like feet!"
+    },
+    {
+     "role": "pip",
+     "text": "Cozy feet!",
+     "cue": "punch"
+    }
+   ]
+  },
+  {
+   "id": "cm_14",
+   "type": "qa",
+   "kind": "chipmunk",
+   "source": "written by hand (Pip and Dot, chipmunk mice)",
+   "segments": [
+    {
+     "role": "pip",
+     "text": "Dot, let's sing a song!"
+    },
+    {
+     "role": "dot",
+     "text": "La la la!"
+    },
+    {
+     "role": "pip",
+     "text": "Squeak squeak squeak!"
+    },
+    {
+     "role": "dot",
+     "text": "We're the best band in the whole wall!",
+     "cue": "punch"
+    }
+   ]
   }
  ],
  "dropped": {
