@@ -90,3 +90,10 @@ It is a historical record, not documentation: for the current state read the [RE
   - prep-audio reuses a stale `<name>_src.*`: delete it before re-fetching.
   - Never rewrite a file the Hatch is streaming.
   - ffmpeg FLAC fails straight after loudnorm: write WAV first.
+- 2026-10-03 07:50-08:45: **Song stutter, root cause.** Several causes overlapped.
+  - (1) 07:50-07:59: TTS model downloads on cutter saturated the network. The router logs show it, and Chris was right.
+  - (2) After that, controlled A/B at volume 0.05 with a per-second rate-logging server (`scratchpad/rate_server.py`). The Hatch fills its 1 MB read-ahead at 240-390 KB/s, then streams at playback rate, so the network keeps up.
+  - (3) The same stream underran twice in 100 s with the dim Beat light and the Dance animation, and never with the light off. The media pipeline's read/decode tasks run at priority 1, the same as the main loop. The LED dither loop (dim light) and the display work starve them.
+  - Fix: pipeline task priority 5 (HATCH PATCH). The same test was then clean.
+  - Also: songs moved to 128k MP3 streamed from HA; HA plays prepared files with bypass_proxy; 3 s speaker buffer.
+  - Lessons: measure with a controlled A/B instead of reasoning from anecdotes, and take the parent's read of the cause seriously.

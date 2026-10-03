@@ -47,8 +47,8 @@ namespace esphome::speaker {
 
 static const uint32_t MEDIA_CONTROLS_QUEUE_LENGTH = 20;
 
-static const UBaseType_t MEDIA_PIPELINE_TASK_PRIORITY = 1;
-static const UBaseType_t ANNOUNCEMENT_PIPELINE_TASK_PRIORITY = 1;
+static const UBaseType_t MEDIA_PIPELINE_TASK_PRIORITY = 5;         // HATCH PATCH: was 1 = the main loop's priority; the LED dither loop starved decoding
+static const UBaseType_t ANNOUNCEMENT_PIPELINE_TASK_PRIORITY = 5;  // HATCH PATCH: (stutter) - above the loop, below Wi-Fi/lwIP/speaker
 
 static const char *const TAG = "speaker_media_player";
 
