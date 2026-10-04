@@ -260,11 +260,14 @@ class Show:
                 tags = [t for t in files(['tags/*.flac']) if stem(t).rsplit('_', 1)[0] in stem(song)]
                 if 'zoboomafoo' in song and 'dubs/' not in song: tags += files(['tts/little_poo.flac'])
                 if tags and random.random() < 0.6: seq.append(('speech', random.choice(tags)))
-                seq.append(('speech', self.draw('chip' if random.random() < 0.15 else 'joke')))   # chipmunks: a treat, not every gap
-                r = random.random()                      # second slot: phonics, an animal fact, or a silly line
-                if r < 0.35 and self.learn: seq.append(('learn', self.draw('learn')))
-                elif r < 0.7: seq.append(('speech', self.draw('fact')))
-                else: seq.append(('speech', self.draw('silly')))
+                # Intermission (Chris: fewer jokes): at most ONE item between songs, and none a quarter of the time.
+                r = random.random()
+                if r < 0.25: pass
+                elif r < 0.50: seq.append(('speech', self.draw('joke')))
+                elif r < 0.65: seq.append(('speech', self.draw('fact')))
+                elif r < 0.80 and self.learn: seq.append(('learn', self.draw('learn')))
+                elif r < 0.92: seq.append(('speech', self.draw('silly')))
+                else: seq.append(('speech', self.draw('chip')))
                 for kind, p in seq:
                     if not p: continue
                     if kind == 'song': self.look_song(p)
