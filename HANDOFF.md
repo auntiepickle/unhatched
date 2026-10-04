@@ -91,6 +91,16 @@ Short orientation for whoever picks this project up next. User-facing documentat
 
 - **SD-card library (10-03):** `/Playtime/` on the clone card holds WAV copies of all show content (Card Sync, CRC-checked). Playtime prefers the card (no Wi-Fi in the audio path). Adding content = build, HA sync, card_export + sync card, press Card Sync (see scripts/show/README.md).
 
+### 2026-10-04 (Sunday)
+- Firmware rc15 (night guard) on the unit, up since 10-03 12:47 with no crashes. The SD card holds the full library: 292/292, incl. duet jokes, Totoro and Let It Go.
+- New: task scenes (Clean Up, Get Dressed; HA buttons), portal v2 (editing via HA overrides), Room Theme v3 (palettes, lamp/floods/galaxy
+  animate, bathroom flood included, cloud lamp excluded, 45 s grace) and the **light conductor** (`scripts/conductor/`, beat maps for 23 songs,
+  live in the show via HA's room_theme_conductor handover).
+- Content: jokes use two voices (duet knock-knocks, QA answers by the responder). Phonics spelling: explicit letter phonemes, one phrase per word.
+  Intermission: always one item, jokes 20 %. Playtime keeps the current volume.
+- Restarting the show: `POST :8098/playtime/restart`, ideally right after a speech item starts (not a song).
+- Ended 08:42 with everything off and back to the daytime state, galaxy off.
+
 ### Still open
 - Bench check: does the Hatch drop a light effect when it is turned on from off in the same call (`light.turn_on` with `effect`)? On 2026-10-03 at 06:54 a dashboard press came out as "on, effect None". HA's `script.hatch_set_effect` now works around it (turn on, wait 1 s, then set the effect).
 - Grandparents Mode stayed on into the morning and blocked the stories. Pending Chris's y/n: auto-off at 06:00. Also pending Chris's a/b/c on the feed/diaper buttons' red projector light.
