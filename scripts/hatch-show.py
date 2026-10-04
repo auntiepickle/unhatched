@@ -209,8 +209,10 @@ class Show:
     async def scene(self, name):
         """Task helpers (ISSUES #26): 'cleanup' (Barney's Clean Up song with cheers) and 'dressed' (step-by-step)."""
         self.refresh_card()
-        if self.vol > 0: self.c.media_player_command(self.mp.key, command=MediaPlayerCommand.UNMUTE)
-        self.c.media_player_command(self.mp.key, volume=self.vol)
+        # Keep the Hatch's current volume (Chris); only set it when --volume is given (tests), and never leave it muted.
+        s0 = self.st.get(self.mp.key)
+        if s0 is not None and getattr(s0, 'muted', False): self.c.media_player_command(self.mp.key, command=MediaPlayerCommand.UNMUTE)
+        if self.vol is not None: self.c.media_player_command(self.mp.key, volume=self.vol)
         cheers = lambda pre: random.sample(files([f'scenes/{pre}_cheer_*.flac']), len(files([f'scenes/{pre}_cheer_*.flac'])))
         async def say(p, text=None):
             self.look_speech(text); return await self.play(p)
@@ -244,8 +246,10 @@ class Show:
     async def run(self):
         saved = {n: self.state(n) for n in ('Display', 'Reactive Smoothing')}
         saved_fx = getattr(self.st.get(self.E['Light'].key), 'effect', 'None')
-        if self.vol > 0: self.c.media_player_command(self.mp.key, command=MediaPlayerCommand.UNMUTE)   # volume 0 mutes
-        self.c.media_player_command(self.mp.key, volume=self.vol)
+        # Keep the Hatch's current volume (Chris); only set it when --volume is given (tests), and never leave it muted.
+        s0 = self.st.get(self.mp.key)
+        if s0 is not None and getattr(s0, 'muted', False): self.c.media_player_command(self.mp.key, command=MediaPlayerCommand.UNMUTE)
+        if self.vol is not None: self.c.media_player_command(self.mp.key, volume=self.vol)
         try:
             if os.path.exists(NEXT) and open(NEXT).read().strip():   # queued items go first, before the first song
                 first = self.draw('joke'); self.look_speech()
@@ -283,7 +287,7 @@ class Show:
             await asyncio.sleep(0.5)
 
 async def main():
-    ap = argparse.ArgumentParser(); ap.add_argument('--volume', type=float, default=0.9)
+    ap = argparse.ArgumentParser(); ap.add_argument('--volume', type=float, default=None, help='set this volume at start (default: keep the current one)')
     ap.add_argument('--preview', type=float, default=0, help='testing: play only the first N seconds of each item')
     ap.add_argument('--scene', choices=['cleanup', 'dressed'], help='run a task-helper scene once instead of the show')
     a = ap.parse_args()

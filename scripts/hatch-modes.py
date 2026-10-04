@@ -36,7 +36,7 @@ def start():
     time.sleep(0.5)
     if os.path.exists(STOP): os.remove(STOP)
     log = open('/tmp/hatch-show.log', 'a')
-    proc = subprocess.Popen([sys.executable, os.path.join(HERE, 'hatch-show.py'), '--volume', A.volume], stdout=log, stderr=log,
+    proc = subprocess.Popen([sys.executable, os.path.join(HERE, 'hatch-show.py')], stdout=log, stderr=log,
                             cwd=os.path.join(HERE, '..'))
 def stop():
     open(STOP, 'w').close()
@@ -59,7 +59,7 @@ class H(BaseHTTPRequestHandler):
             if os.path.exists(STOP): os.remove(STOP)
             global proc
             log = open('/tmp/hatch-show.log', 'a')
-            proc = subprocess.Popen([sys.executable, os.path.join(HERE, 'hatch-show.py'), '--volume', '0.05' if os.path.exists('/tmp/hatch-quiet') else A.volume, '--scene', self.path.rsplit('/', 1)[1]],
+            proc = subprocess.Popen([sys.executable, os.path.join(HERE, 'hatch-show.py'), *(['--volume', '0.05'] if os.path.exists('/tmp/hatch-quiet') else []), '--scene', self.path.rsplit('/', 1)[1]],
                                     stdout=log, stderr=log, cwd=os.path.join(HERE, '..'))
             return self.reply(200, {'scene': self.path.rsplit('/', 1)[1]})
         if self.path == '/toot':
