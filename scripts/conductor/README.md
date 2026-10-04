@@ -8,7 +8,7 @@ the upstairs-hallway bathroom flood, the galaxy projector (OpenBeken) and the Hu
 | `beatmap.py` | offline analysis (numpy/scipy, run in the beatenv venv) -> `extracted/sounds/beatmaps/<stem>.json` |
 | `conductor.py` | stdlib-only: beat map -> timed commands; LIFX LAN + OpenBeken HTTP clients; asyncio scheduler; HA session; `Conductor` class for the show |
 | `config.json` | device IPs/serials, latency offsets, tuning. **No secrets** (the webhook id is read from `secrets.yaml`) |
-| `test_conductor.py` | 38 unit tests, no network |
+| `test_conductor.py` | 49 unit tests, no network |
 
 **Status: built and dry-run tested only. Nothing has been sent to any device or to HA.** Nothing ever plays audio.
 
@@ -88,22 +88,38 @@ Known limits: 4/4 is assumed (Peter Pan's march has bass on every beat, so its d
 downbeat phase is global per song, so a pickup bar or an odd bar shifts it. Tiny Chef starts with 5.5 s of digital
 silence, and Baby Beluga with 3.3 s.
 
-## Conductor behaviour
+## Conductor behaviour (v2: palettes)
 
-Colours: B = the song colour (the show's colour override wins); A = B blended 35 % toward blue at 45 % strength.
-**Never red:** a colour with hue < 40 deg or > 340 deg and saturation > 0.15 becomes pink (1.0, 0.39, 0.67); computed
-in-between colours are desaturated instead. Because LIFX fades hue the short way round, A takes B's hue if an A<->B
-fade would sweep through red (Wallace & Gromit, Beauty and the Beast). Every LIFX packet, OBK frame and lamp event
-is checked again at the transport.
+Colours come from the song's palette (3-4 colours, `palette` in the manifest; a single colour still works and
+becomes [colour, colour blended 35 % toward blue]). Every colour is re-checked against **never red** (hue < 40 deg or
+> 340 deg with saturation > 0.15 becomes pink (1.0, 0.39, 0.67)). Each section has a **lead** colour: the lead
+rotates through the palette at every section boundary, and a chorus takes the most vivid colour (saturation x value).
 
 | | beat songs | ballads (low confidence / Audio Reactive) |
 |---|---|---|
-| LIFX floods | downbeat: all floods flash in B (80 ms attack, decay to A over half a beat). Chorus: beats 2/3/4 rotate flood_1 -> flood_2 -> bathroom. Verse: beat 3 only, rotating per bar. Build: verse ramping into chorus, every beat in its last bar. Quiet: no flashes, slow A<->B drift (floods in opposite phase) | 6 s A<->B swells, brightness follows section energy |
+| LIFX floods | Different palette colours at once: flood_1 = lead, flood_2 = next, bathroom = the one after. **On every downbeat the colours move one flood along** (a moving rainbow), with all floods flashing. A flash is the flood's own colour, brighter and 20 % paler (80 ms attack), decaying over half a beat to the same colour at 45 % of the flash level. Chorus: beats 2/3/4 rotate flood_1 -> flood_2 -> bathroom. Verse: beat 3 only, rotating per bar. Build: verse ramping into chorus, every beat in its last bar. Quiet: no flashes, slow cross-fades through the palette (4-8 s). | Same palette, slow cross-fades every 10 s with the floods offset, so the room is multi-coloured. Brightness swells and follows the section energy. No flashes. |
 | bathroom flood | the "far" flood: gain 0.8, +60 ms (spill); same rotation; no floor | same |
-| galaxy | nebula level 4-22 % by section energy (1.2 s ramps), downbeat pulse x1.6 then decay (+0.25 s, +0.5 s) | 7 s breathing A<->B (quiet parts of beat songs: 5 s) |
-| Hue lamp | one HA `lamp` event per section change, >= 5 s apart (A in quiet, else B; brightness 25-60 %) | same |
+| galaxy | Nebula hue = the section lead, drifting toward the next palette colour across the section (frames every 1 s). Level 4-22 % by section energy (1.2 s ramps); downbeat pulse x1.6, then decay (+0.25 s, +0.5 s). | Breathing (7 s cycle; 5 s in quiet parts of beat songs) in the drifting lead colour |
+| Hue lamp | One HA `lamp` event per section change: the lead colour, >= 5 s apart | same |
+| Hatch light | `on_hatch_colour(rgb[, fade_ok])` at section changes: the lead colour, >= 4 s apart | same |
 
-Caps: LIFX brightness <= 0.8; >= 250 ms between flashes on any bulb (too-close flashes are dropped); <= 12 packets/s
+**No fade ever passes through red.** LIFX fades hue the short way round, so pink <-> green and yellow <-> blue (~180 deg
+apart) can sweep through red.
+- The timeline builder simulates every flood twice: once as planned, and once with every flash skipped (the
+  scheduler drops late flashes). Each simulation follows the colour mid-fade, not just the endpoints.
+- A long fade that would cross red becomes three legs via pale versions of the two colours (saturation 0.12,
+  under the threshold).
+- Anything else gets a 0 ms jump to the new hue while dim (15 %) right before it, so the fade itself only changes
+  brightness.
+- Each flood's first command at song start or rejoin is such a jump, because the colour HA left is unknown.
+- On stop, each flood fades at a calm brightness to the colour it already has.
+- Galaxy colour mixes go via a pale grey when the direct RGB mix would look red.
+- The lamp gets `transition: 0` and the Hatch gets `fade_ok=False` when a straight fade between consecutive lead
+  colours would look red. For the lamp this uses a linear-light check, approximating Hue's xy fade.
+- A 10 ms sampling test checks every flood's simulated colour (both variants) on real songs and on a nasty
+  pink/yellow/green/blue palette.
+
+Caps (unchanged in v2): LIFX brightness <= 0.8; >= 250 ms between flashes on any bulb (too-close flashes are dropped); <= 12 packets/s
 per bulb (HA polls them too); galaxy <= 40 % duty, >= 0.2 s between requests (<= 8/s hard guard), one request in
 flight, and only `stopAllScripts` + the ch1-3/ch10-12 frame form is accepted (anything else raises). No power
 commands are ever sent (LIFX type 117/21 or OBK ch8). `--check-all` runs every rule on all 23 songs: **ALL OK**.
@@ -131,14 +147,21 @@ accuracy: median 0.9 ms. Joining mid-song (a resume) re-sends each device's curr
 ## Wiring into the Playtime show (not done: `hatch-show.py` is untouched)
 ```python
 sys.path.insert(0, os.path.join(REPO, 'scripts', 'conductor')); from conductor import Conductor
-cond = Conductor(config_path=os.path.join(REPO, 'scripts/conductor/config.json'), live=True)   # in main()
+cond = Conductor(config_path=os.path.join(REPO, 'scripts/conductor/config.json'), live=True,
+                 on_hatch_colour=set_hatch_colour)   # optional; see below
 # in Show.play(), when a *song* starts playing (t_start is set), with `card` and `offset` as play() has them:
-await cond.start_song(stem(p), t_start + (0.3 if card else 1.0) - offset, self.colour.get(stem(p)))
+await cond.start_song(stem(p), t_start + (0.3 if card else 1.0) - offset, palette=song_palette_or_None)
+#   start_song(stem, start_wall_time, colour_rgb=None, palette=None) -> bool
+#   palette wins; colour_rgb may be one rgb or a list (= palette); neither -> the manifest palette, then colour
 # when play() returns for that song (done / skip / stop / pause):
 await cond.stop_song()
 # resume after a hold-pause: start_song again with the new heard time minus the position
 # on exit: await cond.close()
 ```
+`on_hatch_colour(rgb)` or `on_hatch_colour(rgb, fade_ok)`: plain function or coroutine, rgb = [r, g, b] 0..1.
+It is called at section changes (the lead colour, >= 4 s apart, only while HA says go). If `fade_ok` is False, set
+the colour with no transition: an ESPHome RGB fade between those two colours would look red. The show keeps its effect.
+
 `start_wall_time` = the wall-clock time at which song position 0 is *heard* (`heard()` in `play()` uses the same
 0.3 s card / 1.0 s stream delay). Dubs (`dubs/zoboomafoo_poo_*`) have no beat map: `start_song` returns False
 and does nothing.

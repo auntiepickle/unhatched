@@ -62,6 +62,7 @@ class Show:
         m = load_json('themes/manifest.json', {'items': []})
         self.colour = {stem(i['file']): i.get('colour_rgb') for i in m.get('items', [])}
         self.effect = {stem(i['file']): i.get('effect', 'Beat') for i in m.get('items', [])}   # from the beat analysis
+        self.palette = {stem(i['file']): i.get('palette') for i in m.get('items', [])}        # 3-4 colours per song
         self.cues = load_json('cues.json', {})             # punchline times per speech piece (scripts/show/build.py)
         try: self.card_index = {l.split('\t')[0] for l in open(os.path.join(SND, 'card', 'index.txt')) if l.strip()}
         except FileNotFoundError: self.card_index = set()
@@ -164,8 +165,10 @@ class Show:
             if playing and not started:
                 started, t_start = True, time.time()
                 if getattr(self, 'cond', None) and p.startswith('themes/'):   # room lights follow the song's beat map (Room Theme on)
-                    rgb = self.colour.get(stem(p)); rgb = rgb if isinstance(rgb, (list, tuple)) else None
-                    try: await self.cond.start_song(stem(p), t_start + (0.3 if card else 1.0) - offset, rgb)
+                    st = stem(p); ov = getattr(self, 'overrides', {}).get(p, {})
+                    pal = None if 'colour_rgb' in ov else self.palette.get(st)        # a portal colour override wins
+                    rgb = self.colour.get(st); rgb = rgb if isinstance(rgb, (list, tuple)) else None
+                    try: await self.cond.start_song(st, t_start + (0.3 if card else 1.0) - offset, rgb if pal is None else None, palette=pal)
                     except Exception as e: log(f'conductor start: {e}')
             if started and 'Face' in self.E and not offset:   # the Talk face reacts to the joke: surprised, happy, wink
                 el = time.time() - t_start; punch = self.cues.get(p, {}).get('punch') or self.cues.get(p, {}).get('answer')
@@ -324,7 +327,10 @@ async def main():
     if not a.scene and not a.preview:                  # beat-synced room lights (scripts/conductor); optional
         try:
             sys.path.insert(0, os.path.join(REPO, 'scripts', 'conductor')); from conductor import Conductor
-            show.cond = Conductor(config_path=os.path.join(REPO, 'scripts', 'conductor', 'config.json'), live=True)
+            def hatch_colour(rgb, fade_ok=True):           # the conductor moves the Hatch's own colour at section changes
+                try: show.c.light_command(show.E['Light'].key, rgb=tuple(rgb), color_brightness=1.0, white=0.0, transition_length=1.2 if fade_ok else 0.0)
+                except Exception as e: log(f'hatch colour: {e}')
+            show.cond = Conductor(config_path=os.path.join(REPO, 'scripts', 'conductor', 'config.json'), live=True, on_hatch_colour=hatch_colour)
             log('conductor ready (acts only while Room Theme is on)')
         except Exception as e:
             log(f'conductor unavailable: {e}')

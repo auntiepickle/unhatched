@@ -538,6 +538,12 @@ def trim_for_offset(tl, song_now, cfg=None, keep_past=0.3):
                 continue                                   # a fresh command follows right away
             out.append(Cmd(song_now, c.seq, c.device, c.op, dict(c.args, duration_ms=min(c.args['duration_ms'], 1000)), tag))
         else:
+            fk = first_kept.get(c.device)
+            gap = {'galaxy': (cfg or {}).get('galaxy', {}).get('min_interval_s', 0.2),
+                   'lamp': (cfg or {}).get('lamp', {}).get('min_interval_s', 5.0),
+                   'hatch': (cfg or {}).get('hatch', {}).get('min_interval_s', 4.0)}.get(c.dtype, 0.0)
+            if tag != 'session' and fk is not None and fk.t - song_now < gap:
+                continue                                   # the next one is due soon anyway; keep the spacing
             out.append(Cmd(song_now, c.seq, c.device, c.op, dict(c.args), tag))
     # floods whose first kept command is a fresh one (no past state) also start from an unknown colour
     jumped = {c.device for c in out if c.tag == 'jump' and c.t <= song_now}

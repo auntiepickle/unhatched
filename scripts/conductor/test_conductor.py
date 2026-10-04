@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Unit tests for the light conductor. No network: transports are dry-run recorders, HA is a scripted fake.
 Run: python3 scripts/conductor/test_conductor.py   (or python3 -m unittest discover scripts/conductor)"""
-import asyncio, copy, json, os, struct, sys, tempfile, time, unittest
+import asyncio, colorsys, copy, json, os, struct, sys, tempfile, time, unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import conductor as C
 
@@ -216,21 +216,143 @@ class TestTimeline(unittest.TestCase):
     def test_ballad_is_smooth(self):
         tl = C.build_timeline(synth_beatmap(90, 30, [dict(start=0, end=30, energy=0.6, label='chorus')], mode='ballad'), None, CFG)
         self.assertFalse([c for c in tl if c.tag in ('flash', 'pulse')])
-        self.assertTrue(all(c.args['duration_ms'] >= 3000 for c in lifx_of(tl) if c.t < 24))
-
-    def test_waveform_mode(self):
-        cfg = copy.deepcopy(CFG); cfg['lifx']['flash_mode'] = 'waveform'
-        tl = C.build_timeline(self.bm, None, cfg)
-        w = [c for c in lifx_of(tl) if c.op == 'waveform']
-        self.assertTrue(w)
-        self.assertEqual(C.validate_timeline(tl, cfg), [])
-        tx = C.LifxTransport(cfg, dry=True, source=1)
-        self.assertEqual(struct.unpack('<H', tx.packet(w[0])[32:34])[0], 119)
+        self.assertTrue(all(c.args['duration_ms'] >= 3000 for c in lifx_of(tl) if c.t < 24 and c.tag == 'drift'))
+        self.assertTrue(all(c.args['duration_ms'] >= 1000 for c in lifx_of(tl) if c.tag == 'leg'))
+        self.assertEqual({c.tag for c in lifx_of(tl)} - {'drift', 'leg', 'jump'}, set())
 
     def test_trim_for_offset(self):
-        tl = C.trim_for_offset(self.tl, 12.0)
-        self.assertTrue(all(c.t >= 11.7 for c in tl))
-        self.assertTrue(any(c.device == 'lamp' and c.t == 12.0 for c in tl))   # current lamp state re-sent on join
+        tl = C.trim_for_offset(self.tl, 10.0, CFG)
+        self.assertTrue(all(c.t >= 9.7 for c in tl))
+        self.assertTrue(any(c.device == 'lamp' and c.t == 10.0 for c in tl))   # current lamp state re-sent on join
+        tl = C.trim_for_offset(self.tl, 12.0, CFG)                               # next lamp (16 s) is < 5 s away: no re-send
+        self.assertFalse(any(c.device == 'lamp' and c.t == 12.0 for c in tl))
+        self.assertTrue(all(any(c.device == d and c.tag == 'jump' and c.t <= 12.0 for c in tl) for d in ('lifx:flood_1', 'lifx:flood_2')))
+
+
+NASTY = [(1.0, 0.3, 0.55), (1.0, 0.9, 0.3), (0.3, 1.0, 0.4), (0.2, 0.3, 1.0)]   # pink, yellow, green, blue
+
+
+def sampled_red(tl, skip_flashes, step=0.01):
+    """Independent check: sample what each flood shows every 10 ms; return the first red moment."""
+    for dev in {c.device for c in lifx_of(tl)}:
+        cmds = [c for c in lifx_of(tl) if c.device == dev and not (skip_flashes and c.tag == 'flash')]
+        sim, i, t = C.LifxSim(), 0, cmds[0].t
+        while i < len(cmds) or t < cmds[-1].t + 2:
+            while i < len(cmds) and cmds[i].t <= t:
+                sim.set(cmds[i].t, cmds[i].args['hsbk'], cmds[i].args['duration_ms'] / 1000); i += 1
+            st = sim.at(t)
+            if st is not None and C.hsbk_is_red(st): return dev, round(t, 3), st
+            t += step
+    return None
+
+
+class TestPalettes(unittest.TestCase):
+    def test_make_palette(self):
+        self.assertEqual(C.make_palette([[1, 0, 0], [0, 1, 0]]), [C.PINK, (0.0, 1.0, 0.0)])      # red -> pink
+        self.assertEqual(len(C.make_palette((0.3, 1.0, 0.4))), 2)                                # single colour: B + toward-blue
+        self.assertEqual(C.make_palette(None, NASTY), NASTY)
+        m = json.load(open(C.MANIFEST))['items']
+        self.assertEqual(sum(1 for i in m if i.get('palette')), 23)
+        for it in m:
+            self.assertFalse(any(C.is_red(c) for c in C.make_palette(None, it['palette'])), it['title'])
+
+    def test_leads_rotate_and_chorus_is_vivid(self):
+        secs = [dict(label=l) for l in ('quiet', 'verse', 'chorus', 'verse', 'chorus')]
+        lead = C.section_leads(secs, NASTY)
+        best = max(range(4), key=lambda i: C.vividness(NASTY[i]))
+        self.assertEqual(lead, [0, 1, best, 3, best])
+
+    def chorus_tl(self, bulbs=None):
+        bm = synth_beatmap(120, 24)
+        return bm, C.build_timeline(bm, None, CFG, bulbs=bulbs, palette=NASTY)
+
+    def states_at(self, tl, t):
+        out = {}
+        for dev in ('lifx:flood_1', 'lifx:flood_2', 'lifx:bathroom_flood'):
+            sim = C.LifxSim()
+            for c in lifx_of(tl):
+                if c.device == dev and c.t <= t: sim.set(c.t, c.args['hsbk'], c.args['duration_ms'] / 1000)
+            out[dev] = sim.at(t)
+        return out
+
+    def test_floods_show_different_colours(self):
+        bm, tl = self.chorus_tl()
+        for t in (17.3, 19.3, 21.3, 10.3, 4.0):               # chorus, verse, quiet
+            st = self.states_at(tl, t)
+            self.assertEqual(len({s[0] // 200 for s in st.values()}), 3, (t, st))
+
+    def test_colours_rotate_one_flood_per_downbeat(self):
+        bm, tl = self.chorus_tl()
+        decay = lambda dev, tb: next(c.args['hsbk'][:2] for c in lifx_of(tl) if c.device == dev and c.tag == 'decay'
+                                     and abs(c.t - tb - (0.06 if 'bathroom' in dev else 0)) < 1e-6)
+        downs = [d for d in bm['downbeats'] if 16.5 <= d < 23]
+        for d0, d1 in zip(downs, downs[1:]):
+            self.assertEqual(decay('lifx:flood_1', d1), decay('lifx:flood_2', d0))
+            self.assertEqual(decay('lifx:flood_2', d1), decay('lifx:bathroom_flood', d0))
+
+    def test_flash_peak_is_own_colour_brighter_and_paler(self):
+        bm, tl = self.chorus_tl()
+        for c in [c for c in lifx_of(tl) if c.tag == 'flash'][:20]:
+            dc = next(d for d in lifx_of(tl) if d.tag == 'decay' and d.args['fid'] == c.args['fid'])
+            self.assertEqual(c.args['hsbk'][0], dc.args['hsbk'][0])
+            self.assertLess(c.args['hsbk'][1], dc.args['hsbk'][1] + 1)
+            self.assertGreater(c.args['hsbk'][2], dc.args['hsbk'][2])
+
+    def test_never_red_on_any_fade_path(self):
+        cases = [synth_beatmap(120, 24), synth_beatmap(150, 30, mode='ballad'),
+                 synth_beatmap(200, 20, [dict(start=0, end=20, energy=1.0, label='chorus')])]
+        for bm in cases:
+            for pal in (NASTY, NASTY[::-1], [NASTY[0], NASTY[1]], [NASTY[1], NASTY[3]]):
+                for bulbs in (None, ('flood_1',)):
+                    tl = C.build_timeline(bm, None, CFG, bulbs=bulbs, palette=pal)
+                    self.assertEqual(C.validate_timeline(tl, CFG), [], (bm['mode'], pal))
+                    self.assertIsNone(sampled_red(tl, False)); self.assertIsNone(sampled_red(tl, True))
+        tl = C.build_timeline(cases[0], None, CFG, palette=NASTY)
+        self.assertTrue(any(c.tag in ('leg', 'jump') and c.t > 1 for c in tl))       # the fixer actually had work
+        tl = C.build_timeline(cases[1], None, CFG, palette=NASTY)
+        self.assertTrue(any(c.tag == 'leg' for c in tl))                               # ballads detour smoothly
+
+    def test_real_songs_never_red_sampled(self):
+        for stem in ('hop_little_bunnies', 'little_mermaid', 'peter_pan', 'beauty_beast'):
+            tl = C.build_timeline(C.load_beatmap(stem), None, CFG)
+            self.assertIsNone(sampled_red(tl, False), stem); self.assertIsNone(sampled_red(tl, True), stem)
+
+    def test_trimmed_join_is_safe(self):
+        bm, tl = self.chorus_tl()
+        for now in (5.0, 12.37, 18.9):
+            t2 = C.trim_for_offset(tl, now, CFG)
+            self.assertEqual(C.validate_timeline(t2, CFG), [], now)
+            self.assertIsNone(sampled_red(t2, False))
+
+    def test_single_colour_still_works(self):
+        tl = C.build_timeline(synth_beatmap(120, 24), (0.3, 1.0, 0.4), CFG)
+        self.assertEqual(C.validate_timeline(tl, CFG), [])
+        self.assertEqual(len({c.args['hsbk'][0] for c in lifx_of(tl) if c.tag == 'decay'}), 2)
+
+    def test_lamp_and_hatch_follow_the_lead(self):
+        bm, tl = self.chorus_tl()
+        lead = C.section_leads(bm['sections'], NASTY)
+        hatch = [c for c in tl if c.dtype == 'hatch']; lamp = [c for c in tl if c.dtype == 'lamp']
+        self.assertEqual([c.t for c in hatch], [0.0, 8.0, 16.0])
+        self.assertEqual([tuple(c.args['rgb']) for c in hatch], [tuple(round(v, 3) for v in NASTY[i]) for i in lead])
+        self.assertEqual([c.args['rgb'] for c in lamp], [[int(round(v * 255)) for v in NASTY[i]] for i in lead])
+        secs = [dict(start=float(i), end=float(i + 1), energy=0.5, label='verse') for i in range(20)]
+        tl = C.build_timeline(synth_beatmap(120, 20, secs), None, CFG, palette=NASTY)
+        h = [c.t for c in tl if c.dtype == 'hatch']
+        self.assertTrue(all(b - a >= 4.0 for a, b in zip(h, h[1:])) and len(h) >= 3)
+        self.assertEqual(C.validate_timeline(tl, CFG), [])
+        # a pink -> yellow move fades red on the way: lamp cuts (transition 0), the Hatch is told fade_ok=False
+        tl = C.build_timeline(synth_beatmap(120, 20, [dict(start=0, end=10, energy=0.5, label='verse'),
+                                                      dict(start=10, end=20, energy=0.5, label='verse')]),
+                              None, CFG, palette=[NASTY[0], NASTY[1]])
+        self.assertEqual([c.args['transition'] for c in tl if c.dtype == 'lamp'], [CFG['lamp']['transition_s'], 0.0])
+        self.assertEqual([c.args['fade_ok'] for c in tl if c.dtype == 'hatch'], [True, False])
+
+    def test_galaxy_drifts_toward_next_colour(self):
+        bm, tl = self.chorus_tl()
+        fr = [c for c in tl if c.dtype == 'galaxy' and c.tag == 'drift' and 8 <= c.t < 16]
+        pct = lambda c: [float(v) for v in C.OBK_FRAME.match(c.args['cmd']).groups()[:3]]
+        self.assertNotEqual(pct(fr[0]), pct(fr[-1]))
 
 
 class TestBathroomFlood(unittest.TestCase):
@@ -280,6 +402,28 @@ def arun(coro): return asyncio.run(coro)
 
 
 class TestConductorHA(unittest.TestCase):
+    def test_hatch_callback_and_palette_start(self):
+        async def go():
+            calls, acalls = [], []
+            h = Harness()
+            h.cond.on_hatch_colour = lambda rgb: calls.append(rgb)
+            self.assertTrue(await h.cond.start_song('synthetic', time.time(), palette=NASTY))
+            await asyncio.sleep(0.3)
+            best = max(NASTY, key=C.vividness)                                # the one section is a chorus
+            self.assertEqual(calls[0], list(round(v, 3) for v in best))
+            hues = {round(colorsys.rgb_to_hsv(*c)[0] * 65535) for c in NASTY}
+            sent = {p[1].args['hsbk'][0] for p in h.lifx.sent}
+            self.assertTrue(sent <= {x % 65536 for x in hues} | {(x + 1) % 65536 for x in hues} | {(x - 1) % 65536 for x in hues})
+            await h.cond.stop_song(ramp=False)
+            async def acb(rgb, fade_ok): acalls.append((rgb, fade_ok))
+            h.cond.on_hatch_colour = acb
+            await h.cond.start_song('synthetic', time.time(), (0.3, 1.0, 0.4)); await asyncio.sleep(0.3)
+            self.assertEqual(acalls[0][1], True)
+            h.ha.state['go'] = False; await asyncio.sleep(0.3); n = len(acalls)
+            await asyncio.sleep(0.3); self.assertEqual(len(acalls), n)
+            await h.cond.close()
+        arun(go())
+
     def test_go_false_cuts_everything_at_once(self):
         async def go():
             h = Harness()

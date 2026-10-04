@@ -3,7 +3,6 @@
  "lifx": {
   "port": 56700,
   "kelvin": 3500,
-  "flash_mode": "setcolor",
   "attack_s": 0.08,
   "max_brightness": 0.8,
   "min_flash_gap_s": 0.25,
