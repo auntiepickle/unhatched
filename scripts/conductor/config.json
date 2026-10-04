@@ -8,7 +8,8 @@
   "max_brightness": 0.8,
   "min_flash_gap_s": 0.25,
   "max_msgs_per_s": 12,
-  "ballad_drift_s": 6.0,
+  "ballad_crossfade_s": 10.0,
+  "jump_brightness": 0.15,
   "bulbs": [
    {"name": "flood_1", "room": "nursery", "position": "left", "ip": "192.168.1.153", "serial": "d0:73:d5:5b:37:89"},
    {"name": "flood_2", "room": "nursery", "position": "right", "ip": "192.168.1.155", "serial": "d0:73:d5:5b:32:39"},
@@ -27,6 +28,7 @@
   "min_interval_s": 0.2,
   "max_rps": 8,
   "breathe_step_s": 0.5,
+  "drift_step_s": 1.0,
   "ballad_breath_s": 7.0,
   "quiet_breath_s": 5.0,
   "requires_state": "galaxy_power"
@@ -36,7 +38,8 @@
   "brightness_range": [25, 60],
   "transition_s": 3.0
  },
- "latency_s": {"lifx": 0.05, "galaxy": 0.08, "lamp": 1.0},
+ "hatch": {"min_interval_s": 4.0},
+ "latency_s": {"lifx": 0.05, "galaxy": 0.08, "lamp": 1.0, "hatch": 0.3},
  "neutral": {"lifx_brightness": 0.35, "fade_s": 1.5, "galaxy_pct": 12.0},
  "ha": {
   "base_url": "http://192.168.1.41:8123",

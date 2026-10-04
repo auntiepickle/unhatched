@@ -21,6 +21,7 @@ def url(p):
     if p.startswith('tmp/'): return BASE + p
     return HA_LOCAL + (p if p.startswith(('themes/', 'sfx/')) else 'show/' + p)
 STOP = '/tmp/hatch-show.STOP'; TOOT = '/tmp/hatch-show.TOOT'
+NOW = '/tmp/hatch-show.NOW'     # current item (read by hatch-modes /status)
 NEXT = '/tmp/hatch-show.NEXT'   # optional: one path per line (e.g. jokes/qa/cm_01.flac), played first in its slot
 POOLS = {'song': ['themes/*.flac'],   # FLAC (the MP3 detour is reverted: the stutter was CPU starvation, fixed in rc9)
          'joke': ['jokes/duet/*.flac', 'jokes/qa/[!cf]*.flac'], 'chip': ['jokes/qa/cm_*.flac'], 'fact': ['jokes/qa/fa_*.flac'],
@@ -138,6 +139,10 @@ class Show:
         if getattr(self, '_pending_fx', None):
             await asyncio.sleep(1.6); self.c.light_command(self.E['Light'].key, effect=self._pending_fx); self._pending_fx = None
         """Play p (from offset seconds) -> 'done' | 'skip' | 'stop'"""
+        try:                                           # what's playing, for HA (hatch-modes /status "song")
+            with open(NOW + '.part', 'w') as f: json.dump({'item': p, 'song': os.path.basename(p) if p.startswith(('themes/', 'dubs/')) else None, 'ts': time.time()}, f)
+            os.replace(NOW + '.part', NOW)
+        except OSError: pass
         card = self.card_path(p)                      # the SD card copy if the card has the whole library, else stream
         if card:
             log('play', p, f'({dur(p):.1f} s) from card' + (f' at {offset:.0f} s' if offset > 0.5 else ''))

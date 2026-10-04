@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Tiny control service on the laptop so Home Assistant can switch Playtime on and off.
-  GET  /status          -> {"playtime": true|false}
+  GET  /status          -> {"playtime": true|false, "song": "<file>"|null (last song file), "item": "<path>"|null}
   POST /playtime/on     -> starts scripts/hatch-show.py (the Playtime show) if it isn't running
   POST /playtime/restart -> stop + start (picks up a new show version)
   POST /playtime/off    -> stops it (the show restores the display and effect itself)
@@ -48,7 +48,13 @@ class H(BaseHTTPRequestHandler):
         b = json.dumps(obj).encode(); self.send_response(code); self.send_header('Content-Type', 'application/json')
         self.send_header('Content-Length', str(len(b))); self.end_headers(); self.wfile.write(b)
     def do_GET(self):
-        if self.path == '/status': return self.reply(200, {'playtime': running()})
+        if self.path == '/status':
+            r = {'playtime': running(), 'song': None, 'item': None}
+            try:
+                now = json.load(open('/tmp/hatch-show.NOW'))
+                if r['playtime'] and time.time() - now.get('ts', 0) < 600: r['song'], r['item'] = now.get('song'), now.get('item')
+            except (OSError, ValueError): pass
+            return self.reply(200, r)
         self.reply(404, {'error': 'not found'})
     def do_POST(self):
         if self.path == '/playtime/on': start(); return self.reply(200, {'playtime': True})
