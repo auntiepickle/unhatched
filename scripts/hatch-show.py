@@ -34,7 +34,7 @@ SONG_THEMED = {'moana': ['Waves', 'Fish'], 'little_mermaid': ['Fish', 'Waves'], 
                'pocahontas': ['Rain', 'Waves'], 'mulan': ['Fireworks', 'Dance'], 'beauty_beast': ['Dance', 'Twinkle'],
                'peppa': ['Bunny', 'Rain'], 'zoboomafoo': ['Bunny', 'Dance'], 'tiny_chef': ['Pac-Man', 'Dance'], 'wallace': ['Snake', 'Equalizer'],
                'bunnies': ['Bunny'], 'kazoo': ['Dance', 'Equalizer'], 'beluga': ['Fish', 'Waves'], 'send_me': ['Dance', 'Equalizer'],
-               'ice_age': ['Snake', 'Twinkle'], 'slippery_fish': ['Fish', 'Waves'], 'freeze_dance': ['Dance', 'Equalizer'], 'peter_pan': ['Snake', 'Dance']}
+               'ice_age': ['Snake', 'Twinkle'], 'slippery_fish': ['Fish', 'Waves'], 'freeze_dance': ['Dance', 'Equalizer'], 'peter_pan': ['Snake', 'Dance'], 'totoro': ['Rain', 'Bunny'], 'frozen': ['Twinkle', 'Snake']}
 _dur = {}
 def dur(p):
     if p not in _dur:
