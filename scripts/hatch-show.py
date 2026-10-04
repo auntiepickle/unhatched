@@ -278,7 +278,7 @@ class Show:
         if s0 is not None and getattr(s0, 'muted', False): self.c.media_player_command(self.mp.key, command=MediaPlayerCommand.UNMUTE)
         if self.vol is not None: self.c.media_player_command(self.mp.key, volume=self.vol)
         try:
-            if os.path.exists(NEXT) and open(NEXT).read().strip():   # queued items go first, before the first song
+            if os.path.exists(NEXT) and any(l.strip() and not l.startswith('themes/') for l in open(NEXT)):   # queued speech goes first, before the first song
                 first = self.draw('joke'); self.look_speech()
                 if first and await self.play(first) == 'stop': return
             while True:
