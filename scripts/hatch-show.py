@@ -21,6 +21,8 @@ def url(p):
     if p.startswith('tmp/'): return BASE + p
     return HA_LOCAL + (p if p.startswith(('themes/', 'sfx/')) else 'show/' + p)
 STOP = '/tmp/hatch-show.STOP'; TOOT = '/tmp/hatch-show.TOOT'
+PREV = '/tmp/hatch-show.PREV'   # "previous track" request (hatch-modes /prev)
+HIST = '/tmp/hatch-show.HISTORY'  # songs heard, kept across show restarts
 NOW = '/tmp/hatch-show.NOW'     # current item (read by hatch-modes /status)
 NEXT = '/tmp/hatch-show.NEXT'   # optional: one path per line (e.g. jokes/qa/cm_01.flac), played first in its slot
 POOLS = {'song': ['themes/*.flac'],   # FLAC (the MP3 detour is reverted: the stutter was CPU starvation, fixed in rc9)
@@ -67,6 +69,7 @@ class Show:
         try: self.card_index = {l.split('\t')[0] for l in open(os.path.join(SND, 'card', 'index.txt')) if l.strip()}
         except FileNotFoundError: self.card_index = set()
         self.card_ok = False                                # set per round from the device's Card Sync Status
+        self.history, self._prev_elapsed = (open(HIST).read().split() if os.path.exists(HIST) else []), 0.0                                   # songs heard, for "previous track"
         idx = load_json('learn/index.json', [])
         self.learn = {os.path.basename(str(i.get('file', ''))): i.get('display') for i in (idx if isinstance(idx, list) else idx.get('items', []))}
     def on_state(self, s):
@@ -164,6 +167,7 @@ class Show:
             else: s = self.st.get(self.mp.key); playing = s is not None and s.state == MediaPlayerState.PLAYING
             if playing and not started:
                 started, t_start = True, time.time()
+                if not offset and p.startswith('themes/') and (not self.history or self.history[-1] != p): self.history.append(p); self.history = self.history[-50:]; open(HIST, 'w').write('\n'.join(self.history))
                 if getattr(self, 'cond', None) and p.startswith('themes/'):   # room lights follow the song's beat map (Room Theme on)
                     st = stem(p); ov = getattr(self, 'overrides', {}).get(p, {})
                     pal = None if 'colour_rgb' in ov else self.palette.get(st)        # a portal colour override wins
@@ -177,6 +181,9 @@ class Show:
                 if face != getattr(self, '_face', 'Talk'): self.c.select_command(self.E['Face'].key, face); self._face = face
             g = set(self.gestures); self.gestures.clear()
             if os.path.exists(TOOT): os.remove(TOOT); g.add('toot')        # HA's Toot button (via hatch-modes.py)
+            if os.path.exists(PREV):                    # previous track: restart this one if >5 s in, else go back
+                os.remove(PREV); self._prev_elapsed = (time.time() - t_start) if t_start else 0.0
+                stop_it(); await asyncio.sleep(0.4); log('previous'); return 'prev'
             if 'double_tap' in g: log('skip'); return 'skip'
             if 'toot' in g:                             # stop, toot, then carry on from where it was
                 at = heard()
@@ -297,6 +304,12 @@ class Show:
                     elif kind == 'learn': self.look_speech(self.learn.get(os.path.basename(p)))
                     else: self.look_speech()
                     r = await self.play(p)
+                    while r == 'prev' and self.history:      # previous track: like a CD player, by song
+                        if not p.startswith('themes/'): p = self.history[-1]           # during a joke etc: the song just heard
+                        elif self._prev_elapsed <= 5 and len(self.history) >= 2 and self.history[-1] == p:
+                            self.history.pop(); p = self.history[-1]                   # just started: the song before
+                        kind = 'song'; self.look_song(p)                                # (>5 s in: restart this song)
+                        r = await self.play(p)
                     if r == 'stop': return
                     if r == 'skip' and kind == 'song': break
         finally:
@@ -311,7 +324,8 @@ async def main():
     ap.add_argument('--preview', type=float, default=0, help='testing: play only the first N seconds of each item')
     ap.add_argument('--scene', choices=['cleanup', 'dressed'], help='run a task-helper scene once instead of the show')
     a = ap.parse_args()
-    if os.path.exists(STOP): os.remove(STOP)
+    for f in (STOP, PREV):
+        if os.path.exists(f): os.remove(f)
     key = re.search(r'^api_encryption_key:\s*"?([^"\n]+)"?', open(os.path.join(REPO, 'secrets.yaml')).read(), re.M).group(1)
     async def connect():
         for attempt in range(30):                       # the Hatch may be rebooting or briefly off the network

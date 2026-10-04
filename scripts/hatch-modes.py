@@ -5,6 +5,7 @@
   POST /playtime/restart -> stop + start (picks up a new show version)
   POST /playtime/off    -> stops it (the show restores the display and effect itself)
   POST /scene/<cleanup|dressed> -> stops Playtime and runs a task-helper scene once (ISSUES #26)
+  POST /prev            -> {"handled": true} if the show is running (restart the song if >5 s in, else the previous one)
   POST /toot            -> {"handled": true} if the show is running: it stops, toots, then carries on;
                            {"handled": false} otherwise, so HA does its own toot
 Run: scripts/hatch-modes.py [--port 8098] [--volume 0.9]. LAN only; no other actions are exposed."""
@@ -68,6 +69,9 @@ class H(BaseHTTPRequestHandler):
             proc = subprocess.Popen([sys.executable, os.path.join(HERE, 'hatch-show.py'), *(['--volume', '0.05'] if os.path.exists('/tmp/hatch-quiet') else []), '--scene', self.path.rsplit('/', 1)[1]],
                                     stdout=log, stderr=log, cwd=os.path.join(HERE, '..'))
             return self.reply(200, {'scene': self.path.rsplit('/', 1)[1]})
+        if self.path == '/prev':                     # previous track in the running show
+            if running(): open('/tmp/hatch-show.PREV', 'w').close(); return self.reply(200, {'handled': True})
+            return self.reply(200, {'handled': False})
         if self.path == '/toot':
             if running(): open(TOOT, 'w').close(); return self.reply(200, {'handled': True})
             return self.reply(200, {'handled': False})
