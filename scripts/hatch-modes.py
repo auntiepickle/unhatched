@@ -2,6 +2,7 @@
 """Tiny control service on the laptop so Home Assistant can switch Playtime on and off.
   GET  /status          -> {"playtime": true|false}
   POST /playtime/on     -> starts scripts/hatch-show.py (the Playtime show) if it isn't running
+  POST /playtime/restart -> stop + start (picks up a new show version)
   POST /playtime/off    -> stops it (the show restores the display and effect itself)
   POST /scene/<cleanup|dressed> -> stops Playtime and runs a task-helper scene once (ISSUES #26)
   POST /toot            -> {"handled": true} if the show is running: it stops, toots, then carries on;
@@ -18,12 +19,21 @@ def running():
     if proc is not None and proc.poll() is None: return True
     # also count a show started by hand (pgrep on the script name; this file's own name doesn't match)
     return subprocess.run(['pgrep', '-f', 'scripts/hatch-show.py'], capture_output=True).returncode == 0
+def show_pids():
+    out = subprocess.run(['ps', '-eo', 'pid,args'], capture_output=True, text=True).stdout.splitlines()
+    return [int(l.split()[0]) for l in out if 'scripts/hatch-show.py' in l and 'python' in l and str(os.getpid()) != l.split()[0]]
 def start():
     global proc
-    for _ in range(50):                       # a show that was just told to stop may need a few seconds
-        if not (running() and os.path.exists(STOP)): break
+    # A show that was just told to stop needs a few seconds to restore the display and disconnect: wait for it,
+    # and if it hangs, end it, so a stop followed by a start never leaves Playtime off.
+    for _ in range(100):
+        if not show_pids(): break
+        if not os.path.exists(STOP): return            # a show is running and nobody asked it to stop: nothing to do
         time.sleep(0.2)
-    if running(): return
+    for pid in show_pids():
+        try: os.kill(pid, 15)
+        except ProcessLookupError: pass
+    time.sleep(0.5)
     if os.path.exists(STOP): os.remove(STOP)
     log = open('/tmp/hatch-show.log', 'a')
     proc = subprocess.Popen([sys.executable, os.path.join(HERE, 'hatch-show.py'), '--volume', A.volume], stdout=log, stderr=log,
@@ -42,6 +52,7 @@ class H(BaseHTTPRequestHandler):
         self.reply(404, {'error': 'not found'})
     def do_POST(self):
         if self.path == '/playtime/on': start(); return self.reply(200, {'playtime': True})
+        if self.path == '/playtime/restart': stop(); open(STOP, 'w').close(); start(); return self.reply(200, {'playtime': True})
         if self.path == '/playtime/off': stop(); return self.reply(200, {'playtime': running()})
         if self.path in ('/scene/cleanup', '/scene/dressed'):
             stop()
