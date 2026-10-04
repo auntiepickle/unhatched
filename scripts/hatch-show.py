@@ -12,7 +12,7 @@ Runs on the laptop and streams from the laptop's file server (python3 -m http.se
   display, so the light and the mouth move with the voice. Phonics: the letter/word on the display (Text).
 - Touch-ring gestures: double tap = skip, hold = pause / hold again = resume. Connect button = a toot.
 - Ends when a card sound is chosen or the stream is stopped from outside (HA / app); restores display and effect."""
-import argparse, asyncio, glob, json, os, random, re, subprocess, time, urllib.request
+import argparse, asyncio, glob, json, os, random, re, subprocess, sys, time, urllib.request
 from aioesphomeapi import APIClient, APIConnectionError, MediaPlayerCommand, MediaPlayerState
 REPO = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); SND = os.path.join(REPO, 'extracted', 'sounds')
 BASE = 'http://192.168.1.46:8099/';   # laptop: only for the toot-resume temp file now
@@ -128,6 +128,13 @@ class Show:
         if ok != self.card_ok: log('playing from the SD card' if ok else f'streaming (card: {st or "unknown"})')
         self.card_ok = ok
     async def play(self, p, offset=0.0):
+        try:
+            return await self._play(p, offset)
+        finally:
+            if getattr(self, 'cond', None) and p.startswith('themes/'):
+                try: await self.cond.stop_song()
+                except Exception as e: log(f'conductor stop: {e}')
+    async def _play(self, p, offset=0.0):
         if getattr(self, '_pending_fx', None):
             await asyncio.sleep(1.6); self.c.light_command(self.E['Light'].key, effect=self._pending_fx); self._pending_fx = None
         """Play p (from offset seconds) -> 'done' | 'skip' | 'stop'"""
@@ -149,7 +156,12 @@ class Show:
             await asyncio.sleep(0.2)
             if card: playing = bool(self.state('SD Sound Playing'))
             else: s = self.st.get(self.mp.key); playing = s is not None and s.state == MediaPlayerState.PLAYING
-            if playing and not started: started, t_start = True, time.time()
+            if playing and not started:
+                started, t_start = True, time.time()
+                if getattr(self, 'cond', None) and p.startswith('themes/'):   # room lights follow the song's beat map (Room Theme on)
+                    rgb = self.colour.get(stem(p)); rgb = rgb if isinstance(rgb, (list, tuple)) else None
+                    try: await self.cond.start_song(stem(p), t_start + (0.3 if card else 1.0) - offset, rgb)
+                    except Exception as e: log(f'conductor start: {e}')
             if started and 'Face' in self.E and not offset:   # the Talk face reacts to the joke: surprised, happy, wink
                 el = time.time() - t_start; punch = self.cues.get(p, {}).get('punch') or self.cues.get(p, {}).get('answer')
                 face = 'Talk'
@@ -303,6 +315,14 @@ async def main():
         raise SystemExit('Hatch unreachable for 2.5 min, giving up')
     c = await connect()
     ents, _ = await c.list_entities_services(); show = Show(c, ents, a.volume, a.preview)
+    show.cond = None
+    if not a.scene and not a.preview:                  # beat-synced room lights (scripts/conductor); optional
+        try:
+            sys.path.insert(0, os.path.join(REPO, 'scripts', 'conductor')); from conductor import Conductor
+            show.cond = Conductor(config_path=os.path.join(REPO, 'scripts', 'conductor', 'config.json'), live=True)
+            log('conductor ready (acts only while Room Theme is on)')
+        except Exception as e:
+            log(f'conductor unavailable: {e}')
     c.subscribe_states(show.on_state); await asyncio.sleep(1.5); show.gestures.clear()
     if a.scene:
         try: await show.scene(a.scene)
@@ -318,6 +338,9 @@ async def main():
             except Exception: pass
             c = await connect(); show.c = c
             c.subscribe_states(show.on_state); await asyncio.sleep(1.5); show.gestures.clear()
+    if show.cond:
+        try: await show.cond.close()
+        except Exception: pass
     try: await c.disconnect()
     except Exception: pass
 

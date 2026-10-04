@@ -148,12 +148,17 @@ def galaxy_pct(rgb, level_pct, gcfg):
     """Colour at a brightness (max channel = level %), never red, visible floors applied, capped."""
     rgb = desat_red(rgb)
     m = max(rgb) or 1.0
-    out = []
-    for c, floor in zip(rgb, gcfg['floor_pct']):
-        v = min(gcfg['cap_pct'], c / m * level_pct)
-        if v > 0 and v < floor: v = floor if v >= floor / 2 else 0.0
-        out.append(round(v, 2))
-    return tuple(out)
+    while True:
+        out = []
+        for c, floor in zip(rgb, gcfg['floor_pct']):
+            v = min(gcfg['cap_pct'], c / m * level_pct)
+            if v > 0 and v < floor: v = floor if v >= floor / 2 else 0.0
+            out.append(round(v, 2))
+        mx = max(out)
+        # very dim colours get distorted by the visible floors; brighten until the mix is not reddish
+        if mx == 0 or not is_red(tuple(v / mx for v in out)) or level_pct >= gcfg['cap_pct']:
+            return tuple(out)
+        level_pct = min(gcfg['cap_pct'], level_pct * 1.25)
 
 # ============================================================== timeline
 @dataclass(order=True)
@@ -334,8 +339,7 @@ def enforce_lifx_limits(tl, cfg):
                 continue
             w.append(c.t)
         out.append(c)
-    return [c for c in out if not (c.dtype == 'lifx' and c.tag == 'decay' and c.args.get('fid') in drop_f
-                                   and not any(o is not c and o.args.get('fid') == c.args['fid'] for o in out))]
+    return out
 
 def neutral_timeline(colour_rgb, cfg, bulbs=None):
     """Stop: fade the floods to plain B and the galaxy to a calm B (HA restores Room Theme after 'stop')."""
@@ -619,7 +623,10 @@ class Conductor:
             if self.out and not self.live: self.out(c, now, None)
             t = asyncio.get_running_loop().create_task(self.ha.post(dict(action='lamp', **c.args)))
             self._loops.append(t); return
-        self.tx[c.dtype].send(c, now)
+        try:
+            self.tx[c.dtype].send(c, now)
+        except (ValueError, OSError) as e:          # a refused (unsafe) or failed command never stops the song
+            self._log(f'{c.device}: not sent ({e})')
 
     # ---------------- HA session
     async def _fetch(self):
