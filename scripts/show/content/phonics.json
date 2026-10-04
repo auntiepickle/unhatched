@@ -1,5 +1,5 @@
 {
- "_about": "Phonics intermissions for the nursery Hatch (she is learning to read). Rendered by scripts/show/build.py --only phonics to extracted/sounds/learn/<id>.flac plus learn/index.json (display = what the 4-digit display shows while it plays). [text](/ipa/) is a Kokoro (misaki) pronunciation override; for other voices only 'text' is sent. Each piece should run 10-25 s.",
+ "_about": "Phonics intermissions for the nursery Hatch (she is learning to read). Rendered by scripts/show/build.py --only phonics to extracted/sounds/learn/<id>.flac plus learn/index.json (display = what the 4-digit display shows while it plays). [text](/ipa/) is a Kokoro (misaki) pronunciation override; for other voices only 'text' is sent. Each piece should run 10-25 s. Letter names carry explicit misaki phonemes (bare \"C.\" was read badly; Chris 10-04: \"the TTS spelling is bad\").",
  "sounds": {
   "A": {
    "say": "aa",
@@ -164,7 +164,7 @@
    "segments": [
     {
      "role": "teacher",
-     "text": "What sound does the letter B make?"
+     "text": "What sound does the letter [B](/bˈi/) make?"
     },
     {
      "pause": 2.5
@@ -178,7 +178,7 @@
     },
     {
      "role": "teacher",
-     "text": "B says [buh](/bˈʌ/). [buh](/bˈʌ/), bunny!"
+     "text": "[B](/bˈi/) says [buh](/bˈʌ/). [buh](/bˈʌ/), bunny!"
     },
     {
      "pause": 0.6
@@ -205,7 +205,7 @@
    "segments": [
     {
      "role": "teacher",
-     "text": "What sound does the letter C make?"
+     "text": "What sound does the letter [C](/sˈi/) make?"
     },
     {
      "pause": 2.5
@@ -219,7 +219,7 @@
     },
     {
      "role": "teacher",
-     "text": "C says [kuh](/kˈʌ/). [kuh](/kˈʌ/), cat!"
+     "text": "[C](/sˈi/) says [kuh](/kˈʌ/). [kuh](/kˈʌ/), cat!"
     },
     {
      "pause": 0.6
@@ -246,7 +246,7 @@
    "segments": [
     {
      "role": "teacher",
-     "text": "What sound does the letter D make?"
+     "text": "What sound does the letter [D](/dˈi/) make?"
     },
     {
      "pause": 2.5
@@ -260,7 +260,7 @@
     },
     {
      "role": "teacher",
-     "text": "D says [duh](/dˈʌ/). [duh](/dˈʌ/), dog!"
+     "text": "[D](/dˈi/) says [duh](/dˈʌ/). [duh](/dˈʌ/), dog!"
     },
     {
      "pause": 0.6
@@ -287,7 +287,7 @@
    "segments": [
     {
      "role": "teacher",
-     "text": "What sound does the letter E make?"
+     "text": "What sound does the letter [E](/ˈi/) make?"
     },
     {
      "pause": 2.5
@@ -301,7 +301,7 @@
     },
     {
      "role": "teacher",
-     "text": "E says [eh](/ˈɛ/). [eh](/ˈɛ/), egg!"
+     "text": "[E](/ˈi/) says [eh](/ˈɛ/). [eh](/ˈɛ/), egg!"
     },
     {
      "pause": 0.6
@@ -328,7 +328,7 @@
    "segments": [
     {
      "role": "teacher",
-     "text": "What sound does the letter F make?"
+     "text": "What sound does the letter [F](/ˈɛf/) make?"
     },
     {
      "pause": 2.5
@@ -342,7 +342,7 @@
     },
     {
      "role": "teacher",
-     "text": "F says [fuh](/fˈʌ/). [fuh](/fˈʌ/), fish!"
+     "text": "[F](/ˈɛf/) says [fuh](/fˈʌ/). [fuh](/fˈʌ/), fish!"
     },
     {
      "pause": 0.6
@@ -369,7 +369,7 @@
    "segments": [
     {
      "role": "teacher",
-     "text": "What sound does the letter G make?"
+     "text": "What sound does the letter [G](/ʤˈi/) make?"
     },
     {
      "pause": 2.5
@@ -383,7 +383,7 @@
     },
     {
      "role": "teacher",
-     "text": "G says [guh](/ɡˈʌ/). [guh](/ɡˈʌ/), goat!"
+     "text": "[G](/ʤˈi/) says [guh](/ɡˈʌ/). [guh](/ɡˈʌ/), goat!"
     },
     {
      "pause": 0.6
@@ -410,7 +410,7 @@
    "segments": [
     {
      "role": "teacher",
-     "text": "What sound does the letter H make?"
+     "text": "What sound does the letter [H](/ˈAʧ/) make?"
     },
     {
      "pause": 2.5
@@ -424,7 +424,7 @@
     },
     {
      "role": "teacher",
-     "text": "H says [huh](/hˈʌ/). [huh](/hˈʌ/), hat!"
+     "text": "[H](/ˈAʧ/) says [huh](/hˈʌ/). [huh](/hˈʌ/), hat!"
     },
     {
      "pause": 0.6
@@ -492,7 +492,7 @@
    "segments": [
     {
      "role": "teacher",
-     "text": "What sound does the letter J make?"
+     "text": "What sound does the letter [J](/ʤˈA/) make?"
     },
     {
      "pause": 2.5
@@ -506,7 +506,7 @@
     },
     {
      "role": "teacher",
-     "text": "J says [juh](/ʤˈʌ/). [juh](/ʤˈʌ/), jellyfish!"
+     "text": "[J](/ʤˈA/) says [juh](/ʤˈʌ/). [juh](/ʤˈʌ/), jellyfish!"
     },
     {
      "pause": 0.6
@@ -533,7 +533,7 @@
    "segments": [
     {
      "role": "teacher",
-     "text": "What sound does the letter K make?"
+     "text": "What sound does the letter [K](/kˈA/) make?"
     },
     {
      "pause": 2.5
@@ -547,7 +547,7 @@
     },
     {
      "role": "teacher",
-     "text": "K says [kuh](/kˈʌ/). [kuh](/kˈʌ/), kite!"
+     "text": "[K](/kˈA/) says [kuh](/kˈʌ/). [kuh](/kˈʌ/), kite!"
     },
     {
      "pause": 0.6
@@ -574,7 +574,7 @@
    "segments": [
     {
      "role": "teacher",
-     "text": "What sound does the letter L make?"
+     "text": "What sound does the letter [L](/ˈɛl/) make?"
     },
     {
      "pause": 2.5
@@ -588,7 +588,7 @@
     },
     {
      "role": "teacher",
-     "text": "L says [luh](/lˈʌ/). [luh](/lˈʌ/), lion!"
+     "text": "[L](/ˈɛl/) says [luh](/lˈʌ/). [luh](/lˈʌ/), lion!"
     },
     {
      "pause": 0.6
@@ -615,7 +615,7 @@
    "segments": [
     {
      "role": "teacher",
-     "text": "What sound does the letter M make?"
+     "text": "What sound does the letter [M](/ˈɛm/) make?"
     },
     {
      "pause": 2.5
@@ -629,7 +629,7 @@
     },
     {
      "role": "teacher",
-     "text": "M says [muh](/mˈʌ/). [muh](/mˈʌ/), moon!"
+     "text": "[M](/ˈɛm/) says [muh](/mˈʌ/). [muh](/mˈʌ/), moon!"
     },
     {
      "pause": 0.6
@@ -656,7 +656,7 @@
    "segments": [
     {
      "role": "teacher",
-     "text": "What sound does the letter N make?"
+     "text": "What sound does the letter [N](/ˈɛn/) make?"
     },
     {
      "pause": 2.5
@@ -670,7 +670,7 @@
     },
     {
      "role": "teacher",
-     "text": "N says [nuh](/nˈʌ/). [nuh](/nˈʌ/), nest!"
+     "text": "[N](/ˈɛn/) says [nuh](/nˈʌ/). [nuh](/nˈʌ/), nest!"
     },
     {
      "pause": 0.6
@@ -697,7 +697,7 @@
    "segments": [
     {
      "role": "teacher",
-     "text": "What sound does the letter O make?"
+     "text": "What sound does the letter [O](/ˈO/) make?"
     },
     {
      "pause": 2.5
@@ -711,7 +711,7 @@
     },
     {
      "role": "teacher",
-     "text": "O says [ah](/ˈɑ/). [ah](/ˈɑ/), octopus!"
+     "text": "[O](/ˈO/) says [ah](/ˈɑ/). [ah](/ˈɑ/), octopus!"
     },
     {
      "pause": 0.6
@@ -738,7 +738,7 @@
    "segments": [
     {
      "role": "teacher",
-     "text": "What sound does the letter P make?"
+     "text": "What sound does the letter [P](/pˈi/) make?"
     },
     {
      "pause": 2.5
@@ -752,7 +752,7 @@
     },
     {
      "role": "teacher",
-     "text": "P says [puh](/pˈʌ/). [puh](/pˈʌ/), pig!"
+     "text": "[P](/pˈi/) says [puh](/pˈʌ/). [puh](/pˈʌ/), pig!"
     },
     {
      "pause": 0.6
@@ -779,7 +779,7 @@
    "segments": [
     {
      "role": "teacher",
-     "text": "What sound does the letter Q make?"
+     "text": "What sound does the letter [Q](/kjˈu/) make?"
     },
     {
      "pause": 2.5
@@ -793,7 +793,7 @@
     },
     {
      "role": "teacher",
-     "text": "Q says [kwuh](/kwˈʌ/). [kwuh](/kwˈʌ/), queen!"
+     "text": "[Q](/kjˈu/) says [kwuh](/kwˈʌ/). [kwuh](/kwˈʌ/), queen!"
     },
     {
      "pause": 0.6
@@ -820,7 +820,7 @@
    "segments": [
     {
      "role": "teacher",
-     "text": "What sound does the letter R make?"
+     "text": "What sound does the letter [R](/ˈɑɹ/) make?"
     },
     {
      "pause": 2.5
@@ -834,7 +834,7 @@
     },
     {
      "role": "teacher",
-     "text": "R says [ruh](/ɹˈʌ/). [ruh](/ɹˈʌ/), rabbit!"
+     "text": "[R](/ˈɑɹ/) says [ruh](/ɹˈʌ/). [ruh](/ɹˈʌ/), rabbit!"
     },
     {
      "pause": 0.6
@@ -861,7 +861,7 @@
    "segments": [
     {
      "role": "teacher",
-     "text": "What sound does the letter S make?"
+     "text": "What sound does the letter [S](/ˈɛs/) make?"
     },
     {
      "pause": 2.5
@@ -875,7 +875,7 @@
     },
     {
      "role": "teacher",
-     "text": "S says [suh](/sˈʌ/). [suh](/sˈʌ/), sun!"
+     "text": "[S](/ˈɛs/) says [suh](/sˈʌ/). [suh](/sˈʌ/), sun!"
     },
     {
      "pause": 0.6
@@ -902,7 +902,7 @@
    "segments": [
     {
      "role": "teacher",
-     "text": "What sound does the letter T make?"
+     "text": "What sound does the letter [T](/tˈi/) make?"
     },
     {
      "pause": 2.5
@@ -916,7 +916,7 @@
     },
     {
      "role": "teacher",
-     "text": "T says [tuh](/tˈʌ/). [tuh](/tˈʌ/), turtle!"
+     "text": "[T](/tˈi/) says [tuh](/tˈʌ/). [tuh](/tˈʌ/), turtle!"
     },
     {
      "pause": 0.6
@@ -943,7 +943,7 @@
    "segments": [
     {
      "role": "teacher",
-     "text": "What sound does the letter U make?"
+     "text": "What sound does the letter [U](/jˈu/) make?"
     },
     {
      "pause": 2.5
@@ -957,7 +957,7 @@
     },
     {
      "role": "teacher",
-     "text": "U says [uh](/ˈʌ/). [uh](/ˈʌ/), umbrella!"
+     "text": "[U](/jˈu/) says [uh](/ˈʌ/). [uh](/ˈʌ/), umbrella!"
     },
     {
      "pause": 0.6
@@ -984,7 +984,7 @@
    "segments": [
     {
      "role": "teacher",
-     "text": "What sound does the letter V make?"
+     "text": "What sound does the letter [V](/vˈi/) make?"
     },
     {
      "pause": 2.5
@@ -998,7 +998,7 @@
     },
     {
      "role": "teacher",
-     "text": "V says [vuh](/vˈʌ/). [vuh](/vˈʌ/), van!"
+     "text": "[V](/vˈi/) says [vuh](/vˈʌ/). [vuh](/vˈʌ/), van!"
     },
     {
      "pause": 0.6
@@ -1025,7 +1025,7 @@
    "segments": [
     {
      "role": "teacher",
-     "text": "What sound does the letter W make?"
+     "text": "What sound does the letter [W](/dˈʌbᵊljˌu/) make?"
     },
     {
      "pause": 2.5
@@ -1039,7 +1039,7 @@
     },
     {
      "role": "teacher",
-     "text": "W says [wuh](/wˈʌ/). [wuh](/wˈʌ/), wagon!"
+     "text": "[W](/dˈʌbᵊljˌu/) says [wuh](/wˈʌ/). [wuh](/wˈʌ/), wagon!"
     },
     {
      "pause": 0.6
@@ -1066,14 +1066,14 @@
    "segments": [
     {
      "role": "teacher",
-     "text": "What sound does the letter X make?"
+     "text": "What sound does the letter [X](/ˈɛks/) make?"
     },
     {
      "pause": 2.5
     },
     {
      "role": "teacher",
-     "text": "[ks](/ks/)! X says [ks](/ks/), like the end of fox!"
+     "text": "[ks](/ks/)! [X](/ˈɛks/) says [ks](/ks/), like the end of fox!"
     },
     {
      "pause": 0.5
@@ -1107,7 +1107,7 @@
    "segments": [
     {
      "role": "teacher",
-     "text": "What sound does the letter Y make?"
+     "text": "What sound does the letter [Y](/wˈI/) make?"
     },
     {
      "pause": 2.5
@@ -1121,7 +1121,7 @@
     },
     {
      "role": "teacher",
-     "text": "Y says [yuh](/jˈʌ/). [yuh](/jˈʌ/), yo-yo!"
+     "text": "[Y](/wˈI/) says [yuh](/jˈʌ/). [yuh](/jˈʌ/), yo-yo!"
     },
     {
      "pause": 0.6
@@ -1148,7 +1148,7 @@
    "segments": [
     {
      "role": "teacher",
-     "text": "What sound does the letter Z make?"
+     "text": "What sound does the letter [Z](/zˈi/) make?"
     },
     {
      "pause": 2.5
@@ -1162,7 +1162,7 @@
     },
     {
      "role": "teacher",
-     "text": "Z says [zuh](/zˈʌ/). [zuh](/zˈʌ/), zebra!"
+     "text": "[Z](/zˈi/) says [zuh](/zˈʌ/). [zuh](/zˈʌ/), zebra!"
     },
     {
      "pause": 0.6
@@ -1195,42 +1195,14 @@
     },
     {
      "role": "teacher",
-     "text": "C."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "A."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "T."
+     "text": "[C](/sˈi/)... [A](/ˈA/)... [T](/tˈi/)..."
     },
     {
      "pause": 0.9
     },
     {
      "role": "teacher",
-     "text": "[kuh](/kˈʌ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[aa](/ˈæ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[tuh](/tˈʌ/)."
+     "text": "[kuh](/kˈʌ/)... [aa](/ˈæ/)... [tuh](/tˈʌ/)..."
     },
     {
      "pause": 0.9
@@ -1270,42 +1242,14 @@
     },
     {
      "role": "teacher",
-     "text": "D."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "O."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "G."
+     "text": "[D](/dˈi/)... [O](/ˈO/)... [G](/ʤˈi/)..."
     },
     {
      "pause": 0.9
     },
     {
      "role": "teacher",
-     "text": "[duh](/dˈʌ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[ah](/ˈɑ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[guh](/ɡˈʌ/)."
+     "text": "[duh](/dˈʌ/)... [ah](/ˈɑ/)... [guh](/ɡˈʌ/)..."
     },
     {
      "pause": 0.9
@@ -1345,42 +1289,14 @@
     },
     {
      "role": "teacher",
-     "text": "S."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "U."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "N."
+     "text": "[S](/ˈɛs/)... [U](/jˈu/)... [N](/ˈɛn/)..."
     },
     {
      "pause": 0.9
     },
     {
      "role": "teacher",
-     "text": "[suh](/sˈʌ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[uh](/ˈʌ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[nuh](/nˈʌ/)."
+     "text": "[suh](/sˈʌ/)... [uh](/ˈʌ/)... [nuh](/nˈʌ/)..."
     },
     {
      "pause": 0.9
@@ -1420,42 +1336,14 @@
     },
     {
      "role": "teacher",
-     "text": "P."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "I."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "G."
+     "text": "[P](/pˈi/)... [I](/ˈI/)... [G](/ʤˈi/)..."
     },
     {
      "pause": 0.9
     },
     {
      "role": "teacher",
-     "text": "[puh](/pˈʌ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[ih](/ˈɪ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[guh](/ɡˈʌ/)."
+     "text": "[puh](/pˈʌ/)... [ih](/ˈɪ/)... [guh](/ɡˈʌ/)..."
     },
     {
      "pause": 0.9
@@ -1495,42 +1383,14 @@
     },
     {
      "role": "teacher",
-     "text": "H."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "A."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "T."
+     "text": "[H](/ˈAʧ/)... [A](/ˈA/)... [T](/tˈi/)..."
     },
     {
      "pause": 0.9
     },
     {
      "role": "teacher",
-     "text": "[huh](/hˈʌ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[aa](/ˈæ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[tuh](/tˈʌ/)."
+     "text": "[huh](/hˈʌ/)... [aa](/ˈæ/)... [tuh](/tˈʌ/)..."
     },
     {
      "pause": 0.9
@@ -1570,42 +1430,14 @@
     },
     {
      "role": "teacher",
-     "text": "B."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "E."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "D."
+     "text": "[B](/bˈi/)... [E](/ˈi/)... [D](/dˈi/)..."
     },
     {
      "pause": 0.9
     },
     {
      "role": "teacher",
-     "text": "[buh](/bˈʌ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[eh](/ˈɛ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[duh](/dˈʌ/)."
+     "text": "[buh](/bˈʌ/)... [eh](/ˈɛ/)... [duh](/dˈʌ/)..."
     },
     {
      "pause": 0.9
@@ -1645,42 +1477,14 @@
     },
     {
      "role": "teacher",
-     "text": "C."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "U."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "P."
+     "text": "[C](/sˈi/)... [U](/jˈu/)... [P](/pˈi/)..."
     },
     {
      "pause": 0.9
     },
     {
      "role": "teacher",
-     "text": "[kuh](/kˈʌ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[uh](/ˈʌ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[puh](/pˈʌ/)."
+     "text": "[kuh](/kˈʌ/)... [uh](/ˈʌ/)... [puh](/pˈʌ/)..."
     },
     {
      "pause": 0.9
@@ -1720,42 +1524,14 @@
     },
     {
      "role": "teacher",
-     "text": "B."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "U."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "S."
+     "text": "[B](/bˈi/)... [U](/jˈu/)... [S](/ˈɛs/)..."
     },
     {
      "pause": 0.9
     },
     {
      "role": "teacher",
-     "text": "[buh](/bˈʌ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[uh](/ˈʌ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[suh](/sˈʌ/)."
+     "text": "[buh](/bˈʌ/)... [uh](/ˈʌ/)... [suh](/sˈʌ/)..."
     },
     {
      "pause": 0.9
@@ -1795,42 +1571,14 @@
     },
     {
      "role": "teacher",
-     "text": "F."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "O."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "X."
+     "text": "[F](/ˈɛf/)... [O](/ˈO/)... [X](/ˈɛks/)..."
     },
     {
      "pause": 0.9
     },
     {
      "role": "teacher",
-     "text": "[fuh](/fˈʌ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[ah](/ˈɑ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[ks](/ks/)."
+     "text": "[fuh](/fˈʌ/)... [ah](/ˈɑ/)... [ks](/ks/)..."
     },
     {
      "pause": 0.9
@@ -1870,42 +1618,14 @@
     },
     {
      "role": "teacher",
-     "text": "H."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "E."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "N."
+     "text": "[H](/ˈAʧ/)... [E](/ˈi/)... [N](/ˈɛn/)..."
     },
     {
      "pause": 0.9
     },
     {
      "role": "teacher",
-     "text": "[huh](/hˈʌ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[eh](/ˈɛ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[nuh](/nˈʌ/)."
+     "text": "[huh](/hˈʌ/)... [eh](/ˈɛ/)... [nuh](/nˈʌ/)..."
     },
     {
      "pause": 0.9
@@ -1945,42 +1665,14 @@
     },
     {
      "role": "teacher",
-     "text": "B."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "A."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "T."
+     "text": "[B](/bˈi/)... [A](/ˈA/)... [T](/tˈi/)..."
     },
     {
      "pause": 0.9
     },
     {
      "role": "teacher",
-     "text": "[buh](/bˈʌ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[aa](/ˈæ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[tuh](/tˈʌ/)."
+     "text": "[buh](/bˈʌ/)... [aa](/ˈæ/)... [tuh](/tˈʌ/)..."
     },
     {
      "pause": 0.9
@@ -2020,42 +1712,14 @@
     },
     {
      "role": "teacher",
-     "text": "M."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "O."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "P."
+     "text": "[M](/ˈɛm/)... [O](/ˈO/)... [P](/pˈi/)..."
     },
     {
      "pause": 0.9
     },
     {
      "role": "teacher",
-     "text": "[muh](/mˈʌ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[ah](/ˈɑ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[puh](/pˈʌ/)."
+     "text": "[muh](/mˈʌ/)... [ah](/ˈɑ/)... [puh](/pˈʌ/)..."
     },
     {
      "pause": 0.9
@@ -2095,42 +1759,14 @@
     },
     {
      "role": "teacher",
-     "text": "P."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "A."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "N."
+     "text": "[P](/pˈi/)... [A](/ˈA/)... [N](/ˈɛn/)..."
     },
     {
      "pause": 0.9
     },
     {
      "role": "teacher",
-     "text": "[puh](/pˈʌ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[aa](/ˈæ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[nuh](/nˈʌ/)."
+     "text": "[puh](/pˈʌ/)... [aa](/ˈæ/)... [nuh](/nˈʌ/)..."
     },
     {
      "pause": 0.9
@@ -2170,42 +1806,14 @@
     },
     {
      "role": "teacher",
-     "text": "J."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "A."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "M."
+     "text": "[J](/ʤˈA/)... [A](/ˈA/)... [M](/ˈɛm/)..."
     },
     {
      "pause": 0.9
     },
     {
      "role": "teacher",
-     "text": "[juh](/ʤˈʌ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[aa](/ˈæ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[muh](/mˈʌ/)."
+     "text": "[juh](/ʤˈʌ/)... [aa](/ˈæ/)... [muh](/mˈʌ/)..."
     },
     {
      "pause": 0.9
@@ -2245,42 +1853,14 @@
     },
     {
      "role": "teacher",
-     "text": "N."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "E."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "T."
+     "text": "[N](/ˈɛn/)... [E](/ˈi/)... [T](/tˈi/)..."
     },
     {
      "pause": 0.9
     },
     {
      "role": "teacher",
-     "text": "[nuh](/nˈʌ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[eh](/ˈɛ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[tuh](/tˈʌ/)."
+     "text": "[nuh](/nˈʌ/)... [eh](/ˈɛ/)... [tuh](/tˈʌ/)..."
     },
     {
      "pause": 0.9
@@ -2320,42 +1900,14 @@
     },
     {
      "role": "teacher",
-     "text": "P."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "E."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "N."
+     "text": "[P](/pˈi/)... [E](/ˈi/)... [N](/ˈɛn/)..."
     },
     {
      "pause": 0.9
     },
     {
      "role": "teacher",
-     "text": "[puh](/pˈʌ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[eh](/ˈɛ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[nuh](/nˈʌ/)."
+     "text": "[puh](/pˈʌ/)... [eh](/ˈɛ/)... [nuh](/nˈʌ/)..."
     },
     {
      "pause": 0.9
@@ -2395,42 +1947,14 @@
     },
     {
      "role": "teacher",
-     "text": "M."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "A."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "P."
+     "text": "[M](/ˈɛm/)... [A](/ˈA/)... [P](/pˈi/)..."
     },
     {
      "pause": 0.9
     },
     {
      "role": "teacher",
-     "text": "[muh](/mˈʌ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[aa](/ˈæ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[puh](/pˈʌ/)."
+     "text": "[muh](/mˈʌ/)... [aa](/ˈæ/)... [puh](/pˈʌ/)..."
     },
     {
      "pause": 0.9
@@ -2470,42 +1994,14 @@
     },
     {
      "role": "teacher",
-     "text": "B."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "U."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "G."
+     "text": "[B](/bˈi/)... [U](/jˈu/)... [G](/ʤˈi/)..."
     },
     {
      "pause": 0.9
     },
     {
      "role": "teacher",
-     "text": "[buh](/bˈʌ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[uh](/ˈʌ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[guh](/ɡˈʌ/)."
+     "text": "[buh](/bˈʌ/)... [uh](/ˈʌ/)... [guh](/ɡˈʌ/)..."
     },
     {
      "pause": 0.9
@@ -2545,42 +2041,14 @@
     },
     {
      "role": "teacher",
-     "text": "R."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "U."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "G."
+     "text": "[R](/ˈɑɹ/)... [U](/jˈu/)... [G](/ʤˈi/)..."
     },
     {
      "pause": 0.9
     },
     {
      "role": "teacher",
-     "text": "[ruh](/ɹˈʌ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[uh](/ˈʌ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[guh](/ɡˈʌ/)."
+     "text": "[ruh](/ɹˈʌ/)... [uh](/ˈʌ/)... [guh](/ɡˈʌ/)..."
     },
     {
      "pause": 0.9
@@ -2620,42 +2088,14 @@
     },
     {
      "role": "teacher",
-     "text": "F."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "A."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "N."
+     "text": "[F](/ˈɛf/)... [A](/ˈA/)... [N](/ˈɛn/)..."
     },
     {
      "pause": 0.9
     },
     {
      "role": "teacher",
-     "text": "[fuh](/fˈʌ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[aa](/ˈæ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[nuh](/nˈʌ/)."
+     "text": "[fuh](/fˈʌ/)... [aa](/ˈæ/)... [nuh](/nˈʌ/)..."
     },
     {
      "pause": 0.9
@@ -2695,42 +2135,14 @@
     },
     {
      "role": "teacher",
-     "text": "B."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "A."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "G."
+     "text": "[B](/bˈi/)... [A](/ˈA/)... [G](/ʤˈi/)..."
     },
     {
      "pause": 0.9
     },
     {
      "role": "teacher",
-     "text": "[buh](/bˈʌ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[aa](/ˈæ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[guh](/ɡˈʌ/)."
+     "text": "[buh](/bˈʌ/)... [aa](/ˈæ/)... [guh](/ɡˈʌ/)..."
     },
     {
      "pause": 0.9
@@ -2770,42 +2182,14 @@
     },
     {
      "role": "teacher",
-     "text": "L."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "O."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "G."
+     "text": "[L](/ˈɛl/)... [O](/ˈO/)... [G](/ʤˈi/)..."
     },
     {
      "pause": 0.9
     },
     {
      "role": "teacher",
-     "text": "[luh](/lˈʌ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[ah](/ˈɑ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[guh](/ɡˈʌ/)."
+     "text": "[luh](/lˈʌ/)... [ah](/ˈɑ/)... [guh](/ɡˈʌ/)..."
     },
     {
      "pause": 0.9
@@ -2845,42 +2229,14 @@
     },
     {
      "role": "teacher",
-     "text": "B."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "O."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "X."
+     "text": "[B](/bˈi/)... [O](/ˈO/)... [X](/ˈɛks/)..."
     },
     {
      "pause": 0.9
     },
     {
      "role": "teacher",
-     "text": "[buh](/bˈʌ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[ah](/ˈɑ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[ks](/ks/)."
+     "text": "[buh](/bˈʌ/)... [ah](/ˈɑ/)... [ks](/ks/)..."
     },
     {
      "pause": 0.9
@@ -2920,42 +2276,14 @@
     },
     {
      "role": "teacher",
-     "text": "W."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "E."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "B."
+     "text": "[W](/dˈʌbᵊljˌu/)... [E](/ˈi/)... [B](/bˈi/)..."
     },
     {
      "pause": 0.9
     },
     {
      "role": "teacher",
-     "text": "[wuh](/wˈʌ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[eh](/ˈɛ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[buh](/bˈʌ/)."
+     "text": "[wuh](/wˈʌ/)... [eh](/ˈɛ/)... [buh](/bˈʌ/)..."
     },
     {
      "pause": 0.9
@@ -2995,42 +2323,14 @@
     },
     {
      "role": "teacher",
-     "text": "V."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "A."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "N."
+     "text": "[V](/vˈi/)... [A](/ˈA/)... [N](/ˈɛn/)..."
     },
     {
      "pause": 0.9
     },
     {
      "role": "teacher",
-     "text": "[vuh](/vˈʌ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[aa](/ˈæ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[nuh](/nˈʌ/)."
+     "text": "[vuh](/vˈʌ/)... [aa](/ˈæ/)... [nuh](/nˈʌ/)..."
     },
     {
      "pause": 0.9
@@ -3070,42 +2370,14 @@
     },
     {
      "role": "teacher",
-     "text": "W."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "I."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "G."
+     "text": "[W](/dˈʌbᵊljˌu/)... [I](/ˈI/)... [G](/ʤˈi/)..."
     },
     {
      "pause": 0.9
     },
     {
      "role": "teacher",
-     "text": "[wuh](/wˈʌ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[ih](/ˈɪ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[guh](/ɡˈʌ/)."
+     "text": "[wuh](/wˈʌ/)... [ih](/ˈɪ/)... [guh](/ɡˈʌ/)..."
     },
     {
      "pause": 0.9
@@ -3145,42 +2417,14 @@
     },
     {
      "role": "teacher",
-     "text": "P."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "O."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "T."
+     "text": "[P](/pˈi/)... [O](/ˈO/)... [T](/tˈi/)..."
     },
     {
      "pause": 0.9
     },
     {
      "role": "teacher",
-     "text": "[puh](/pˈʌ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[ah](/ˈɑ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[tuh](/tˈʌ/)."
+     "text": "[puh](/pˈʌ/)... [ah](/ˈɑ/)... [tuh](/tˈʌ/)..."
     },
     {
      "pause": 0.9
@@ -3220,42 +2464,14 @@
     },
     {
      "role": "teacher",
-     "text": "R."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "E."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "D."
+     "text": "[R](/ˈɑɹ/)... [E](/ˈi/)... [D](/dˈi/)..."
     },
     {
      "pause": 0.9
     },
     {
      "role": "teacher",
-     "text": "[ruh](/ɹˈʌ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[eh](/ˈɛ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[duh](/dˈʌ/)."
+     "text": "[ruh](/ɹˈʌ/)... [eh](/ˈɛ/)... [duh](/dˈʌ/)..."
     },
     {
      "pause": 0.9
@@ -3295,42 +2511,14 @@
     },
     {
      "role": "teacher",
-     "text": "T."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "E."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "N."
+     "text": "[T](/tˈi/)... [E](/ˈi/)... [N](/ˈɛn/)..."
     },
     {
      "pause": 0.9
     },
     {
      "role": "teacher",
-     "text": "[tuh](/tˈʌ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[eh](/ˈɛ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[nuh](/nˈʌ/)."
+     "text": "[tuh](/tˈʌ/)... [eh](/ˈɛ/)... [nuh](/nˈʌ/)..."
     },
     {
      "pause": 0.9
@@ -3370,42 +2558,14 @@
     },
     {
      "role": "teacher",
-     "text": "Z."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "I."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "P."
+     "text": "[Z](/zˈi/)... [I](/ˈI/)... [P](/pˈi/)..."
     },
     {
      "pause": 0.9
     },
     {
      "role": "teacher",
-     "text": "[zuh](/zˈʌ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[ih](/ˈɪ/)."
-    },
-    {
-     "pause": 0.5
-    },
-    {
-     "role": "teacher",
-     "text": "[puh](/pˈʌ/)."
+     "text": "[zuh](/zˈʌ/)... [ih](/ˈɪ/)... [puh](/pˈʌ/)..."
     },
     {
      "pause": 0.9

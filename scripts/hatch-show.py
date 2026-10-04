@@ -23,7 +23,7 @@ def url(p):
 STOP = '/tmp/hatch-show.STOP'; TOOT = '/tmp/hatch-show.TOOT'
 NEXT = '/tmp/hatch-show.NEXT'   # optional: one path per line (e.g. jokes/qa/cm_01.flac), played first in its slot
 POOLS = {'song': ['themes/*.flac'],   # FLAC (the MP3 detour is reverted: the stutter was CPU starvation, fixed in rc9)
-         'joke': ['jokes/call/*.flac', 'jokes/qa/[!cf]*.flac'], 'chip': ['jokes/qa/cm_*.flac'], 'fact': ['jokes/qa/fa_*.flac'],
+         'joke': ['jokes/duet/*.flac', 'jokes/qa/[!cf]*.flac'], 'chip': ['jokes/qa/cm_*.flac'], 'fact': ['jokes/qa/fa_*.flac'],
          'silly': ['tts/silly_*.flac'],
          'learn': ['learn/*.flac']}
 DUBS = {'zoboomafoo': 'dubs/zoboomafoo_poo_*.flac'}

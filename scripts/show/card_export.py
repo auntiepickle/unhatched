@@ -7,7 +7,7 @@ The card player only plays PCM WAV, so every song and speech piece is decoded to
 import glob, os, subprocess, zlib
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'); SND = os.path.join(ROOT, 'extracted', 'sounds')
 OUT = os.path.join(SND, 'card')
-SOURCES = ['themes/*.flac', 'jokes/call/*.flac', 'jokes/qa/*.flac', 'learn/*.flac', 'tags/*.flac', 'dubs/*.flac',
+SOURCES = ['themes/*.flac', 'jokes/call/*.flac', 'jokes/duet/*.flac', 'jokes/qa/*.flac', 'learn/*.flac', 'tags/*.flac', 'dubs/*.flac',
            'tts/silly_*.flac', 'tts/little_poo.flac', 'sfx/toot_*.flac', 'scenes/*.flac']
 
 def crc32(p):

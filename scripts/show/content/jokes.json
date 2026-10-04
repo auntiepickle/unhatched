@@ -1573,7 +1573,7 @@
      "pause": 2.5
     },
     {
-     "role": "teller",
+     "role": "responder",
      "text": "She had to go potty!",
      "cue": "answer"
     }
@@ -1593,7 +1593,7 @@
      "pause": 2.5
     },
     {
-     "role": "teller",
+     "role": "responder",
      "text": "She was reading a book!",
      "cue": "answer"
     }
@@ -1619,7 +1619,7 @@
      "pause": 0.5
     },
     {
-     "role": "teller",
+     "role": "responder",
      "text": "Ooh! A whole new world... of stinky!",
      "cue": "answer"
     }
@@ -1639,7 +1639,7 @@
      "pause": 2.5
     },
     {
-     "role": "teller",
+     "role": "responder",
      "text": "So she could sleep all through the night!",
      "cue": "answer"
     }
@@ -1659,7 +1659,7 @@
      "pause": 2.5
     },
     {
-     "role": "teller",
+     "role": "responder",
      "text": "Because it was calling her!",
      "cue": "answer"
     }
@@ -1679,7 +1679,7 @@
      "pause": 2.5
     },
     {
-     "role": "teller",
+     "role": "responder",
      "text": "Let it go! Let it go!",
      "cue": "answer"
     }
@@ -1699,7 +1699,7 @@
      "pause": 2.5
     },
     {
-     "role": "teller",
+     "role": "responder",
      "text": "A dino-snore!",
      "cue": "answer"
     }
@@ -1719,7 +1719,7 @@
      "pause": 2.5
     },
     {
-     "role": "teller",
+     "role": "responder",
      "text": "A gummy bear!",
      "cue": "answer"
     }
@@ -1739,7 +1739,7 @@
      "pause": 2.5
     },
     {
-     "role": "teller",
+     "role": "responder",
      "text": "A pork chop! Hi-yah!",
      "cue": "answer"
     }
@@ -1759,7 +1759,7 @@
      "pause": 2.5
     },
     {
-     "role": "teller",
+     "role": "responder",
      "text": "A little pooper!",
      "cue": "answer"
     }
@@ -1779,7 +1779,7 @@
      "pause": 2.5
     },
     {
-     "role": "teller",
+     "role": "responder",
      "text": "A potty hero!",
      "cue": "answer"
     }
@@ -1799,7 +1799,7 @@
      "pause": 2.5
     },
     {
-     "role": "teller",
+     "role": "responder",
      "text": "To get to the bottom!",
      "cue": "answer"
     }
@@ -1819,7 +1819,7 @@
      "pause": 2.5
     },
     {
-     "role": "teller",
+     "role": "responder",
      "text": "Cheese and quackers!",
      "cue": "answer"
     }
@@ -1839,7 +1839,7 @@
      "pause": 2.5
     },
     {
-     "role": "teller",
+     "role": "responder",
      "text": "Because she was already stuffed!",
      "cue": "answer"
     }
@@ -1859,7 +1859,7 @@
      "pause": 2.5
     },
     {
-     "role": "teller",
+     "role": "responder",
      "text": "A toot-a-saurus!",
      "cue": "answer"
     },
@@ -1885,7 +1885,7 @@
      "pause": 2.5
     },
     {
-     "role": "teller",
+     "role": "responder",
      "text": "Thunderwear!",
      "cue": "answer"
     }
