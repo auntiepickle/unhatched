@@ -186,6 +186,7 @@ class Show:
                 if face != getattr(self, '_face', 'Talk'): self.c.select_command(self.E['Face'].key, face); self._face = face
             g = set(self.gestures); self.gestures.clear()
             if os.path.exists(TOOT): os.remove(TOOT); g.add('toot')        # HA's Toot button (via hatch-modes.py)
+            if self._tooting and 'toot' in g: g.discard('toot'); log('toot ignored: already tooting')   # presses don't queue
             if os.path.exists(PREV):                    # previous track: restart this one if >5 s in, else go back
                 os.remove(PREV); self._prev_elapsed = (time.time() - t_start) if t_start else 0.0
                 stop_it(); await asyncio.sleep(0.4); log('previous'); return 'prev'
@@ -194,7 +195,11 @@ class Show:
                 at = heard()
                 stop_it()
                 await asyncio.sleep(0.4)
-                r = await self.play(random.choice(files(['sfx/toot_*.flac'])))
+                self._tooting = True
+                try: r = await self.play(random.choice(files(['sfx/toot_*.flac'])))
+                finally: self._tooting = False
+                if os.path.exists(TOOT): os.remove(TOOT)         # presses during the toot are dropped, not queued
+                self.gestures[:] = [x for x in self.gestures if x != 'toot']
                 if r == 'stop': return 'stop'
                 return await self.play(p, at) if at < dur(p) - 1.5 else 'done'
             if 'hold' in g:
@@ -359,7 +364,7 @@ async def main():
                 log(f'connect failed ({e}); retrying'); await asyncio.sleep(5)
         raise SystemExit('Hatch unreachable for 10 min, giving up')
     c = await connect()
-    ents, _ = await c.list_entities_services(); show = Show(c, ents, a.volume, a.preview); show.playlist, show._pl = a.playlist, []
+    ents, _ = await c.list_entities_services(); show = Show(c, ents, a.volume, a.preview); show.playlist, show._pl, show._tooting = a.playlist, [], False
     show.cond = None
     if not a.scene and not a.preview:                  # beat-synced room lights (scripts/conductor); optional
         try:
