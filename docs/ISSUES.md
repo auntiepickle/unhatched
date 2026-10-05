@@ -24,6 +24,8 @@ Status: **open**, **watching** (fix shipped, confirming in real use), **fixed**,
 | 9 | 10-02 | Heartbeat inaudible at night volumes | `docs/issues/heartbeat-quiet.md`. Decide. |
 | 8 | 10-02 | Loop Time high | 20 ms idle on alpha.4, 50-365 ms while streaming or after boot. Likely tied to #21. `docs/issues/loop-time.md` |
 | 7 | 10-02 | Playtime runs on the laptop | Audio now streams from HA (10-03); control still on cutter (`hatch-modes.py`). Move the show logic into HA. `docs/issues/playtime-show-in-ha.md` |
+| 37 | 10-04 | After a power-up the show streams instead of playing from the SD card | The show trusts the card only when Card Sync Status reads "done: N/N", and after a reboot it reads "idle" until a sync runs. Fix: run a quick Card Sync at boot (index check only, nothing to download), or let the show trust /Playtime/index.txt. |
+| 36 | 10-04 | Room Theme in the evening | Room Theme now turns on with Playtime (HA, room_theme_auto.yaml), but only 07-19. Chris asked for it at 19:2x. **Open:** pick an evening cutoff (19:30 / 20:00 / until bedtime starts). |
 | 33 | 10-04 | Small glitch at song start (Ice Age, from the card) | Perf note. At song start the show fires colour + display mode (OSD scrolls the mode name) + effect + Card Play within ~2 s, while the speaker buffer is still empty, so any hiccup there is audible. Fix ideas: (1) send looks after the audio has ~0.5 s buffered, or spread them out; (2) the card player prefills ~300 ms before starting the speaker; (3) no OSD for mode changes the show itself makes. Capture a device log around a song start to confirm. |
 | 35 | 10-04 | Room Theme exit left flood_2 on; galaxy ran old script code | Fixed by HA 08:40: lifx.effect_pulse powers bulbs on by default, so a pulse finishing after effect_stop re-lit flood_2 after the restore. Now power_on false plus a 1 s settle. OpenBeken caches scripts by file name: an overwritten rt.bat kept running v1 code with v2 parameters (blue went negative). Now uploaded as rtp.bat, rt.bat deleted. Lesson: a changed OBK script needs a new name or a reboot. |
 | 34 | 10-04 | "The spelling is really bad" (asking Chris where) | Likely the OSD scrolling names on the 7-seg (K, M, W, X can't be drawn: SNAKE, TWINKLE, WAVES). Fix: short display-friendly names, and no OSD for automatic show changes. |
@@ -48,6 +50,8 @@ Status: **open**, **watching** (fix shipped, confirming in real use), **fixed**,
 
 | Found | Fixed | Issue | Fix |
 |---|---|---|---|
+| 10-04 | 10-04 | No previous-track control | POST /prev on hatch-modes (CD-player rule); HA script.hatch_previous + Prev buttons on the dashboard and portal v2.1 |
+| 10-04 | 10-04 | Moving the Hatch lost the show's place | The show resumes from /tmp/hatch-show.RESUME (item + seconds) on start; used for the 19:24 move |
 | 10-03 | 10-03 | Songs streamed from the laptop, so laptop activity could stutter them | HA hosts all show audio (`/local/hatch/{themes,sfx,show}`) |
 | 10-03 | 10-03 | Kazoo Kid "full video" stuttered | Replaced with the 29 s original clip |
 | 10-03 | 10-03 | Chipmunk skits played too often | Play-next queue cleared; chipmunks are their own pool at 15 % |
