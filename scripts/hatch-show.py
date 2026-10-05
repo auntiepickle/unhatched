@@ -22,6 +22,7 @@ def url(p):
     return HA_LOCAL + (p if p.startswith(('themes/', 'sfx/')) else 'show/' + p)
 STOP = '/tmp/hatch-show.STOP'; TOOT = '/tmp/hatch-show.TOOT'
 PREV = '/tmp/hatch-show.PREV'   # "previous track" request (hatch-modes /prev)
+RESUME = '/tmp/hatch-show.RESUME'  # "<path>\t<seconds>": play this first, from there (after a power cut / move)
 HIST = '/tmp/hatch-show.HISTORY'  # songs heard, kept across show restarts
 NOW = '/tmp/hatch-show.NOW'     # current item (read by hatch-modes /status)
 NEXT = '/tmp/hatch-show.NEXT'   # optional: one path per line (e.g. jokes/qa/cm_01.flac), played first in its slot
@@ -278,6 +279,16 @@ class Show:
         if s0 is not None and getattr(s0, 'muted', False): self.c.media_player_command(self.mp.key, command=MediaPlayerCommand.UNMUTE)
         if self.vol is not None: self.c.media_player_command(self.mp.key, volume=self.vol)
         try:
+            if os.path.exists(RESUME):                  # pick up where we left off before the power went
+                self.refresh_card(); self.refresh_overrides()
+                try: rp, ro = open(RESUME).read().split('\t'); ro = max(0.0, float(ro) - 2)
+                except ValueError: rp = None
+                os.remove(RESUME)
+                if rp:
+                    if rp.startswith('themes/') or rp.startswith('dubs/'): self.look_song(rp)
+                    else: self.look_speech()
+                    log(f'resume {rp} at {ro:.0f} s')
+                    if await self.play(rp, ro) == 'stop': return
             if os.path.exists(NEXT) and any(l.strip() and not l.startswith('themes/') for l in open(NEXT)):   # queued speech goes first, before the first song
                 first = self.draw('joke'); self.look_speech()
                 if first and await self.play(first) == 'stop': return
