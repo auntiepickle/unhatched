@@ -21,6 +21,7 @@ def url(p):
     if p.startswith('tmp/'): return BASE + p
     return HA_LOCAL + (p if p.startswith(('themes/', 'sfx/')) else 'show/' + p)
 STOP = '/tmp/hatch-show.STOP'; TOOT = '/tmp/hatch-show.TOOT'
+LOST = None                     # asyncio.Event set by main() when the Hatch drops off
 PREV = '/tmp/hatch-show.PREV'   # "previous track" request (hatch-modes /prev)
 RESUME = '/tmp/hatch-show.RESUME'  # "<path>\t<seconds>": play this first, from there (after a power cut / move)
 HIST = '/tmp/hatch-show.HISTORY'  # songs heard, kept across show restarts
@@ -145,7 +146,7 @@ class Show:
             await asyncio.sleep(1.6); self.c.light_command(self.E['Light'].key, effect=self._pending_fx); self._pending_fx = None
         """Play p (from offset seconds) -> 'done' | 'skip' | 'stop'"""
         try:                                           # what's playing, for HA (hatch-modes /status "song")
-            with open(NOW + '.part', 'w') as f: json.dump({'item': p, 'song': os.path.basename(p) if p.startswith(('themes/', 'dubs/')) else None, 'ts': time.time()}, f)
+            with open(NOW + '.part', 'w') as f: json.dump({'item': p, 'song': os.path.basename(p) if p.startswith(('themes/', 'dubs/')) else None, 'ts': time.time(), 'offset': offset}, f)
             os.replace(NOW + '.part', NOW)
         except OSError: pass
         card = self.card_path(p)                      # the SD card copy if the card has the whole library, else stream
@@ -164,6 +165,7 @@ class Show:
             return offset + max(0.0, time.time() - (t_start or time.time()) - (0.3 if card else 1.0))
         while True:
             await asyncio.sleep(0.2)
+            if LOST.is_set(): raise APIConnectionError('Hatch dropped off (power cut or Wi-Fi)')
             if card: playing = bool(self.state('SD Sound Playing'))
             else: s = self.st.get(self.mp.key); playing = s is not None and s.state == MediaPlayerState.PLAYING
             if playing and not started:
@@ -338,14 +340,17 @@ async def main():
     for f in (STOP, PREV):
         if os.path.exists(f): os.remove(f)
     key = re.search(r'^api_encryption_key:\s*"?([^"\n]+)"?', open(os.path.join(REPO, 'secrets.yaml')).read(), re.M).group(1)
+    global LOST; LOST = asyncio.Event()
     async def connect():
-        for attempt in range(30):                       # the Hatch may be rebooting or briefly off the network
+        for attempt in range(120):                      # the Hatch may be rebooting, or unplugged and moved (10 min)
             try:
                 c = APIClient(os.environ.get('HATCH_HOST', '192.168.1.4'), 6053, None, noise_psk=key)
-                await c.connect(login=True); return c
+                async def lost(expected):               # notice a power cut at once, not when the next command fails
+                    if not expected: LOST.set()
+                LOST.clear(); await c.connect(on_stop=lost, login=True); return c
             except Exception as e:
                 log(f'connect failed ({e}); retrying'); await asyncio.sleep(5)
-        raise SystemExit('Hatch unreachable for 2.5 min, giving up')
+        raise SystemExit('Hatch unreachable for 10 min, giving up')
     c = await connect()
     ents, _ = await c.list_entities_services(); show = Show(c, ents, a.volume, a.preview)
     show.cond = None
@@ -370,6 +375,10 @@ async def main():
         except APIConnectionError as e:                 # connection dropped: reconnect and carry on with the next item
             log(f'connection lost ({e}); reconnecting')
             if os.path.exists(STOP): break
+            try:                                        # power cut / move: pick the item up where it stopped
+                n = json.load(open(NOW)); at = n.get('offset', 0) + time.time() - n['ts'] - 5   # the drop is noticed a few s late
+                if not n['item'].startswith('sfx/') and at > 3: open(RESUME, 'w').write(f"{n['item']}\t{at:.0f}")
+            except (OSError, ValueError, KeyError): pass
             try: await c.disconnect()
             except Exception: pass
             c = await connect(); show.c = c
