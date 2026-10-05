@@ -23,7 +23,7 @@ def running():
 def show_pids():
     out = subprocess.run(['ps', '-eo', 'pid,args'], capture_output=True, text=True).stdout.splitlines()
     return [int(l.split()[0]) for l in out if 'scripts/hatch-show.py' in l and 'python' in l and str(os.getpid()) != l.split()[0]]
-def start():
+def start(args=()):
     global proc
     # A show that was just told to stop needs a few seconds to restore the display and disconnect: wait for it,
     # and if it hangs, end it, so a stop followed by a start never leaves Playtime off.
@@ -37,7 +37,7 @@ def start():
     time.sleep(0.5)
     if os.path.exists(STOP): os.remove(STOP)
     log = open('/tmp/hatch-show.log', 'a')
-    proc = subprocess.Popen([sys.executable, os.path.join(HERE, 'hatch-show.py')], stdout=log, stderr=log,
+    proc = subprocess.Popen([sys.executable, os.path.join(HERE, 'hatch-show.py'), *args], stdout=log, stderr=log,
                             cwd=os.path.join(HERE, '..'))
 def stop():
     open(STOP, 'w').close()
@@ -59,6 +59,7 @@ class H(BaseHTTPRequestHandler):
         self.reply(404, {'error': 'not found'})
     def do_POST(self):
         if self.path == '/playtime/on': start(); return self.reply(200, {'playtime': True})
+        if self.path == '/playtime/princess': stop(); open(STOP, 'w').close(); start(('--playlist', 'princess')); return self.reply(200, {'playtime': True, 'playlist': 'princess'})
         if self.path == '/playtime/restart': stop(); open(STOP, 'w').close(); start(); return self.reply(200, {'playtime': True})
         if self.path == '/playtime/off': stop(); return self.reply(200, {'playtime': running()})
         if self.path in ('/scene/cleanup', '/scene/dressed'):

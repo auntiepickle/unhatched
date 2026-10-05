@@ -52,6 +52,8 @@ def resume_copy(p, offset):
                     '-af', 'afade=t=in:d=0.15', '-ar', '48000', '-ac', '1', '-sample_fmt', 's16', '-c:a', 'flac', os.path.join(SND, out)], check=True)
     _dur.pop(out, None); return out
 def files(globs): return sorted({os.path.relpath(p, SND) for g in globs for p in glob.glob(os.path.join(SND, g))})
+PLAYLISTS = {'princess': ['snow_white', 'cinderella', 'sleeping_beauty', 'little_mermaid', 'beauty_beast', 'aladdin',
+                         'pocahontas', 'mulan', 'frozen_let_it_go', 'moana_how_far']}   # --playlist: only these songs, back to back
 def stem(p): return os.path.splitext(os.path.basename(p))[0]
 def load_json(p, default):
     try: return json.load(open(os.path.join(SND, p)))
@@ -299,6 +301,9 @@ class Show:
                 song = self.draw('song')
                 for k, g in DUBS.items():
                     if k in song and random.random() < 0.4 and files([g]): song = random.choice(files([g]))
+                if self.playlist:                       # music only, shuffled, each song once per round
+                    if not self._pl: self._pl = random.sample(PLAYLISTS[self.playlist], len(PLAYLISTS[self.playlist]))
+                    song = f'themes/{self._pl.pop()}.flac'
                 seq = [('song', song)]
                 # tags/<song key>_<n>.flac follow a song whose file name contains <song key> (moana_1 -> moana_how_far)
                 tags = [t for t in files(['tags/*.flac']) if stem(t).rsplit('_', 1)[0] in stem(song)]
@@ -311,6 +316,7 @@ class Show:
                 elif r < 0.70: seq.append(('speech', self.draw('joke')))
                 elif r < 0.85: seq.append(('speech', self.draw('silly')))
                 else: seq.append(('speech', self.draw('chip')))
+                if self.playlist: seq = seq[:1]
                 for kind, p in seq:
                     if not p: continue
                     if kind == 'song': self.look_song(p)
@@ -335,6 +341,7 @@ class Show:
 async def main():
     ap = argparse.ArgumentParser(); ap.add_argument('--volume', type=float, default=None, help='set this volume at start (default: keep the current one)')
     ap.add_argument('--preview', type=float, default=0, help='testing: play only the first N seconds of each item')
+    ap.add_argument('--playlist', choices=sorted(PLAYLISTS), help='music only: songs from this list, no jokes or intermissions')
     ap.add_argument('--scene', choices=['cleanup', 'dressed'], help='run a task-helper scene once instead of the show')
     a = ap.parse_args()
     for f in (STOP, PREV):
@@ -352,7 +359,7 @@ async def main():
                 log(f'connect failed ({e}); retrying'); await asyncio.sleep(5)
         raise SystemExit('Hatch unreachable for 10 min, giving up')
     c = await connect()
-    ents, _ = await c.list_entities_services(); show = Show(c, ents, a.volume, a.preview)
+    ents, _ = await c.list_entities_services(); show = Show(c, ents, a.volume, a.preview); show.playlist, show._pl = a.playlist, []
     show.cond = None
     if not a.scene and not a.preview:                  # beat-synced room lights (scripts/conductor); optional
         try:
