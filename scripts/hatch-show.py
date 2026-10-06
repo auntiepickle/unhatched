@@ -22,6 +22,7 @@ def url(p):
     return HA_LOCAL + (p if p.startswith(('themes/', 'sfx/')) else 'show/' + p)
 STOP = '/tmp/hatch-show.STOP'; TOOT = '/tmp/hatch-show.TOOT'
 LOST = None                     # asyncio.Event set by main() when the Hatch drops off
+SKIP = '/tmp/hatch-show.SKIP'   # "next track" request (hatch-modes /skip)
 PREV = '/tmp/hatch-show.PREV'   # "previous track" request (hatch-modes /prev)
 RESUME = '/tmp/hatch-show.RESUME'  # "<path>\t<seconds>": play this first, from there (after a power cut / move)
 HIST = '/tmp/hatch-show.HISTORY'  # songs heard, kept across show restarts
@@ -191,7 +192,8 @@ class Show:
             if os.path.exists(PREV):                    # previous track: restart this one if >5 s in, else go back
                 os.remove(PREV); self._prev_elapsed = (time.time() - t_start) if t_start else 0.0
                 stop_it(); await asyncio.sleep(0.4); log('previous'); return 'prev'
-            if 'double_tap' in g: log('skip'); return 'skip'
+            if os.path.exists(SKIP): os.remove(SKIP); g.add('double_tap')   # HA / laptop skip button
+            if 'double_tap' in g: log('skip'); stop_it(); await asyncio.sleep(0.5); return 'skip'
             if 'toot' in g:                             # stop, toot, then carry on from where it was
                 at = heard()
                 stop_it()
@@ -355,7 +357,7 @@ async def main():
     ap.add_argument('--playlist', choices=sorted(PLAYLISTS), help='music only: songs from this list, no jokes or intermissions')
     ap.add_argument('--scene', choices=['cleanup', 'dressed'], help='run a task-helper scene once instead of the show')
     a = ap.parse_args()
-    for f in (STOP, PREV):
+    for f in (STOP, PREV, SKIP):
         if os.path.exists(f): os.remove(f)
     key = re.search(r'^api_encryption_key:\s*"?([^"\n]+)"?', open(os.path.join(REPO, 'secrets.yaml')).read(), re.M).group(1)
     global LOST; LOST = asyncio.Event()
