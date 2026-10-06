@@ -473,6 +473,9 @@ media_player:
     # media_player routes ALL playback (media + TTS) through it. The two
     # pipelines cannot share one speaker; adding a `mixer` speaker (see the
     # stretch section) enables true media + announcement ducking.
+    # 10-06: the bedroom spot gets -66..-77 dBm and streams stuttered when throughput dipped. 2.5 MB of
+    # compressed audio in PSRAM = ~30 s of a 48k FLAC song, ~95 s of a 32k story (default 1 MB).
+    buffer_size: 2500000
     announcement_pipeline:
       speaker: i2s_speaker
       format: FLAC               # HA transcodes to this via its ffmpeg proxy
@@ -596,6 +599,15 @@ script:
                         media_player.is_idle: hatch_player
                       timeout: 3s
                   - delay: 200ms
+            # Stop whatever the card plays now and let the I2S driver release the bus before starting the next file.
+            # (Starting while it was still stopping logged "Parent bus is busy" and started ~1 s late.)
+            - lambda: |-
+                if (hatch_sd::player.playing) hatch_sd::player.stop(id(i2s_speaker));
+                if (id(sd_sound).current_option() != "Off") { auto c = id(sd_sound).make_call(); c.set_option("Off"); c.perform(); }
+            - wait_until:
+                condition:
+                  lambda: 'return id(i2s_speaker).is_stopped();'
+                timeout: 1500ms
             - lambda: |-
                 std::string r = req; float off = 0; size_t at = r.rfind('@');
                 if (at != std::string::npos) { off = atof(r.c_str() + at + 1); r = r.substr(0, at); }
@@ -621,6 +633,11 @@ script:
                   media_player.is_idle: hatch_player
                 timeout: 3s
             - delay: 200ms
+      # Let the I2S driver finish stopping before a loop starts (a loop already playing switches by itself).
+      - wait_until:
+          condition:
+            lambda: 'return opt == "Off" || hatch_sd::player.playing || id(i2s_speaker).is_stopped();'
+          timeout: 1500ms
       - lambda: |-
           static const std::map<std::string, std::string> FILES = {
             {"Water", "002_waterstreamsmallclose16.wav"}, {"White Noise", "003_pinknoise16.wav"},
@@ -1229,6 +1246,9 @@ sensor:
       entity_category: diagnostic
     loop_time:
       name: Loop Time
+      entity_category: diagnostic
+    psram:
+      name: PSRAM Free
       entity_category: diagnostic
   - platform: wifi_signal
     name: WiFi Signal
