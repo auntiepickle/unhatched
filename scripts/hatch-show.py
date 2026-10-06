@@ -22,6 +22,7 @@ def url(p):
     return HA_LOCAL + (p if p.startswith(('themes/', 'sfx/')) else 'show/' + p)
 STOP = '/tmp/hatch-show.STOP'; TOOT = '/tmp/hatch-show.TOOT'
 LOST = None                     # asyncio.Event set by main() when the Hatch drops off
+RELOAD = '/tmp/hatch-show.RELOAD'  # load new code between two items (never mid-item)
 SKIP = '/tmp/hatch-show.SKIP'   # "next track" request (hatch-modes /skip)
 PREV = '/tmp/hatch-show.PREV'   # "previous track" request (hatch-modes /prev)
 RESUME = '/tmp/hatch-show.RESUME'  # "<path>\t<seconds>": play this first, from there (after a power cut / move)
@@ -332,6 +333,14 @@ class Show:
                 if self.playlist: seq = seq[:1]
                 for kind, p in seq:
                     if not p: continue
+                    if os.path.exists(RELOAD):          # between items: re-exec with the same arguments
+                        os.remove(RELOAD); log('reloading (new code)')
+                        if self.cond:
+                            try: await self.cond.close()
+                            except Exception: pass
+                        try: await self.c.disconnect()
+                        except Exception: pass
+                        os.execv(sys.executable, [sys.executable] + sys.argv)
                     if kind == 'song': self.look_song(p)
                     elif kind == 'learn': self.look_speech(self.learn.get(os.path.basename(p)))
                     else: self.look_speech()

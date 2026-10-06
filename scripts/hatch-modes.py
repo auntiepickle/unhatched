@@ -70,6 +70,9 @@ class H(BaseHTTPRequestHandler):
             proc = subprocess.Popen([sys.executable, os.path.join(HERE, 'hatch-show.py'), *(['--volume', '0.05'] if os.path.exists('/tmp/hatch-quiet') else []), '--scene', self.path.rsplit('/', 1)[1]],
                                     stdout=log, stderr=log, cwd=os.path.join(HERE, '..'))
             return self.reply(200, {'scene': self.path.rsplit('/', 1)[1]})
+        if self.path == '/playtime/reload':          # load new show code at the next item boundary (nothing gets cut)
+            if running(): open('/tmp/hatch-show.RELOAD', 'w').close(); return self.reply(200, {'reload': 'at next item'})
+            return self.reply(200, {'reload': False})
         if self.path == '/skip':                     # next track in the running show
             if running(): open('/tmp/hatch-show.SKIP', 'w').close(); return self.reply(200, {'handled': True})
             return self.reply(200, {'handled': False})
