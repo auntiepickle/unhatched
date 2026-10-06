@@ -1,9 +1,9 @@
 {
- "_about": "Role -> voice for scripts/show/build.py (override per run with --voices). Kokoro voices: af_heart, af_bella, af_nicole, af_sarah, af_sky, af_nova, af_river, af_jessica, af_kore, af_aoede, af_alloy, af_jadzia, af_amelia_inno, af_goodall_inno, am_adam, am_michael, am_puck, am_echo, am_eric, am_liam, am_onyx, am_fenrir, am_santa, am_price_inno, bf_emma, bf_alice, bf_isabella, bf_lily, bm_george, bm_lewis, bm_daniel, bm_fable, bm_atten_inno. 'lessac' = the old robotic Piper voice (fallback only); 'lessac@1.4' = Piper pitched up 1.4 as a kid voice. giggle: null (Chris found the pitched giggles awkward), or e.g. {\"role\": \"teller\", \"text\": \"Ha ha ha!\"} to end every joke with a rendered laugh. speed: Kokoro speaking speed for all voices (Chris found 1.0 a little fast; needs the webhook speed field). pip/dot = the chipmunk mice: Kokoro rendered slowly (speed 0.72) then sped up like a tape (pitch + tempo 1.25), so phrasing stays natural. 2026-10-06: Chris picked Chatterbox (A/B in extracted/sounds/abtest): 'cb:<ref>[/<style>]' renders on cutter with the designed voices in /home/chris/tts-eval/refs (teller = warm young woman, kid = five-year-old boy; no real person cloned). singer stays Kokoro af_sky (Chatterbox doesn't sing). voices_kokoro = the previous set.",
+ "_about": "Role -> voice for scripts/show/build.py (override per run with --voices). Kokoro voices: af_heart, af_bella, af_nicole, af_sarah, af_sky, af_nova, af_river, af_jessica, af_kore, af_aoede, af_alloy, af_jadzia, af_amelia_inno, af_goodall_inno, am_adam, am_michael, am_puck, am_echo, am_eric, am_liam, am_onyx, am_fenrir, am_santa, am_price_inno, bf_emma, bf_alice, bf_isabella, bf_lily, bm_george, bm_lewis, bm_daniel, bm_fable, bm_atten_inno. 'lessac' = the old robotic Piper voice (fallback only); 'lessac@1.4' = Piper pitched up 1.4 as a kid voice. giggle: null (Chris found the pitched giggles awkward), or e.g. {\"role\": \"teller\", \"text\": \"Ha ha ha!\"} to end every joke with a rendered laugh. speed: Kokoro speaking speed for all voices (Chris found 1.0 a little fast; needs the webhook speed field). pip/dot = the chipmunk mice: Kokoro rendered slowly (speed 0.72) then sped up like a tape (pitch + tempo 1.25), so phrasing stays natural. 2026-10-06: Chris picked Chatterbox (A/B in extracted/sounds/abtest): 'cb:<ref>[/<style>]' renders on cutter with the designed voices in /home/chris/tts-eval/refs (teller = warm young woman, kid = five-year-old boy; no real person cloned). singer stays Kokoro af_sky (Chatterbox doesn't sing). voices_kokoro = the previous set. Phonics (teacher) stays Kokoro af_heart: it takes exact phonemes (misaki markup) and Chatterbox garbled isolated sounds (buh -> 'okay'). cb_fallback: a Chatterbox line that fails the whisper check (score < 0.6, typically 2-word knock-knock lines) is rendered with this Kokoro voice instead.",
  "voices": {
   "teller": "cb:teller",
   "responder": "cb:kid",
-  "teacher": "cb:teller/teacher",
+  "teacher": "af_heart",
   "singer": "af_sky",
   "pip": {
    "voice": "cb:kid",
@@ -35,5 +35,9 @@
    "tempo": 1.25,
    "speed": 0.72
   }
+ },
+ "cb_fallback": {
+  "cb:teller": "af_heart",
+  "cb:kid": "am_puck"
  }
 }

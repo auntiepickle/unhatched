@@ -78,6 +78,7 @@ class Line:
         self.voice, self.pitch, self.tempo, self.speed = voice_spec(voices[role])
         self.piper = self.voice == 'lessac'
         self.cb = self.voice.startswith('cb:')                # Chatterbox: rendered on cutter, not by the HA webhook
+        self.orig = text
         self.text = plain(text) if (self.piper or self.cb) else text   # Piper/Chatterbox would read the markup aloud
         if not 1 <= len(self.text) <= 300:
             raise SystemExit(f'text must be 1-300 chars: {self.text!r}')
@@ -160,6 +161,38 @@ def render_cb(lines, force=False):
     missing = [l for l in todo if not os.path.exists(l.raw)]
     if r.returncode or missing:
         raise RenderError(f'Chatterbox batch failed (exit {r.returncode}, {len(missing)} missing); see {CACHE}/cb_batch.log')
+
+
+def cb_fallback(lines, fallback):
+    """Whisper-check every Chatterbox raw (cached in <raw>.score); a line scoring < 0.6 (mumbled or silent; short
+    lines are Chatterbox's weak spot) is rendered with the role's Kokoro voice and that WAV replaces the raw."""
+    sys.path.insert(0, CB)
+    from common import transcribe, score
+    bad = []
+    for l in {l.key: l for l in lines if l.cb}.values():
+        sf = l.raw + '.score'
+        if not os.path.exists(sf) or os.path.getmtime(sf) < os.path.getmtime(l.raw):
+            sc = score(l.text, transcribe(l.raw))
+            with open(sf, 'w') as f: f.write(f'{sc:.2f}')
+        if float(open(sf).read()) < 0.6 and not os.path.exists(l.raw + '.kokoro'):
+            bad.append(l)
+    if not bad:
+        return
+    log(f'Chatterbox: {len(bad)} line(s) failed the whisper check -> Kokoro fallback')
+    kl = []
+    for l in bad:
+        k = Line.__new__(Line); k.__dict__.update(l.__dict__)
+        k.voice, k.cb, k.text, k.speed = fallback[l.voice.split('/')[0]], False, l.orig, SPEED
+        k.key = sha(f'{k.voice}|{k.text}' + (f'|s{k.speed:g}' if k.speed != 1 else ''))
+        k.id, k.raw = 'c' + k.key, os.path.join(CACHE, 'raw', k.key + '.wav')
+        kl.append((l, k))
+        log(f'  {l.voice} -> {k.voice}: {l.text!r}')
+    render([k for _, k in kl])
+    for l, k in kl:
+        os.replace(l.raw, l.raw + '.cb.wav')                   # keep the Chatterbox take
+        with open(k.raw, 'rb') as a, open(l.raw, 'wb') as b: b.write(a.read())
+        open(l.raw + '.kokoro', 'w').close()
+        if os.path.exists(l.clip): os.remove(l.clip)            # re-process this clip
 
 
 def render(lines, force=False):
@@ -446,6 +479,8 @@ def main():
         return
 
     render(uniq, force=a.force)
+    if any(l.cb for l in uniq):
+        cb_fallback(uniq, cfg.get('cb_fallback', {}))
 
     todo_clips = [l for l in uniq if a.force or not os.path.exists(l.clip)]
     with cf.ThreadPoolExecutor(a.jobs) as ex:
