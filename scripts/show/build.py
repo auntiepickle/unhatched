@@ -31,6 +31,7 @@ ASM = 'a3'                     # bump when assembly/levelling changes (rebuilds 
 TARGET_I, TARGET_TP, SR = -16.0, -1.5, 48000
 SFX_I = -15.0                  # toots sit just above the voice (lower ones were inaudible on the small speaker)
 BATCH = 40                     # the webhook queues up to 50
+CB = '/home/chris/tts-eval'    # Chatterbox (voices 'cb:<ref>' or 'cb:<ref>/<style>'): renders locally on cutter
 MARKUP = re.compile(r'\[([^\]]+)\]\(/[^)]*/\)')   # [text](/ipa/): misaki (Kokoro) pronunciation override
 
 
@@ -76,10 +77,11 @@ class Line:
             raise SystemExit(f'no voice configured for role "{role}" (config.json / --voices)')
         self.voice, self.pitch, self.tempo, self.speed = voice_spec(voices[role])
         self.piper = self.voice == 'lessac'
-        self.text = plain(text) if self.piper else text      # Piper would read the override markup aloud
+        self.cb = self.voice.startswith('cb:')                # Chatterbox: rendered on cutter, not by the HA webhook
+        self.text = plain(text) if (self.piper or self.cb) else text   # Piper/Chatterbox would read the markup aloud
         if not 1 <= len(self.text) <= 300:
             raise SystemExit(f'text must be 1-300 chars: {self.text!r}')
-        if self.piper: self.speed = 1.0
+        if self.piper or self.cb: self.speed = 1.0
         self.key = sha(f'{self.voice}|{self.text}' + (f'|s{self.speed:g}' if self.speed != 1 else ''))
         self.id = 'c' + self.key                               # [a-z0-9_]{1,40}, stable, re-POST overwrites
         self.raw = os.path.join(CACHE, 'raw', self.key + '.wav')
@@ -134,8 +136,36 @@ def save(path, b):
     os.replace(tmp, path)
 
 
+def render_cb(lines, force=False):
+    """Chatterbox lines: one batch job on cutter (model loaded once, whisper-checked re-rolls), run under
+    tts-eval/guard.sh, which pauses it whenever Playtime is on. Resumable: existing raw WAVs are skipped."""
+    todo = list({l.key: l for l in lines if force or not os.path.exists(l.raw)}.values())
+    if not todo:
+        return
+    if force:
+        for l in todo:
+            if os.path.exists(l.raw): os.remove(l.raw)
+    jobs = []
+    for l in todo:
+        ref, _, style = l.voice[3:].partition('/')
+        jobs.append({'out': l.raw, 'text': l.text, 'ref': ref, 'style': style or ref})
+    os.makedirs(CACHE, exist_ok=True)
+    jf = os.path.join(CACHE, 'cb_jobs.json')
+    with open(jf, 'w') as f:
+        json.dump(jobs, f, indent=1)
+    log(f'Chatterbox: {len(jobs)} line(s) to render on cutter (log: {CACHE}/cb_batch.log)')
+    with open(os.path.join(CACHE, 'cb_batch.log'), 'a') as lf:
+        r = subprocess.run(['bash', '-c', f'cd {CB} && ./guard.sh {CB}/venv-chatterbox/bin/python cb_batch.py {jf}'],
+                           stdout=lf, stderr=subprocess.STDOUT)
+    missing = [l for l in todo if not os.path.exists(l.raw)]
+    if r.returncode or missing:
+        raise RenderError(f'Chatterbox batch failed (exit {r.returncode}, {len(missing)} missing); see {CACHE}/cb_batch.log')
+
+
 def render(lines, force=False):
     """Make sure every line's raw WAV is in the local cache, rendering missing ones in batches of <= BATCH."""
+    render_cb([l for l in lines if l.cb], force)
+    lines = [l for l in lines if not l.cb]
     todo = list({l.key: l for l in lines if force or not os.path.exists(l.raw)}.values())
     if not todo:
         return
