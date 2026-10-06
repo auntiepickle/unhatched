@@ -33,7 +33,7 @@ POOLS = {'song': ['themes/*.flac'],   # FLAC (the MP3 detour is reverted: the st
          'joke': ['jokes/duet/*.flac', 'jokes/qa/[!cf]*.flac'], 'chip': ['jokes/qa/cm_*.flac'], 'fact': ['jokes/qa/fa_*.flac'],
          'silly': ['tts/silly_*.flac'],
          'learn': ['learn/*.flac']}
-DUBS = {'zoboomafoo': 'dubs/zoboomafoo_poo_*.flac'}
+DUBS = {}   # off (Chris, 10-06: "turn off song dub for now"); was {'zoboomafoo': 'dubs/zoboomafoo_poo_*.flac'}
 # Display during a song: themed picks per song, otherwise any of the lively ones (Bunny is just one of many).
 SONG_DISPLAYS = ['Bunny', 'Dance', 'Equalizer', 'Twinkle', 'Fish', 'Snake', 'Pac-Man', 'Fireworks', 'Waves', 'Rain', 'Peekaboo']
 SONG_THEMED = {'moana': ['Waves', 'Fish'], 'little_mermaid': ['Fish', 'Waves'], 'snow_white': ['Twinkle', 'Peekaboo'],
