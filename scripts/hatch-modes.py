@@ -18,8 +18,9 @@ proc = None
 def running():
     global proc
     if proc is not None and proc.poll() is None: return True
-    # also count a show started by hand (pgrep on the script name; this file's own name doesn't match)
-    return subprocess.run(['pgrep', '-f', 'scripts/hatch-show.py'], capture_output=True).returncode == 0
+    # also count a show started by hand: a python process running the script (pgrep -f also matched shells
+    # whose command line merely mentioned the path, which read as "Playtime on" and paused TTS renders)
+    return bool(show_pids())
 def show_pids():
     out = subprocess.run(['ps', '-eo', 'pid,args'], capture_output=True, text=True).stdout.splitlines()
     return [int(l.split()[0]) for l in out if 'scripts/hatch-show.py' in l and 'python' in l and str(os.getpid()) != l.split()[0]]
