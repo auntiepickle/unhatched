@@ -27,6 +27,8 @@ for g in SOURCES:
             rate = subprocess.check_output(['ffprobe', '-v', 'error', '-select_streams', 'a:0', '-show_entries', 'stream=sample_rate',
                                             '-of', 'csv=p=0', src]).decode().strip()
             rate = '48000' if rate in ('44100', '22050', '11025') else rate          # never the 44.1k family
+            if rel.startswith('stories/'): rate = '24000'   # LibriVox sources are 22.05k/64 kbps: 24k loses nothing and
+                                                            # fits the card (its FAT partition is the old 16 GB one)
             subprocess.run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', '-i', src, '-ac', '1', '-ar', rate,
                             '-sample_fmt', 's16', '-map_metadata', '-1', '-fflags', '+bitexact', dst + '.part.wav'], check=True)
             os.replace(dst + '.part.wav', dst); built += 1

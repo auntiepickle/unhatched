@@ -177,6 +177,10 @@ logger:
   # UART0 = GPIO1 TX / GPIO3 RX, 115200 (gpio-map.md: stock console, same pins
   # used for the serial flash in flashing-procedure.md).
   level: DEBUG
+  # 10-06 15:00 task-watchdog reset: a Card Sync connect-error burst blocked in uart_write_bytes on the serial
+  # console and stalled the main loop. Nothing reads the serial port in the nursery; logs go over the API.
+  # For bench work, set baud_rate back to 115200.
+  baud_rate: 0
 
 button:
   - platform: restart

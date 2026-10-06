@@ -125,8 +125,11 @@ inline bool fetch_file(const std::string &url, const char *part, long want, uint
       } else ESP_LOGW(TAG, "GET %s: status %d", url.c_str(), code);
     } else ESP_LOGW(TAG, "GET %s: no connection", url.c_str());
     esp_http_client_close(c); esp_http_client_cleanup(c);
-    if (!got_any && quiet() && ++failures >= 3) return false;     // real errors, not pauses
     if (got_any) failures = 0;
+    else if (quiet()) {                                   // a real error, not a pause: back off, give up after 3
+      if (++failures >= 3) return false;
+      vTaskDelay(pdMS_TO_TICKS(3000 * failures));
+    }
   }
   return have == want;
 }
@@ -141,16 +144,22 @@ inline void task(void *) {
   n_total = n_want; n_done = 0; n_present = 0;
   { struct stat st; if (stat(ROOT, &st) != 0 && mkdir(ROOT, 0775) != 0) ESP_LOGW(TAG, "mkdir %s: errno %d (%s)", ROOT, errno, strerror(errno)); }
   // What the card already has (verified on a previous sync): <ROOT>/index.txt with the same format.
+  // Also index.txt.part: the previous run's progress if it was cut off (reboot) before it could finish.
   Entry *have = nullptr; int n_have = 0;
-  if (FILE *fi = fopen((std::string(ROOT) + "/index.txt").c_str(), "r")) {
-    fseek(fi, 0, SEEK_END); long sz = ftell(fi); fseek(fi, 0, SEEK_SET);
-    char *t = (char *) ps_alloc(sz + 1);
-    if (t) { size_t r = fread(t, 1, sz, fi); t[r] = 0; n_have = parse(t, &have); free(t); }
-    fclose(fi);
+  {
+    std::string all;
+    for (const char *nm : {"/index.txt", "/index.txt.part"})
+      if (FILE *fi = fopen((std::string(ROOT) + nm).c_str(), "r")) {
+        fseek(fi, 0, SEEK_END); long sz = ftell(fi); fseek(fi, 0, SEEK_SET);
+        size_t at = all.size(); all.resize(at + sz);
+        size_t r = fread(&all[at], 1, sz, fi); all.resize(at + r); all += "\n"; fclose(fi);
+      }
+    char *t = (char *) ps_alloc(all.size() + 1);
+    if (t) { memcpy(t, all.data(), all.size()); t[all.size()] = 0; std::string().swap(all); n_have = parse(t, &have); free(t); }
   }
   // The new card index is written line by line as files are verified (no growing string in RAM).
   std::string ip = std::string(ROOT) + "/index.txt";
-  FILE *fo = fopen((ip + ".part").c_str(), "w");
+  FILE *fo = fopen((ip + ".new").c_str(), "w");
   int errors = 0; char msg[96];
   for (int i = 0; i < n_want; i++) {                 // after a stop: keep listing what is already on the card
     Entry &e = want[i];
@@ -161,6 +170,9 @@ inline void task(void *) {
     if (!ok && !stop_req) {
       mkdirs(dst);
       char part[200]; snprintf(part, sizeof part, "%s.part", dst);
+      // The card is nearly full (old 16 GB partition): free the outdated copy and any stale partial first.
+      // (Range-resume still works within this run, across audio pauses.)
+      remove(dst); remove(part);
       snprintf(msg, sizeof msg, "syncing %d/%d", n_done + 1, n_total); set_status(msg);
       uint32_t crc = 0;
       if (fetch_file(base_url + "/" + e.path, part, e.size, &crc) && crc == e.crc) {
@@ -170,11 +182,17 @@ inline void task(void *) {
         ESP_LOGW(TAG, "failed %s (crc=%08x/%08x)", e.path, (unsigned) crc, (unsigned) e.crc);
       }
     }
-    if (ok) { n_present++; if (fo) fprintf(fo, "%s\t%ld\t%08x\n", e.path, e.size, (unsigned) e.crc); }
+    if (ok) {
+      n_present++;
+      if (fo) { fprintf(fo, "%s\t%ld\t%08x\n", e.path, e.size, (unsigned) e.crc); fflush(fo); fsync(fileno(fo)); }
+      if (FILE *fp = fopen((ip + ".part").c_str(), "a")) {   // survives a reboot (read back above)
+        fprintf(fp, "%s\t%ld\t%08x\n", e.path, e.size, (unsigned) e.crc); fflush(fp); fsync(fileno(fp)); fclose(fp);
+      }
+    }
     n_done++;
   }
   free(want); free(have);
-  if (fo) { fflush(fo); fsync(fileno(fo)); fclose(fo); remove(ip.c_str()); rename((ip + ".part").c_str(), ip.c_str()); }
+  if (fo) { fflush(fo); fsync(fileno(fo)); fclose(fo); remove(ip.c_str()); rename((ip + ".new").c_str(), ip.c_str()); remove((ip + ".part").c_str()); }
   if (stop_req) snprintf(msg, sizeof msg, "stopped: %d/%d on card", n_present, n_total);
   else if (errors) snprintf(msg, sizeof msg, "done with %d errors: %d/%d on card", errors, n_present, n_total);
   else snprintf(msg, sizeof msg, "done: %d/%d on card", n_present, n_total);
