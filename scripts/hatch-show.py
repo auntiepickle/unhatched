@@ -132,8 +132,9 @@ class Show:
         return w if (self.card_ok and w in self.card_index) else None
     def refresh_card(self):
         st = str(self.state('Card Sync Status') or '')
-        m = re.match(r'done: (\d+)/(\d+) on card', st)
-        ok = bool(m) and m[1] == m[2] and int(m[2]) == len(self.card_index) and 'Card Play' in self.E
+        # Show content (everything but stories) has been on the card since 10-03. Trust it unless a sync is
+        # writing right now or failed; a card item that doesn't start falls back to the stream (see _play).
+        ok = 'Card Play' in self.E and not st.startswith(('syncing', 'fetching', 'error'))
         if ok != self.card_ok: log('playing from the SD card' if ok else f'streaming (card: {st or "unknown"})')
         self.card_ok = ok
     async def play(self, p, offset=0.0):
@@ -219,6 +220,10 @@ class Show:
                 await asyncio.sleep(0.6)
                 if self.gestures: continue                      # a gesture stopped it; handle it on the next pass
                 break
+            if card and not started and time.time() - t0 > 4:  # not on the card after all: stream it instead
+                stop_it(); await asyncio.sleep(0.5); log(f'{card} did not start from the card; streaming')
+                self.card_index.discard(card) if isinstance(self.card_index, set) else None
+                return await self._play(p, offset)
             if not started and time.time() - t0 > 15:          # stop the half-started stream so it can't collide with the next one
                 stop_it()
                 await asyncio.sleep(0.8); log('did not start'); return 'skip'
