@@ -136,7 +136,7 @@ class Show:
         st = str(self.state('Card Sync Status') or '')
         # Show content (everything but stories) has been on the card since 10-03. Trust it unless a sync is
         # writing right now or failed; a card item that doesn't start falls back to the stream (see _play).
-        ok = 'Card Play' in self.E and not st.startswith(('syncing', 'fetching', 'error'))
+        ok = 'Card Play' in self.E and not st.startswith('error')   # a sync never writes while audio plays (rc16+)
         if ok != self.card_ok: log('playing from the SD card' if ok else f'streaming (card: {st or "unknown"})')
         self.card_ok = ok
     async def play(self, p, offset=0.0):
