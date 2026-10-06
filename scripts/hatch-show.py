@@ -220,7 +220,8 @@ class Show:
                 await asyncio.sleep(0.6)
                 if self.gestures: continue                      # a gesture stopped it; handle it on the next pass
                 break
-            if card and not started and time.time() - t0 > 4:  # not on the card after all: stream it instead
+            if card and not started and time.time() - t0 > 9:  # not on the card after all: stream it instead (a speaker
+                                                               # still held by a stream makes a card start take ~5 s)
                 stop_it(); await asyncio.sleep(0.5); log(f'{card} did not start from the card; streaming')
                 self.card_index.discard(card) if isinstance(self.card_index, set) else None
                 return await self._play(p, offset)
