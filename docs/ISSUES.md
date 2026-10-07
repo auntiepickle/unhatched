@@ -51,6 +51,7 @@ Status: **open**, **watching** (fix shipped, confirming in real use), **fixed**,
 
 | Found | Fixed | Issue | Fix |
 |---|---|---|---|
+| 10-05 | 10-07 | Stories streamed over the marginal Wi-Fi and stuttered | All 547 files on the SD card (stories at 24 kHz to fit the clone's 16 GB partition); Card Sync rc16-rc20 (PSRAM buffers, pauses only for streams, survives reboots). done: 547/547 at 02:59 on 10-07 |
 | 10-05 | 10-05 | Morning princess music fought HA's sleep-mode "resume Water" guard (show quit with "card sound chosen") | HA clears sleep mode before morning music; new Princess Music button (script.playtime_princess, one POST to /playtime/princess, blocked in sleep mode/GM) |
 | 10-04 | 10-04 | No previous-track control | POST /prev on hatch-modes (CD-player rule); HA script.hatch_previous + Prev buttons on the dashboard and portal v2.1 |
 | 10-04 | 10-04 | Moving the Hatch lost the show's place | The show resumes from /tmp/hatch-show.RESUME (item + seconds) on start; used for the 19:24 move |
