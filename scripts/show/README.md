@@ -61,6 +61,6 @@ After adding or changing content:
    `show_manifest.json` and `card_manifest.json` from disk, index.txt included; never hand-edit them).
    Push the tree (same relative paths, manifests LAST) to the SMB share `smb://<ha-host>/<share>/hatch-card`
    (`gio mount smb://<user>@<ha-host>/<share>`; you type the password) and ask HA "sync card" / "sync show" / "sync themes".
-   The laptop no longer serves content (:8099 is off since 10-05; Chris: no laptop streaming by default).
+   The laptop no longer serves content (:8099 is off since 10-05; project rule: nothing streams from a workstation).
 4. Press **Card Sync** on the Hatch (HA dashboard or API) while nothing plays. It fetches only new or changed files (CRC),
    and its status ends with `done: N/N on card`. Until then the show streams.
