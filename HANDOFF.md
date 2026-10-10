@@ -85,9 +85,10 @@ Short orientation for whoever picks this project up next. User-facing documentat
   Dance, Following the Leader, Hop Little Bunnies and Kazoo Kid. HA mirrors them: ping "sync themes" after
   a manifest change.
 - `/tmp/hatch-show.NEXT` = play-next queue for the show (one path per line).
-- Laptop services: the content server on :8099 (since 2026-10-01) and `hatch-modes.py` on :8098 (started
-  with setsid). Both must be running for Playtime. Restart them by port pid, never `pkill -f` (it kills
-  the calling shell).
+- Runtime (since 2026-10-09): the Playtime show runs on precious in HA's container `hatch-show`
+  (~/server/compose/hatch-show, :8098 at 192.168.1.41, log state/hatch-show.log). Nothing runs on cutter at runtime;
+  `scripts/hatch-modes.py`/`hatch-show.py` here are the source (keep HA's copy in sync: tell HA before changing them).
+  Rollback: HA `docker compose down` + URLs back to .46, then `systemctl --user enable --now hatch-modes` on cutter.
 
 - **SD-card library (10-03):** `/Playtime/` on the clone card holds WAV copies of all show content (Card Sync, CRC-checked). Playtime prefers the card (no Wi-Fi in the audio path). Adding content = build, HA sync, card_export + sync card, press Card Sync (see scripts/show/README.md).
 

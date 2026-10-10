@@ -57,7 +57,8 @@ Playtime plays from the Hatch's SD card when the card has the whole library, oth
 After adding or changing content:
 1. `scripts/show/build.py` (speech) and/or prepare songs into `extracted/sounds/themes/` (manifest.json).
 2. Ask HA: "sync themes" / "sync show" (streaming copies).
-3. `scripts/show/card_export.py` (WAV copies + `card/index.txt`), then rebuild `card_manifest.json`.
+3. `scripts/show/card_export.py` (WAV copies + `card/index.txt`), then `scripts/show/manifests.py` (rebuilds
+   `show_manifest.json` and `card_manifest.json` from disk, index.txt included; never hand-edit them).
    Push the tree (same relative paths, manifests LAST) to the SMB share `smb://192.168.1.41/root/hatch-card`
    (`gio mount smb://chris@192.168.1.41/root`, Chris types the password) and ask HA "sync card" / "sync show" / "sync themes".
    The laptop no longer serves content (:8099 is off since 10-05; Chris: no laptop streaming by default).

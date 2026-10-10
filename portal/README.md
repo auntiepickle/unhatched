@@ -25,11 +25,12 @@ designed for a phone (360 px and up).
     answer, princess, riddles), animal facts, phonics (letters, words, rhymes), Pip & Dot chipmunk skits,
     silly lines, song tags, dubs and toots.
   - Category chips and a search box.
-  - ▶ previews the file on the phone (HTML audio from `/local`).
-  - 🔊 plays it on the Hatch: `media_player.play_media` with an absolute URL, `media_content_type: music`,
-    `announce: true` and `extra: {bypass_proxy: true}`.
-  - **SD** (shown only when the file is in the card index) plays it from the card through
-    `text.nursery_hatch_card_play`, so no Wi-Fi is involved.
+  - ▶ (big) plays it on the Hatch, card-first (v2.2.2; nothing in the panel streams): songs → `script.hatch_play_song`
+    (a running song or Play-all is ended first), toots → `script.hatch_toot` (`name`), everything else →
+    `script.hatch_play_item` {path, file}. HA owns the guards, the take-over and the daytime-only stream fallback.
+    While that item plays on the Hatch the button shows ■ and a tap runs `script.hatch_stop` (also at night).
+    Disabled with "Hatch offline" when the speaker or Sound select is unavailable.
+  - 🎧 (small) previews the file on this phone (HTML audio from `/local`).
   - Playing a song with the light on also sets the light to the song's colour and effect.
 - **Editing (v2)**: tap ✎ on a library item to open its editor. Changes are saved through HA, which owns
   `overrides.json`.
@@ -102,7 +103,7 @@ Browsers and the companion app cache `/local` files hard. After every update to 
 version query on `module_url` and restart HA (or reload the panel config):
 
 ```yaml
-    module_url: /local/hatch/portal/hatch-portal.js?v=2   # v=3, v=4, ... on each update
+    module_url: /local/hatch/portal/hatch-portal.js?v=2.2.2   # bump on every update; panel_custom needs an HA restart
 ```
 
 On a phone, you may also need to pull to refresh, or clear the companion app's frontend cache.
@@ -116,7 +117,7 @@ On a phone, you may also need to pull to refresh, or clear the companion app's f
 | `/local/hatch/show/learn/index.json` | Phonics titles and scripts |
 | `/local/hatch/show/jokes.json` (optional, a copy of `scripts/show/content/jokes.json`) | Joke text as titles ("Knock knock: Hurry up who?"); without it they show as "Knock-knock 1" |
 | `/local/hatch/show/cues.json` (optional) | Not used yet |
-| `/local/hatch/card/index.txt` | SD buttons and the Card tab file counts |
+| `/local/hatch/card/index.txt` | Card paths for ▶ and the Card tab file counts |
 | `/local/hatch/sfx/toot_*.flac` | Toots (fixed list of 13 names, plus any `sfx/toot_*` in the card index) |
 
 ## Editing backend (HA)
@@ -142,8 +143,8 @@ These names are constants at the top of `hatch-portal.js` (`SVC_SET`, `SVC_RESET
 ## HA helpers it uses when present
 
 - `script.hatch_stop` and `script.hatch_toot`.
-- `script.hatch_play_song`: used instead of `play_media` for songs, but only if it declares a field named
-  `file`, `song`, `title`, `name` or `track`.
+- `script.hatch_play_song` (songs, started with `script.turn_on`), `script.hatch_play_item` (other items) and
+  `script.hatch_toot`; without play_item the panel plays straight from the card (`text.card_play`), never a stream.
 - `script.hatch_set_effect`: used if it declares an `effect` field. Otherwise the page turns the light on,
   waits 1 s, then sets the effect.
 - `input_boolean.playtime_mode`, `input_boolean.room_theme`, `input_boolean.grandparents_mode` and
