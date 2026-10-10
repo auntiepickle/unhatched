@@ -119,3 +119,5 @@ It is a historical record, not documentation: for the current state read the [RE
   `device_info()` round trip. Hatch Studio 2.2.2 (big play = on the Hatch, small = phone preview). rc21 built (a
   backstop for a stream stuck PLAYING after a reader error), not flashed. Repository clean-up for publication:
   GPL-3.0-or-later, no device identifiers, HA configuration exported to `homeassistant/`, HACS plan.
+- 2026-10-10 14:47: rc22 flashed (rc21's #38 backstop + Home Assistant URLs from the `ha_url` secret). OTA in 9 s, clean
+  reboot, idle. The two Moana tags re-rendered with original lines. Hatch Studio 2.3.0 queued for deploy at the next quiet moment.
