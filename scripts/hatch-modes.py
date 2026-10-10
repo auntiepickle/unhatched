@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tiny control service on the laptop so Home Assistant can switch Playtime on and off.
+"""Tiny control service (hatch-show container on precious) so Home Assistant can switch Playtime on and off.
   GET  /status          -> {"playtime": true|false, "song": "<file>"|null (last song file), "item": "<path>"|null}
   POST /playtime/on     -> starts scripts/hatch-show.py (the Playtime show) if it isn't running
   POST /playtime/restart -> stop + start (picks up a new show version)
@@ -11,7 +11,9 @@
 Run: scripts/hatch-modes.py [--port 8098] [--volume 0.9]. LAN only; no other actions are exposed."""
 import argparse, json, os, subprocess, sys, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-HERE = os.path.dirname(os.path.abspath(__file__)); STOP = '/tmp/hatch-show.STOP'; TOOT = '/tmp/hatch-show.TOOT'
+HERE = os.path.dirname(os.path.abspath(__file__)); STATE = os.environ.get('HATCH_STATE', '/tmp')   # shared with hatch-show.py
+def sf(name): return os.path.join(STATE, name)
+STOP = sf('hatch-show.STOP'); TOOT = sf('hatch-show.TOOT')
 ap = argparse.ArgumentParser(); ap.add_argument('--port', type=int, default=8098); ap.add_argument('--volume', default='0.9')
 A = ap.parse_args()
 proc = None
@@ -37,7 +39,7 @@ def start(args=()):
         except ProcessLookupError: pass
     time.sleep(0.5)
     if os.path.exists(STOP): os.remove(STOP)
-    log = open('/tmp/hatch-show.log', 'a')
+    log = open(sf('hatch-show.log'), 'a')
     proc = subprocess.Popen([sys.executable, os.path.join(HERE, 'hatch-show.py'), *args], stdout=log, stderr=log,
                             cwd=os.path.join(HERE, '..'))
 def stop():
@@ -53,7 +55,7 @@ class H(BaseHTTPRequestHandler):
         if self.path == '/status':
             r = {'playtime': running(), 'song': None, 'item': None}
             try:
-                now = json.load(open('/tmp/hatch-show.NOW'))
+                now = json.load(open(sf('hatch-show.NOW')))
                 if r['playtime'] and time.time() - now.get('ts', 0) < 600: r['song'], r['item'] = now.get('song'), now.get('item')
             except (OSError, ValueError): pass
             return self.reply(200, r)
@@ -67,18 +69,18 @@ class H(BaseHTTPRequestHandler):
             stop()
             if os.path.exists(STOP): os.remove(STOP)
             global proc
-            log = open('/tmp/hatch-show.log', 'a')
-            proc = subprocess.Popen([sys.executable, os.path.join(HERE, 'hatch-show.py'), *(['--volume', '0.05'] if os.path.exists('/tmp/hatch-quiet') else []), '--scene', self.path.rsplit('/', 1)[1]],
+            log = open(sf('hatch-show.log'), 'a')
+            proc = subprocess.Popen([sys.executable, os.path.join(HERE, 'hatch-show.py'), *(['--volume', '0.05'] if os.path.exists(sf('hatch-quiet')) else []), '--scene', self.path.rsplit('/', 1)[1]],
                                     stdout=log, stderr=log, cwd=os.path.join(HERE, '..'))
             return self.reply(200, {'scene': self.path.rsplit('/', 1)[1]})
         if self.path == '/playtime/reload':          # load new show code at the next item boundary (nothing gets cut)
-            if running(): open('/tmp/hatch-show.RELOAD', 'w').close(); return self.reply(200, {'reload': 'at next item'})
+            if running(): open(sf('hatch-show.RELOAD'), 'w').close(); return self.reply(200, {'reload': 'at next item'})
             return self.reply(200, {'reload': False})
         if self.path == '/skip':                     # next track in the running show
-            if running(): open('/tmp/hatch-show.SKIP', 'w').close(); return self.reply(200, {'handled': True})
+            if running(): open(sf('hatch-show.SKIP'), 'w').close(); return self.reply(200, {'handled': True})
             return self.reply(200, {'handled': False})
         if self.path == '/prev':                     # previous track in the running show
-            if running(): open('/tmp/hatch-show.PREV', 'w').close(); return self.reply(200, {'handled': True})
+            if running(): open(sf('hatch-show.PREV'), 'w').close(); return self.reply(200, {'handled': True})
             return self.reply(200, {'handled': False})
         if self.path == '/toot':
             if running(): open(TOOT, 'w').close(); return self.reply(200, {'handled': True})

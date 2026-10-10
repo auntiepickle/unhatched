@@ -30,8 +30,9 @@ from dataclasses import dataclass, field
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
-BEATMAPS = os.path.join(ROOT, 'extracted', 'sounds', 'beatmaps')
-DEFAULT_CONFIG = os.path.join(HERE, 'config.json')
+BEATMAPS = os.environ.get('CONDUCTOR_BEATMAPS') or os.path.join(ROOT, 'extracted', 'sounds', 'beatmaps')
+DEFAULT_CONFIG = os.path.join(HERE, 'config.json')   # your devices (git-ignored); the example is used until you copy it
+if not os.path.exists(DEFAULT_CONFIG): DEFAULT_CONFIG = os.path.join(HERE, 'config.example.json')
 PINK = (1.0, 0.39, 0.67)
 BLUE = (0.0, 0.0, 1.0)
 
@@ -759,7 +760,7 @@ def require_live(cfg, config_path):
     return wid
 
 # ============================================================== the Conductor (show integration)
-MANIFEST = os.path.join(ROOT, 'extracted', 'sounds', 'themes', 'manifest.json')
+MANIFEST = os.environ.get('CONDUCTOR_MANIFEST') or os.path.join(ROOT, 'extracted', 'sounds', 'themes', 'manifest.json')
 
 def load_beatmap(stem, beatmap_dir=BEATMAPS):
     """The beat map, with the song's current manifest palette/colour attached (the manifest is the source)."""

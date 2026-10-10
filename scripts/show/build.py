@@ -18,11 +18,13 @@ from email.utils import parsedate_to_datetime
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
 CONTENT = os.path.join(HERE, 'content')
-SOUNDS = os.path.join(ROOT, 'extracted', 'sounds')          # served at http://192.168.1.46:8099/
+SOUNDS = os.path.join(ROOT, 'extracted', 'sounds')          # pushed to HA's www/hatch and the SD card (README)
 CACHE = os.path.join(ROOT, 'extracted', 'show_cache')       # gitignored, not served
-HA = 'http://192.168.1.41:8123'
 # The webhook id works like a password (HA webhooks are unauthenticated): keep it in the gitignored secrets.yaml.
-_m = re.search(r'^ha_tts_webhook_id:\s*"?([^"\n]+)"?', open(os.path.join(ROOT, 'secrets.yaml')).read(), re.M)
+_sec = open(os.path.join(ROOT, 'secrets.yaml')).read()
+_u = re.search(r'^ha_url:\s*"?([^"\n]+)"?', _sec, re.M)
+HA = (os.environ.get('HATCH_HA_URL') or (_u.group(1) if _u else 'http://homeassistant.local:8123')).rstrip('/')
+_m = re.search(r'^ha_tts_webhook_id:\s*"?([^"\n]+)"?', _sec, re.M)
 if not _m: sys.exit('secrets.yaml: add ha_tts_webhook_id (the Hatch TTS render webhook id from Home Assistant)')
 WEBHOOK = HA + '/api/webhook/' + _m.group(1)
 REMOTE_DIR = 'show'
@@ -31,7 +33,7 @@ ASM = 'a3'                     # bump when assembly/levelling changes (rebuilds 
 TARGET_I, TARGET_TP, SR = -16.0, -1.5, 48000
 SFX_I = -15.0                  # toots sit just above the voice (lower ones were inaudible on the small speaker)
 BATCH = 40                     # the webhook queues up to 50
-CB = '/home/chris/tts-eval'    # Chatterbox (voices 'cb:<ref>' or 'cb:<ref>/<style>'): renders locally on cutter
+CB = os.environ.get('CHATTERBOX_DIR', os.path.expanduser('~/tts-eval'))    # Chatterbox (voices 'cb:<ref>' or 'cb:<ref>/<style>'): rendered locally
 MARKUP = re.compile(r'\[([^\]]+)\]\(/[^)]*/\)')   # [text](/ipa/): misaki (Kokoro) pronunciation override
 
 
@@ -77,7 +79,7 @@ class Line:
             raise SystemExit(f'no voice configured for role "{role}" (config.json / --voices)')
         self.voice, self.pitch, self.tempo, self.speed = voice_spec(voices[role])
         self.piper = self.voice == 'lessac'
-        self.cb = self.voice.startswith('cb:')                # Chatterbox: rendered on cutter, not by the HA webhook
+        self.cb = self.voice.startswith('cb:')                # Chatterbox: rendered locally, not by the HA webhook
         self.orig = text
         self.text = plain(text) if (self.piper or self.cb) else text   # Piper/Chatterbox would read the markup aloud
         if not 1 <= len(self.text) <= 300:
@@ -138,7 +140,7 @@ def save(path, b):
 
 
 def render_cb(lines, force=False):
-    """Chatterbox lines: one batch job on cutter (model loaded once, whisper-checked re-rolls), run under
+    """Chatterbox lines: one local batch job (model loaded once, whisper-checked re-rolls), run under
     tts-eval/guard.sh, which pauses it whenever Playtime is on. Resumable: existing raw WAVs are skipped."""
     todo = list({l.key: l for l in lines if force or not os.path.exists(l.raw)}.values())
     if not todo:
@@ -154,7 +156,7 @@ def render_cb(lines, force=False):
     jf = os.path.join(CACHE, 'cb_jobs.json')
     with open(jf, 'w') as f:
         json.dump(jobs, f, indent=1)
-    log(f'Chatterbox: {len(jobs)} line(s) to render on cutter (log: {CACHE}/cb_batch.log)')
+    log(f'Chatterbox: {len(jobs)} line(s) to render locally (log: {CACHE}/cb_batch.log)')
     with open(os.path.join(CACHE, 'cb_batch.log'), 'a') as lf:
         r = subprocess.run(['bash', '-c', f'cd {CB} && ./guard.sh {CB}/venv-chatterbox/bin/python cb_batch.py {jf}'],
                            stdout=lf, stderr=subprocess.STDOUT)

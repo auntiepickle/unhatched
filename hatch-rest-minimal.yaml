@@ -192,7 +192,7 @@ output:
 
   # --- AW9110B OUT0: LED / boost-converter (U1) enable. Nothing lights
   #     without it (gpio-map.md hal_enable_leds, med conf.).
-  #     TODO: confirm OUT0 = LED enable in notes/hardware-details.md.
+  #     OUT0 = LED enable (confirmed on the bench 2026-10-01; notes/hardware-details.md).
   - platform: template
     id: aw_out0_led_enable
     type: binary

@@ -1,0 +1,233 @@
+# Toot that interrupts and resumes (the parent 2026-10-03: "When I click toot it should make the unit stop what it's
+# doing. Toot. Then go back."). Bridge until the firmware can mix an announcement over a paused stream.
+#   1. Playtime running on the laptop → POST the laptop /toot (the show stops, toots, resumes the same item).
+#   2. A card sound is looping → remember it, toot (announcement stops the card), reselect it (it fades back in).
+#   3. One of HA's own streams (story, song, story chain) → hold the chain (input_boolean.nursery_hatch_toot_hold),
+#      toot, cut the rest of the file from the elapsed position −1 s with ffmpeg (~1 s) into www/hatch/tmp/,
+#      play that; the story/song scripts wait through the hold, so a chain continues with the next item.
+#   4. Idle → just toot (dashboard button only: the device toots by itself when its connect button is pressed).
+# Blocked in Grandparents Mode and sleep mode. The device's own "toot" gesture is handled for cases 1-3 only.
+hatch_toot:
+  input_text:
+    nursery_hatch_now_playing:
+      name: Nursery Hatch now playing (file|start)
+      icon: mdi:play-box-outline
+      max: 255
+  input_boolean:
+    nursery_hatch_toot_hold:
+      name: Nursery Hatch toot hold
+      icon: mdi:pause-octagon
+
+  rest_command:
+    playtime_toot:
+      url: http://homeassistant.local:8098/toot
+      method: POST
+      timeout: 5
+
+  shell_command:
+    # src/out are validated in script.hatch_toot (^(stories|themes|tmp)/[a-z0-9_./-]+\.(flac|mp3)$, no "..").
+    # 2026-10-03: the cut keeps the source format and rate (stories FLAC 32 kHz, songs MP3 128k/48 kHz) because it is
+    # streamed with bypass_proxy; never resample into the 44.1 kHz family (plays at half speed on the device).
+    hatch_cut_resume: "ffmpeg -nostdin -loglevel error -y -ss {{ pos }} -i /config/www/hatch/{{ src }} -af afade=t=in:d=0.15 -ac 1 -sample_fmt s16 -c:a flac /config/www/hatch/tmp/{{ out }}"
+    hatch_cut_resume_mp3: "ffmpeg -nostdin -loglevel error -y -ss {{ pos }} -i /config/www/hatch/{{ src }} -af afade=t=in:d=0.15 -ac 1 -c:a libmp3lame -b:a 128k /config/www/hatch/tmp/{{ out }}"
+    hatch_tmp_cleanup: "mkdir -p /config/www/hatch/tmp && find /config/www/hatch/tmp -name 'resume_*' -mmin +120 -delete"
+
+  script:
+    hatch_toot:
+      alias: Hatch - Toot (pause, toot, resume)
+      icon: mdi:weather-windy
+      mode: single
+      max_exceeded: silent
+      fields:
+        source:
+          description: button (dashboard) or gesture (device connect button)
+          example: button
+        name:
+          description: optional toot to play from the card, e.g. toot_braap (Hatch Studio's Toots list); default a random one. A running Playtime show picks its own.
+          example: toot_braap
+      sequence:
+        - alias: blocked while Grandparents Mode or sleep mode is on
+          condition: template
+          value_template: "{{ is_state('input_boolean.grandparents_mode', 'off') and is_state('input_boolean.nursery_sleep_mode', 'off') }}"
+        - variables:
+            src: "{{ source | default('button') }}"
+        # 2026-10-10 the parent: a toot interrupts a card story/song and it resumes; blocked in sleep mode; ALWAYS from the SD card,
+        # never streamed (any stream stops the card player). The toot WAVs are on the card under sfx/ (0.2-3 s).
+        - variables:
+            toots: ['toot_braap', 'toot_deflate', 'toot_flutter', 'toot_long', 'toot_pffff', 'toot_rising', 'toot_rumble', 'toot_short', 'toot_squeak', 'toot_squeaky', 'toot_squeaky_long', 'toot_tiny', 'toot_trumpet_long']
+        - variables:
+            toot: "sfx/{{ name if (name is defined and name in toots) else (toots | random) }}.wav"
+        # 1. Playtime (the hatch-show container): the show stops, toots from the card and resumes by itself
+        - action: rest_command.playtime_status
+          continue_on_error: true
+          response_variable: st
+        - if: "{{ st is defined and st.status == 200 and (st.content.playtime | default(false)) }}"
+          then:
+            - action: rest_command.playtime_toot
+              continue_on_error: true
+            - stop: Playtime handled the toot
+        - variables:
+            spk: "{{ states('media_player.nursery_hatch_speaker') }}"
+            card: "{{ states('select.nursery_hatch_sound') }}"
+            sd_on: "{{ is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'on') }}"
+            np: "{{ states('input_text.nursery_hatch_now_playing') }}"
+            np_file: "{{ np.split('|')[0] if '|' in np else '' }}"
+            np_start: "{{ (np.split('|')[1] | float(0)) if '|' in np else 0 }}"
+            item_ok: "{{ np_start > 0 and '..' not in np_file and np_file is match('^(stories|themes)/[a-z0-9_./-]+\\.flac$') }}"
+            card_item: "{{ sd_on and item_ok }}"
+            starting: >-
+              {{ expand('script.hatch_play_song', 'script.hatch_play_songs', 'script.hatch_play_story', 'script.hatch_play_next_story')
+                 | selectattr('state', 'eq', 'on') | list | count > 0
+                 and not sd_on and spk not in ['playing', 'buffering', 'announcing'] }}
+            stream_item: >-
+              {{ not sd_on and spk in ['playing', 'buffering'] and np_start > 0 and '..' not in np_file
+                 and np_file is match('^(stories|themes|tmp)/[a-z0-9_./-]+\\.(flac|mp3)$') }}
+        - alias: 2026-10-05 the parent - a press while a toot is sounding is ignored (no queue, no retry)
+          condition: template
+          value_template: "{{ spk != 'announcing' and is_state('input_boolean.nursery_hatch_toot_hold', 'off') }}"
+        - alias: 2026-10-10 test - a press while a song/story is still starting (card start not seen yet) is ignored; a toot there took over the card start and ended the song
+          condition: template
+          value_template: "{{ not starting }}"
+        - choose:
+            # 2. a story or song playing from the card: stop it, toot, resume it from the same spot
+            - conditions: "{{ card_item }}"
+              sequence:
+                - alias: hold - the story/song scripts keep waiting (and push their deadline) while this is on
+                  action: input_boolean.turn_on
+                  target:
+                    entity_id: input_boolean.nursery_hatch_toot_hold
+                - variables:
+                    pos: "{{ [0, now().timestamp() - np_start - 1] | max | round(1) }}"
+                    path: "{{ np_file[:-5] }}.wav"
+                - action: text.set_value
+                  continue_on_error: true
+                  target:
+                    entity_id: text.nursery_hatch_card_play
+                  data:
+                    value: STOP
+                - wait_template: "{{ is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'off') }}"
+                  timeout: "00:00:03"
+                - action: text.set_value
+                  continue_on_error: true
+                  target:
+                    entity_id: text.nursery_hatch_card_play
+                  data:
+                    value: "{{ toot }}"
+                - wait_template: "{{ is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'on') }}"
+                  timeout: "00:00:03"
+                - wait_template: "{{ is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'off') }}"
+                  timeout: "00:00:06"
+                - delay: "00:00:00.5"
+                - action: text.set_value
+                  continue_on_error: true
+                  target:
+                    entity_id: text.nursery_hatch_card_play
+                  data:
+                    value: "{{ path }}{{ ('@' ~ pos) if pos > 0.5 else '' }}"
+                - wait_template: "{{ is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'on') }}"
+                  timeout: "00:00:08"
+                - alias: now_playing keeps a virtual start time, so the next toot finds the right spot again
+                  action: input_text.set_value
+                  target:
+                    entity_id: input_text.nursery_hatch_now_playing
+                  data:
+                    value: "{{ np_file }}|{{ (now().timestamp() - pos) | round(1) }}"
+                - action: input_boolean.turn_off
+                  target:
+                    entity_id: input_boolean.nursery_hatch_toot_hold
+            # 3. one of HA's own streams (a rare daytime fallback): stop it, toot from the card, then resume the item FROM THE CARD
+            #    at the same spot (stories/ and themes/ are on the card); never streamed again (the parent 2026-10-10). Otherwise it ends.
+            - conditions: "{{ stream_item }}"
+              sequence:
+                - action: input_boolean.turn_on
+                  target:
+                    entity_id: input_boolean.nursery_hatch_toot_hold
+                - variables:
+                    pos: "{{ [0, (now().timestamp() - np_start - 1)] | max | round(1) }}"
+                    resumable: "{{ np_file is match('^(stories|themes)/[a-z0-9_./-]+\\.flac$') }}"
+                    path: "{{ np_file[:-5] ~ '.wav' if np_file.endswith('.flac') else '' }}"
+                - action: media_player.media_stop
+                  continue_on_error: true
+                  target:
+                    entity_id: media_player.nursery_hatch_speaker
+                - wait_template: "{{ states('media_player.nursery_hatch_speaker') not in ['playing', 'buffering', 'announcing'] }}"
+                  timeout: "00:00:05"
+                - action: text.set_value
+                  continue_on_error: true
+                  target:
+                    entity_id: text.nursery_hatch_card_play
+                  data:
+                    value: "{{ toot }}"
+                - wait_template: "{{ is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'on') }}"
+                  timeout: "00:00:03"
+                - wait_template: "{{ is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'off') }}"
+                  timeout: "00:00:06"
+                - delay: "00:00:00.5"
+                - if: "{{ resumable }}"
+                  then:
+                    - action: text.set_value
+                      continue_on_error: true
+                      target:
+                        entity_id: text.nursery_hatch_card_play
+                      data:
+                        value: "{{ path }}{{ ('@' ~ pos) if pos > 0.5 else '' }}"
+                    - wait_template: "{{ is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'on') }}"
+                      timeout: "00:00:08"
+                    - action: input_text.set_value
+                      target:
+                        entity_id: input_text.nursery_hatch_now_playing
+                      data:
+                        value: "{{ np_file }}|{{ (now().timestamp() - pos) | round(1) }}"
+                - action: input_boolean.turn_off
+                  target:
+                    entity_id: input_boolean.nursery_hatch_toot_hold
+            # 4. a loop sound (Water etc.) from the card: the toot replaces it (the firmware sets the select to Off), then back
+            - conditions: "{{ sd_on and card not in ['Off', 'unknown', 'unavailable'] }}"
+              sequence:
+                - action: text.set_value
+                  continue_on_error: true
+                  target:
+                    entity_id: text.nursery_hatch_card_play
+                  data:
+                    value: "{{ toot }}"
+                - wait_template: "{{ not is_state('select.nursery_hatch_sound', card) }}"
+                  timeout: "00:00:03"
+                - wait_template: "{{ is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'off') }}"
+                  timeout: "00:00:06"
+                - delay: "00:00:00.5"
+                - action: select.select_option
+                  continue_on_error: true
+                  target:
+                    entity_id: select.nursery_hatch_sound
+                  data:
+                    option: "{{ card }}"
+            # 5. idle (dashboard button only; the device toots by itself when idle)
+            - conditions: "{{ src == 'button' and not sd_on and spk not in ['playing', 'buffering', 'announcing'] }}"
+              sequence:
+                - action: text.set_value
+                  continue_on_error: true
+                  target:
+                    entity_id: text.nursery_hatch_card_play
+                  data:
+                    value: "{{ toot }}"
+                - alias: stay running until the toot is over, so extra presses are dropped (mode single), not queued on the device
+                  wait_template: "{{ is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'on') }}"
+                  timeout: "00:00:03"
+                - wait_template: "{{ is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'off') }}"
+                  timeout: "00:00:06"
+
+  automation:
+    - id: hatch_toot_gesture
+      alias: Hatch - device toot gesture (connect button) interrupts and resumes
+      mode: single
+      max_exceeded: silent
+      triggers:
+        - trigger: state
+          entity_id: event.nursery_hatch_gesture
+      conditions:
+        - "{{ trigger.to_state is not none and trigger.from_state is not none and trigger.from_state.state not in ['unavailable', 'unknown'] }}"
+        - "{{ trigger.to_state.attributes.event_type | default('') == 'toot' }}"
+      actions:
+        - action: script.hatch_toot
+          data:
+            source: gesture

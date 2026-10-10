@@ -62,5 +62,5 @@ Note: `.tmpwav` in the root is 7,351,756 B — identical size to `Steady_Rain_20
 | 10192 | `011_brahms16.wav` (Brahms) | — |
 | 10193 | `013_twinkle16.wav` (Twinkle) | — |
 | 10200 | `Brown_Noise_2_20210412.wav` → firmware substitutes `RIOT_BrownNoise_CGV3_20240115.wav` | assets.ctfassets.net |
-Routine (favorite) IDs are separate 8-digit numbers (e.g. 63862538 = the WhiteNoise routine playing `003_pinknoise16.wav`).
+Routine (favorite) IDs are separate 8-digit numbers (8-digit numbers, one per saved routine).
 Correction to an earlier guess: the firmware plays the **WAV** files from SD (and caches small ones into the 8 MiB flash `samples` partition); the `Rest_Sounds/BIN/` raw twins were not touched.

@@ -6,7 +6,42 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
-## [0.1.0-alpha.4] - 2026-10-02 (flashed, not tagged: waiting for Chris's test)
+Everything below has been on the device as release candidates rc5 to rc20 of `0.1.0-alpha.4` (2026-10-03 to
+2026-10-10); rc21 is built and not yet flashed.
+
+### Added
+- **SD-card library** (`hatch_card.h`): `Card Sync` downloads WAV copies of all show content from Home
+  Assistant into `/Playtime/` on the card (CRC-checked, resumable, PSRAM buffers, keeps going during card
+  playback, pauses only for streams); `Card Play` plays one file once, with an optional `@offset`.
+  `Card Sync Status`, `Card Sync Stop`. Every song, joke, phonics clip, story and toot now plays from the
+  card; streams are a daytime fallback.
+- **Display overlays** (`hatch_osd.h`): every change shows briefly on the clock (mode names, volume,
+  brightness), then the display returns to its mode. `Face` select (Talk, Surprised, Happy, Wink) for
+  punchlines.
+- Health sensors: `Heap Free`, `PSRAM Free`, `Loop Time`, `WiFi Signal`, `Uptime`, `Reset Reason`.
+- `hatch-rest-ble.yaml`: experimental passive Bluetooth proxy variant (compiles; not soaked).
+- Playtime show: previous/next track, princess playlist, resume after a power cut or move, reload between
+  items, card-first with a round-trip freshness check before any stream fallback (never at night).
+- Hatch Studio 2.2.2 (`portal/`): card-first play on the Hatch, phone preview, overrides editor.
+- `runtime/`: container for the show next to Home Assistant. `homeassistant/`: scrubbed HA configuration.
+- `scripts/show/manifests.py`: rebuilds the content manifests from disk.
+- LICENSE: GPL-3.0-or-later.
+
+### Changed
+- Night guard (rc15): with `Clock Display` off, Beat and Audio Reactive hold the light steady.
+- Speaker media player buffer 2.5 MB; I2S speaker buffer 3 s (rc17).
+- Serial logging off (`baud_rate: 0`, rc18): UART logging during connection errors tripped the task watchdog.
+- `audio_busy` counts streams only (rc20), so Card Sync continues while the card plays.
+- Stories are exported at 24 kHz so the whole library fits the card's 16 GB partition.
+- Home Assistant URLs in the firmware come from the `ha_url` secret instead of being hard-coded.
+- Playtime show voices: Chatterbox for the storyteller and the kid, Kokoro for phonics.
+
+### Fixed
+- OOM abort after Card Sync (rc16), "Parent bus is busy" on card start (rc17), task watchdog from UART
+  logging (rc18), card full at 8.2 GB (rc19).
+- A streamed item that stays PLAYING after a reader error now stops itself after 10 s (rc21, backstop; #38).
+
+## [0.1.0-alpha.4] - 2026-10-02
 
 ### Added
 - **Beat** light effect. The light rests dimmed and flashes up on transients such as drum hits and claps. A hit

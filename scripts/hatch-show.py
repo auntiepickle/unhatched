@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """The Hatch "show": an endless random mix of songs with a joke and a silly line or phonics bit between them.
-Runs on the laptop and streams from the laptop's file server (python3 -m http.server 8099 in extracted/sounds).
+Runs in the hatch-show container on precious; plays from the Hatch's SD card, else streams from HA's /local/hatch/.
 
-  scripts/hatch-show.py [--volume 0.9] [--preview 6]   start (--preview: first N s of each item, for testing) (Ctrl-C, or `touch /tmp/hatch-show.STOP`, to end)
+  scripts/hatch-show.py [--volume 0.9] [--preview 6]   start (--preview: first N s of each item, for testing) (Ctrl-C, or `touch $HATCH_STATE/hatch-show.STOP` (default /tmp), to end)
 
 - Pools are re-scanned every round and shuffled; nothing repeats until a pool is used up, so new content shows up
   automatically: themes/ (songs), jokes/call + jokes/qa (jokes), tts/silly_* (silly lines), learn/ (phonics).
@@ -15,20 +15,28 @@ Runs on the laptop and streams from the laptop's file server (python3 -m http.se
 import argparse, asyncio, glob, json, os, random, re, subprocess, sys, time, urllib.request
 from aioesphomeapi import APIClient, APIConnectionError, MediaPlayerCommand, MediaPlayerState
 REPO = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); SND = os.path.join(REPO, 'extracted', 'sounds')
-BASE = 'http://192.168.1.46:8099/';   # laptop: only for the toot-resume temp file now
-HA_LOCAL = 'http://192.168.1.41:8123/local/hatch/'   # HA hosts all show audio (themes/, sfx/, show/<path>)
-def url(p):
-    if p.startswith('tmp/'): return BASE + p
-    return HA_LOCAL + (p if p.startswith(('themes/', 'sfx/')) else 'show/' + p)
-STOP = '/tmp/hatch-show.STOP'; TOOT = '/tmp/hatch-show.TOOT'
+WWW = os.environ.get('HATCH_WWW')   # precious: HA's www/hatch tree (themes/, sfx/, card/ at the top, the rest under show/)
+STATE = os.environ.get('HATCH_STATE', '/tmp')   # flag / NOW / RESUME / HISTORY files (shared with hatch-modes.py)
+def _ha_url():   # HATCH_HA_URL, else ha_url in secrets.yaml, else Home Assistant's default host name
+    u = os.environ.get('HATCH_HA_URL')
+    if not u:
+        try: u = re.search(r'^ha_url:\s*"?([^"\n]+)"?', open(os.path.join(REPO, 'secrets.yaml')).read(), re.M).group(1)
+        except Exception: u = 'http://homeassistant.local:8123'
+    return u.rstrip('/')
+HA_LOCAL = _ha_url() + '/local/hatch/'   # HA hosts all show audio (themes/, sfx/, show/<path>)
+def url(p): return HA_LOCAL + (p if p.startswith(('themes/', 'sfx/')) else 'show/' + p)
+def root(p): return SND if not WWW else (WWW if p.startswith(('themes/', 'sfx/', 'card/')) else os.path.join(WWW, 'show'))
+def local(p): return os.path.join(root(p), p)
+def sf(name): return os.path.join(STATE, name)
+STOP = sf('hatch-show.STOP'); TOOT = sf('hatch-show.TOOT')
 LOST = None                     # asyncio.Event set by main() when the Hatch drops off
-RELOAD = '/tmp/hatch-show.RELOAD'  # load new code between two items (never mid-item)
-SKIP = '/tmp/hatch-show.SKIP'   # "next track" request (hatch-modes /skip)
-PREV = '/tmp/hatch-show.PREV'   # "previous track" request (hatch-modes /prev)
-RESUME = '/tmp/hatch-show.RESUME'  # "<path>\t<seconds>": play this first, from there (after a power cut / move)
-HIST = '/tmp/hatch-show.HISTORY'  # songs heard, kept across show restarts
-NOW = '/tmp/hatch-show.NOW'     # current item (read by hatch-modes /status)
-NEXT = '/tmp/hatch-show.NEXT'   # optional: one path per line (e.g. jokes/qa/cm_01.flac), played first in its slot
+RELOAD = sf('hatch-show.RELOAD')  # load new code between two items (never mid-item)
+SKIP = sf('hatch-show.SKIP')   # "next track" request (hatch-modes /skip)
+PREV = sf('hatch-show.PREV')   # "previous track" request (hatch-modes /prev)
+RESUME = sf('hatch-show.RESUME')  # "<path>\t<seconds>": play this first, from there (after a power cut / move)
+HIST = sf('hatch-show.HISTORY')  # songs heard, kept across show restarts
+NOW = sf('hatch-show.NOW')     # current item (read by hatch-modes /status)
+NEXT = sf('hatch-show.NEXT')   # optional: one path per line (e.g. jokes/qa/cm_01.flac), played first in its slot
 POOLS = {'song': ['themes/*.flac'],   # FLAC (the MP3 detour is reverted: the stutter was CPU starvation, fixed in rc9)
          'joke': ['jokes/duet/*.flac', 'jokes/qa/[!cf]*.flac'], 'chip': ['jokes/qa/cm_*.flac'], 'fact': ['jokes/qa/fa_*.flac'],
          'silly': ['tts/silly_*.flac'],
@@ -43,22 +51,23 @@ SONG_THEMED = {'moana': ['Waves', 'Fish'], 'little_mermaid': ['Fish', 'Waves'], 
                'bunnies': ['Bunny'], 'kazoo': ['Dance', 'Equalizer'], 'beluga': ['Fish', 'Waves'], 'send_me': ['Dance', 'Equalizer'],
                'ice_age': ['Snake', 'Twinkle'], 'slippery_fish': ['Fish', 'Waves'], 'freeze_dance': ['Dance', 'Equalizer'], 'peter_pan': ['Snake', 'Dance'], 'totoro': ['Rain', 'Bunny'], 'frozen': ['Twinkle', 'Snake']}
 _dur = {}
+def flac_dur(path):
+    """Seconds from the FLAC STREAMINFO block (always the first block), or None if it isn't a FLAC with a known length."""
+    with open(path, 'rb') as f:
+        if f.read(4) != b'fLaC' or f.read(4)[0] & 0x7F != 0: return None
+        si = f.read(34)
+    bits = int.from_bytes(si[10:18], 'big'); rate, total = bits >> 44, bits & ((1 << 36) - 1)
+    return total / rate if rate and total else None
 def dur(p):
     if p not in _dur:
-        _dur[p] = float(subprocess.check_output(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', os.path.join(SND, p)]))
+        _dur[p] = flac_dur(local(p)) or float(subprocess.check_output(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', local(p)]))
     return _dur[p]
-def resume_copy(p, offset):
-    """The rest of p from offset seconds, with a short fade-in, as a temporary file the Hatch can stream."""
-    out = os.path.join('tmp', 'resume.flac'); os.makedirs(os.path.join(SND, 'tmp'), exist_ok=True)
-    subprocess.run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', '-ss', f'{offset:.2f}', '-i', os.path.join(SND, p),
-                    '-af', 'afade=t=in:d=0.15', '-ar', '48000', '-ac', '1', '-sample_fmt', 's16', '-c:a', 'flac', os.path.join(SND, out)], check=True)
-    _dur.pop(out, None); return out
-def files(globs): return sorted({os.path.relpath(p, SND) for g in globs for p in glob.glob(os.path.join(SND, g))})
+def files(globs): return sorted({os.path.relpath(p, root(g)) for g in globs for p in glob.glob(local(g))})
 PLAYLISTS = {'princess': ['snow_white', 'cinderella', 'sleeping_beauty', 'little_mermaid', 'beauty_beast', 'aladdin',
                          'pocahontas', 'mulan', 'frozen_let_it_go', 'moana_how_far']}   # --playlist: only these songs, back to back
 def stem(p): return os.path.splitext(os.path.basename(p))[0]
 def load_json(p, default):
-    try: return json.load(open(os.path.join(SND, p)))
+    try: return json.load(open(local(p)))
     except Exception: return default
 def log(*a): print(time.strftime('%H:%M:%S'), *a, flush=True)
 
@@ -72,7 +81,7 @@ class Show:
         self.effect = {stem(i['file']): i.get('effect', 'Beat') for i in m.get('items', [])}   # from the beat analysis
         self.palette = {stem(i['file']): i.get('palette') for i in m.get('items', [])}        # 3-4 colours per song
         self.cues = load_json('cues.json', {})             # punchline times per speech piece (scripts/show/build.py)
-        try: self.card_index = {l.split('\t')[0] for l in open(os.path.join(SND, 'card', 'index.txt')) if l.strip()}
+        try: self.card_index = {l.split('\t')[0] for l in open(local('card/index.txt')) if l.strip()}
         except FileNotFoundError: self.card_index = set()
         self.card_ok = False                                # set per round from the device's Card Sync Status
         self.history, self._prev_elapsed = (open(HIST).read().split() if os.path.exists(HIST) else []), 0.0                                   # songs heard, for "previous track"
@@ -150,18 +159,18 @@ class Show:
         if getattr(self, '_pending_fx', None):
             await asyncio.sleep(1.6); self.c.light_command(self.E['Light'].key, effect=self._pending_fx); self._pending_fx = None
         """Play p (from offset seconds) -> 'done' | 'skip' | 'stop'"""
+        card = self.card_path(p)                      # the SD card copy if the card has the whole library, else stream
+        if not card and offset > 0.5: log(f'{p}: not on the card, so it restarts from the beginning'); offset = 0.0
         try:                                           # what's playing, for HA (hatch-modes /status "song")
             with open(NOW + '.part', 'w') as f: json.dump({'item': p, 'song': os.path.basename(p) if p.startswith(('themes/', 'dubs/')) else None, 'ts': time.time(), 'offset': offset}, f)
             os.replace(NOW + '.part', NOW)
         except OSError: pass
-        card = self.card_path(p)                      # the SD card copy if the card has the whole library, else stream
         if card:
             log('play', p, f'({dur(p):.1f} s) from card' + (f' at {offset:.0f} s' if offset > 0.5 else ''))
             self.c.text_command(self.E['Card Play'].key, card + (f'@{offset:.2f}' if offset > 0.5 else ''))
         else:
-            src = resume_copy(p, offset) if offset > 0.5 else p
-            log('play', p, f'({dur(p):.1f} s)' + (f' from {offset:.0f} s' if src != p else ''))
-            self.c.media_player_command(self.mp.key, media_url=url(src), announcement=True)
+            log('play', p, f'({dur(p):.1f} s)')
+            self.c.media_player_command(self.mp.key, media_url=url(p), announcement=True)
         def stop_it():
             if card: self.c.text_command(self.E['Card Play'].key, 'STOP')
             else: self.c.media_player_command(self.mp.key, command=MediaPlayerCommand.STOP, announcement=True)
@@ -225,7 +234,7 @@ class Show:
                 break
             if card and not started and time.time() - t0 > 15: # not on the card after all (a speaker still held by a
                                                                # stream makes a card start take ~5 s; late state ~10 s)
-                # 2026-10-10 (Chris: "wtf are we streaming it when it's on the card"): a stream stops the card player,
+                # 2026-10-10: a stream stops the card player,
                 # so on late state it would kill a card item that IS playing. Stream only on fresh state, never at night.
                 # Fresh = a round trip answers: the API is one ordered stream, so once device_info() returns, every state the
                 # Hatch sent before it (incl. a late SD Sound Playing = on) has already gone through on_state.

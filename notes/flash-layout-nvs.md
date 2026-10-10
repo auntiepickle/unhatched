@@ -196,7 +196,7 @@ Captured on UART0 @115200 at power-up (`dumps/uart-boot-stock-20261001.log`). RO
 
 `boot: Loaded app from partition at offset 0x200000` → the live app is in **ota_0**. This confirms the static findings (factory = subtype 0x20 TEST, two OTA slots, samples @0x800000) and corrects one guess: **nvs is 0x14000 long, not 0x6000**. The bootloader printed no secure-boot or flash-encryption lines and read a plaintext table (consistent with both being off; the eFuse read is still the gate). After ~6 s the app stops logging on UART (it switches to the SD-card debug log).
 
-## What the 16 MB dump actually contains (2026-10-01, `backups/stock-flash-16MB-20261001.bin`, sha256 `7318e4e6…5dbd68`)
+## What the 16 MB dump actually contains (2026-10-01, `backups/stock-flash-16MB-20261001.bin`, sha256 `<sha256 kept locally>`)
 Validated offline: partition table identical to the UART boot log; every app image passes both its XOR checksum and its appended SHA-256.
 | Region | Content |
 |---|---|
@@ -207,7 +207,7 @@ Validated offline: partition table identical to the UART boot log; every app ima
 | nvs @0x9000 (0x14000) | populated; contains namespace `NVSC` and the keys `PEM`, `WFS` (carved to `backups/nvs-stock-20261001.bin`, SECRET) |
 Note: the pin map / RE was done on 7.1.641; the device now runs 7.1.642 (6 days newer). The previous slot still holds 7.1.641, so the analysed image is on the device too.
 
-## Bootloader recovery logic (from `dumps/bootloader.bin` strings)
+## Bootloader recovery logic (from `dumps/local/bootloader.bin` strings)
 - Has IDF's **test-app boot** feature: `Detect a boot condition of the test firmware` / `Test firmware is not found in partition table` → a GPIO held at boot makes the bootloader start the TEST partition (`factory` = `factory_boot` 0.0.717).
 - Custom Hatch addition: `RTC key set - skipping bootloader check and entering app.` → matches the app's RTC_SLOW_MEM 'SKIP' magic (notes/recovery-reset.md).
 - IDF's **factory-reset** feature (the one that erases data partitions such as nvs) is **NOT compiled in** (no `Detect a condition of the factory reset` string). So the bootloader itself does not wipe NVS on the hold; whatever happens next is up to the `factory_boot` app (BLE GATT service + esp_ota write: "Firmware Upgrades Failed", "External flash download failure").

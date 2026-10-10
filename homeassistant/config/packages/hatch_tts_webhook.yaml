@@ -1,0 +1,41 @@
+# On-demand Piper renders for the nursery Hatch (2026-10-02, for the laptop's joke batches; the parent wants lots of jokes).
+# POST JSON {"id": "<a-z0-9_>", "dir": "<a-z0-9_>", "text": "<line, ≤300 chars>", "voice": "<optional>", "speed": <0.7-1.2, optional>} to
+#   http://homeassistant.local:8123/api/webhook/<WEBHOOK_ID>
+# LAN only (local_only), POST only. Writes /config/www/hatch/tts/<dir>/<id>.wav (served at /local/hatch/tts/<dir>/<id>.wav);
+# the text always goes through the kid-words table (/config/hatch/kid_words.json). Poll for the file; render ~1 s.
+# id/dir are checked here AND in tools/hatch/tts_render.py; text is passed base64-encoded (no shell parsing).
+hatch_tts_webhook:
+  shell_command:
+    # voice: a Kokoro voice (af_heart default, see tools/hatch/tts_render.py) or "lessac" (old Piper)
+    hatch_tts_render: "python3 /config/tools/hatch/tts_render.py {{ dir }} {{ id }} {{ b64 }} {{ voice }} {{ speed }}"
+
+  automation:
+    - id: hatch_tts_render_webhook
+      alias: Hatch - Render TTS on demand (webhook)
+      mode: queued
+      max: 50
+      max_exceeded: silent
+      triggers:
+        - trigger: webhook
+          webhook_id: <WEBHOOK_ID>
+          allowed_methods:
+            - POST
+          local_only: true
+      variables:
+        rid: "{{ (trigger.json.id | default('')) | string }}"
+        rdir: "{{ (trigger.json.dir | default('jokes2')) | string }}"
+        rtext: "{{ (trigger.json.text | default('')) | string }}"
+        rvoice: "{{ (trigger.json.voice | default('af_heart')) | string }}"
+        rspeed: "{{ (trigger.json.speed | default(1.0)) | float(-1) | round(3) }}"
+      conditions:
+        - "{{ rid is match('^[a-z0-9_]{1,40}$') and rdir is match('^[a-z0-9_]{1,40}$') and rvoice is match('^[a-z0-9_]{1,30}$') }}"
+        - "{{ 0.7 <= (rspeed | float(-1)) <= 1.2 }}"
+        - "{{ 0 < (rtext | length) <= 300 }}"
+      actions:
+        - action: shell_command.hatch_tts_render
+          data:
+            id: "{{ rid }}"
+            dir: "{{ rdir }}"
+            b64: "{{ rtext | base64_encode }}"
+            voice: "{{ rvoice }}"
+            speed: "{{ rspeed }}"

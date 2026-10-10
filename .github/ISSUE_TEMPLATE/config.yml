@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Hardware report from another unit
+    url: https://github.com/OWNER/hatch-rest-hack/issues/new?labels=hardware-report&title=Hardware+report%3A+
+    about: Tell us your board marking, stock firmware version and whether the minimal config boots. Most useful contribution right now.

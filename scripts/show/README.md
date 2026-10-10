@@ -2,9 +2,9 @@
 
 Everything the nursery Hatch *says* is built from the JSON in `content/` by `build.py`:
 
-| content | output (served at `http://192.168.1.46:8099/`) |
+| content | output (under `extracted/sounds/`, pushed to Home Assistant's `www/hatch/show/` and to the card) |
 |---|---|
-| `content/jokes.json` → `knock_knock` | `jokes/call/<id>.flac` (gaps for her to answer) and `jokes/duet/<id>.flac` (both parts voiced) |
+| `content/jokes.json` → `knock_knock` | `jokes/call/<id>.flac` (gaps for the child to answer) and `jokes/duet/<id>.flac` (both parts voiced) |
 | `content/jokes.json` → `qa` (princess jokes, riddles) | `jokes/qa/<id>.flac` (question, 2.5 s to guess, answer) |
 | `content/phonics.json` | `learn/<id>.flac` + `learn/index.json` (type, letter/word, `display` for the 4-digit display) |
 | `content/tags.json` | `tags/moana_N.flac`, `tags/zoboomafoo_N.flac` (play one at random after the song) |
@@ -59,8 +59,8 @@ After adding or changing content:
 2. Ask HA: "sync themes" / "sync show" (streaming copies).
 3. `scripts/show/card_export.py` (WAV copies + `card/index.txt`), then `scripts/show/manifests.py` (rebuilds
    `show_manifest.json` and `card_manifest.json` from disk, index.txt included; never hand-edit them).
-   Push the tree (same relative paths, manifests LAST) to the SMB share `smb://192.168.1.41/root/hatch-card`
-   (`gio mount smb://chris@192.168.1.41/root`, Chris types the password) and ask HA "sync card" / "sync show" / "sync themes".
+   Push the tree (same relative paths, manifests LAST) to the SMB share `smb://<ha-host>/<share>/hatch-card`
+   (`gio mount smb://<user>@<ha-host>/<share>`; you type the password) and ask HA "sync card" / "sync show" / "sync themes".
    The laptop no longer serves content (:8099 is off since 10-05; Chris: no laptop streaming by default).
 4. Press **Card Sync** on the Hatch (HA dashboard or API) while nothing plays. It fetches only new or changed files (CRC),
    and its status ends with `done: N/N on card`. Until then the show streams.

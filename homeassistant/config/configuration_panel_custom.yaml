@@ -1,0 +1,10 @@
+# Add to configuration.yaml (panel_custom is read at HA start only; bump ?v= on every portal deploy)
+panel_custom:
+  - name: hatch-portal
+    sidebar_title: Hatch
+    sidebar_icon: mdi:weather-night
+    url_path: hatch
+    module_url: /local/hatch/portal/hatch-portal.js?v=2.2.2   # bump with VERSION on every deploy; panel_custom needs an HA restart
+    config:
+      media_base_url: http://homeassistant.local:8123
+

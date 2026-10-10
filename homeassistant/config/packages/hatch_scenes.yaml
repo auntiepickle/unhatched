@@ -1,0 +1,73 @@
+# Task-helper scenes on the nursery Hatch (the parent 2026-10-03), run by the show on the laptop "the laptop" (:8098):
+#   Clean Up    = Barney's Clean Up song ×3 with cheers between, then a celebration (fireworks display, pink Beat light)
+#   Get Dressed = shirt, pants, socks, shoes, each prompted with the word on the display, ≤40 s per step
+#                 (double tap on the ring = done early), then a celebration
+# Guards like Playtime: daytime only (07:00-19:00), never in sleep mode or Grandparents Mode. Starting a scene stops
+# Playtime and HA's own story/song runs first. A scene ends by itself; script.hatch_stop ends it early.
+hatch_scenes:
+  rest_command:
+    hatch_scene_cleanup:
+      url: http://homeassistant.local:8098/scene/cleanup
+      method: POST
+      timeout: 5
+    hatch_scene_dressed:
+      url: http://homeassistant.local:8098/scene/dressed
+      method: POST
+      timeout: 5
+
+  script:
+    hatch_scene:
+      alias: Hatch - start a task scene (Clean Up / Get Dressed)
+      icon: mdi:star-shooting
+      mode: single
+      max_exceeded: silent
+      fields:
+        scene:
+          description: cleanup or dressed
+          example: cleanup
+      sequence:
+        - alias: daytime only, never in sleep mode or Grandparents Mode
+          condition: template
+          value_template: >-
+            {{ scene in ['cleanup', 'dressed']
+               and is_state('input_boolean.nursery_sleep_mode', 'off') and is_state('input_boolean.grandparents_mode', 'off')
+               and today_at('07:00') <= now() < today_at('19:00') }}
+        - alias: Playtime off (stops the show cleanly; also clears the light effect)
+          action: script.playtime_stop
+          continue_on_error: true
+        - alias: end HA's own story/song runs so nothing fights over the speaker
+          action: script.turn_off
+          continue_on_error: true
+          target:
+            entity_id:
+              - script.hatch_bedtime_stories
+              - script.hatch_play_next_story
+              - script.hatch_play_story
+              - script.hatch_play_songs
+              - script.hatch_play_song
+        - action: input_text.set_value
+          continue_on_error: true
+          target:
+            entity_id: input_text.nursery_hatch_now_playing
+          data:
+            value: ""
+        - action: "rest_command.hatch_scene_{{ scene }}"
+          continue_on_error: true
+
+    hatch_scene_cleanup:
+      alias: Hatch - Clean Up scene
+      icon: mdi:broom
+      mode: single
+      sequence:
+        - action: script.hatch_scene
+          data:
+            scene: cleanup
+
+    hatch_scene_dressed:
+      alias: Hatch - Get Dressed scene
+      icon: mdi:tshirt-crew
+      mode: single
+      sequence:
+        - action: script.hatch_scene
+          data:
+            scene: dressed

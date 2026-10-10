@@ -24,8 +24,9 @@ The stock sound loops are plain PCM WAV files on the device's microSD card. `hat
 `includes:` file) plays them without any network:
 
 - The card is powered through expander OUT1 at boot, mounted one second later with ESP-IDF's SDMMC driver
-  (slot 1, 1-bit, 20 MHz) at `/sdcard`. A failed mount never formats the card, and nothing in the firmware
-  writes to it.
+  (slot 1, 1-bit, 20 MHz) at `/sdcard`. A failed mount never formats the card. The firmware writes only inside
+  `/Playtime/` (the content library filled by `Card Sync`, see [issues/sd-library.md](issues/sd-library.md)),
+  never to the stock folders.
 - The player parses the RIFF chunks (including the extra chunks some stock files carry), accepts 16-bit PCM
   with one or two channels, and sets the speaker to the file's sample rate.
 - A 10 ms interval tops up the speaker buffer. At the end of the data it seeks back to the start of the
@@ -125,21 +126,21 @@ speaker turns bass into buzz and distorts on full-scale peaks. The recipe that w
 - one conversion from the best available source (no MP3-to-MP3 re-encoding),
 - mono,
 - high-pass at 150 Hz,
-- -3 dB gain and a limiter at 0.7, for peaks around -5 dB,
+- +3 dB, a limiter at 0.89, then loudness normalisation to -17 LUFS (`scripts/loudnorm.py`),
 - 48 kHz, 16-bit FLAC.
 
 ```sh
 scripts/prep-audio.sh some/file.mp3 name      # writes extracted/sounds/name.flac
 ```
 
-The script needs `ffmpeg`, and `yt-dlp` if the source is not a local file. Its final hint line prints a
-URL from the original bench setup; ignore it and serve the file from wherever Home Assistant can reach it.
+The script needs `ffmpeg` and takes a local file you have the rights to use. Put the result where Home
+Assistant hosts the Hatch content (`www/hatch/themes/`) and export it to the card with `scripts/show/card_export.py`.
 
 The equivalent `ffmpeg` call:
 
 ```sh
 ffmpeg -i in.ext \
-  -af "pan=mono|c0=0.5*c0+0.5*c1,highpass=f=150:poles=2,volume=-3dB,alimiter=limit=0.7:level=false" \
+  -af "pan=mono|c0=0.5*c0+0.5*c1,highpass=f=150:poles=2,volume=+3dB,alimiter=limit=0.89:level=false" \
   -ar 48000 -sample_fmt s16 -c:a flac out.flac
 ```
 

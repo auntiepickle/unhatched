@@ -13,7 +13,11 @@
 | `hatch-rest.yaml` | Full configuration |
 | `hatch-rest-minimal.yaml` | Boot, Wi-Fi, API, OTA, light. First serial flash and a safe fallback image |
 | `hatch_sd.h` | SD mount and WAV loop player, pulled in with `esphome: includes:` |
+| `hatch_card.h` | The `/Playtime/` library: Card Sync downloader and play-once |
+| `hatch_osd.h`, `display_art.h` | Display overlays, the talking face, clock art frames |
+| `hatch-rest-ble.yaml` | The full config plus a passive BLE proxy (experimental) |
 | `components/speaker/` | Patched ESPHome `speaker` component, loaded with `external_components` |
+| `components/hatch_led/` | The RGBW light output with the stock duty mapping |
 
 Both YAML files use the same node name, so either can be sent to the device over the air.
 
@@ -59,10 +63,15 @@ Other scripts:
 | `backup-and-gate.sh` | eFuse gate and full flash backup ([flashing.md](flashing.md)) |
 | `stub-baud-reset.py` | Returns the esptool stub to 115200 baud after a fast read |
 | `prep-audio.sh` | Audio preparation recipe ([audio.md](audio.md#preparing-music)) |
-| `backup-sd.sh`, `rescue-ini.sh`, `write-new-card.sh`, `snapshot-clone.sh`, `diff-images.py`, `fat32_ls.py` | Imaging, cloning and inspecting the microSD card |
-| `swap-test.sh` | Replaces one sound on a cloned card (stock-firmware experiment) |
-| `r2-pinmap.sh` | Static analysis helper for the stock firmware |
-| `copy-to-smb.sh` | Site-specific backup copy; not useful elsewhere |
+| `backup-sd.sh`, `write-new-card.sh`, `fat32_ls.py` | Imaging the microSD card, writing a clone, listing a FAT image |
+| `copy-to-smb.sh` | Copy the card image to an SMB share you own (`SMB_HOST`, `SMB_SHARE`) |
+| `hatch-api.py`, `hatch-watch.py` | Native API helper (list, light, play, select...) and a state watcher |
+| `hatch-show.py`, `hatch-modes.py` | The Playtime show and its `:8098` control API (see `runtime/`) |
+| `show/` | Content build: `build.py` (TTS), `card_export.py`, `manifests.py`, `verify.py` |
+| `conductor/` | Room-light conductor driven by the show's beat maps |
+| `kidify.py`, `loudnorm.py` | Kid-safe word table; loudness normalisation used by `prep-audio.sh` |
+| `ai-display-art.py` | Ask a local LLM (Ollama) for a 7-segment animation |
+| `archive/` | One-off investigation scripts from the bring-up (stock-firmware swap test, image diffs, bad-sector rescue, audio analysis, radare2 pin map); kept for reference, not maintained |
 
 Some scripts still contain addresses and names from the original bench setup.
 
@@ -80,7 +89,8 @@ Some scripts still contain addresses and names from the original bench setup.
 ## Rules that must not be broken
 
 - **LED duty limits:** `max_power` 50 % red, 37.5 % green, 25 % blue, 25 % white. Never raise them.
-- **Never format or write the SD card** from the firmware (`format_if_mount_failed` stays `false`).
+- **Never format the SD card**, and never write outside `/Playtime/` from the firmware (`format_if_mount_failed`
+  stays `false`; the stock `Rest_Sounds` folders are read-only for us).
 - **Never commit** `secrets.yaml`, flash or card images, stock firmware, extracted audio or logs. Check
   `git ls-files` before publishing.
 - **No `use_apll`** and no 44.1 kHz pipeline format ([audio.md](audio.md#sample-rate-bug)).

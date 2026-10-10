@@ -26,4 +26,8 @@ Many notes start with a corrections banner or end with correction sections. Read
 | [board-inventory.md](board-inventory.md) | Chips, connectors, first guesses | Historical; early guesses corrected in its later sections and in gpio-map.md |
 | [flash-paths.md](flash-paths.md) | Options for getting firmware onto the device | Historical; the UART route was taken, see [docs/flashing.md](../docs/flashing.md) |
 | [flashing-procedure.md](flashing-procedure.md) | Runbook written before flashing day | Superseded in parts by [docs/flashing.md](../docs/flashing.md) |
+| [audio-gain-research.md](audio-gain-research.md) | Gain structure research: stock levels, what to aim for at the speaker | Reference |
+| [stock-audio-analysis.md](stock-audio-analysis.md) | How the stock sounds were mastered and stored on the card | Current |
+| [stock-led-mapping.md](stock-led-mapping.md) | Stock colour and brightness to LEDC duty mapping (basis of `components/hatch_led`) | Current |
+| [stock-volume-law.md](stock-volume-law.md) | Stock volume law, from user volume to amp samples | Current |
 | [esphome-config.md](esphome-config.md) | Design rationale of the first ESPHome config | Superseded in parts by [docs/](../docs/); the last two sections (SD playback, audio preparation) are current |

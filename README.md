@@ -6,7 +6,8 @@ the touch ring and the speaker become ordinary Home Assistant entities, and the 
 device's own microSD card keep playing with no cloud and no Wi-Fi.
 
 ![status: alpha](https://img.shields.io/badge/status-alpha-orange)
-![version: 0.1.0-alpha.1](https://img.shields.io/badge/version-0.1.0--alpha.1-blue)
+![version: 0.1.0-alpha.4](https://img.shields.io/badge/version-0.1.0--alpha.4-blue)
+![licence: GPL-3.0-or-later](https://img.shields.io/badge/licence-GPL--3.0--or--later-blue)
 ![ESPHome 2026.7.4](https://img.shields.io/badge/ESPHome-2026.7.4-lightgrey)
 ![framework: esp-idf](https://img.shields.io/badge/framework-esp--idf-lightgrey)
 
@@ -32,6 +33,18 @@ second unit. See [Known issues](#known-issues).
 - **Streaming**: the speaker is a Home Assistant media player for music, lullabies and TTS.
 - **Physical controls work on the device itself**: volume up/down, brightness up/down, nightlight button,
   touch ring. Each is also exposed to Home Assistant.
+- **Light effects that follow the sound**: `Audio Reactive` (level) and `Beat` (onsets), with depth and
+  smoothing controls; both hold still at night.
+- **Display modes**: animations (Bunny, Dance, Equalizer, Fireworks, Waves, ...), a scrolling ticker, 4-character
+  text, a talking face with expressions, custom frames; every change shows briefly as an overlay.
+- **Touch gestures**: tap, double tap, triple tap and hold on the ring, plus a toot on the connect button
+  ([docs/gestures.md](docs/gestures.md)).
+- **A library on the card**: `Card Sync` copies every song, joke, phonics clip and story from Home Assistant
+  into `/Playtime/` on the card (CRC-checked), and `Card Play` plays one file, so the whole show runs without
+  Wi-Fi in the audio path. The firmware writes only inside `/Playtime/`, never to the stock folders.
+- **Around the device** (optional): the Playtime show, Hatch Studio (a Home Assistant panel) and a Home
+  Assistant configuration for bedtime, stories, songs and toots. See [docs/home-assistant.md](docs/home-assistant.md),
+  [portal/](portal/README.md), [homeassistant/](homeassistant/NOTES.md) and the [HACS plan](docs/hacs-plan.md).
 - **OTA updates**, encrypted native API, fallback access point.
 
 ## Hardware
@@ -60,7 +73,7 @@ Names as defined in [`hatch-rest.yaml`](hatch-rest.yaml). More detail and exampl
 
 | Entity | Type | What it does |
 |---|---|---|
-| Light | `light` | RGBW light. Colour and white are separate modes (`color_interlock`). |
+| Light | `light` | RGBW light. Colour and white are separate modes (`color_interlock`). Effects: `Audio Reactive`, `Beat`. |
 | Speaker | `media_player` | Plays streams from Home Assistant (media and TTS); volume is shared with the card sounds. |
 | Sound | `select` | Loops a track from the microSD card: Off, Water, White Noise, Ocean, Rain, Wind, Crickets, Heartbeat, Dryer, Birds, Brahms, Twinkle, Rock-a-bye. |
 | SD Sound Playing | `binary_sensor` | On while a card track is looping (the media player stays idle then). |
@@ -69,7 +82,16 @@ Names as defined in [`hatch-rest.yaml`](hatch-rest.yaml). More detail and exampl
 | Brightness Up Button, Brightness Down Button | `binary_sensor` | Physical buttons; also dim the light on the device. |
 | Nightlight Button | `binary_sensor` | Physical button; toggles a dim warm-white light on the device. |
 | Touch Ring | `binary_sensor` | Touch ring on top; toggles the light on the device. |
-| Connect Button | `binary_sensor` | The "two arrows" button. No built-in action; free for automations. |
+| Connect Button | `binary_sensor` | The "two arrows" button. Plays a toot on the device ([gestures](docs/gestures.md)). |
+| Gesture | `event` | `tap`, `double_tap`, `triple_tap`, `hold` from the touch ring. |
+| Display | `select` | What the 4-digit display shows: `Clock`, animations, `Ticker`, `Text`, `Talk`, `Custom`. |
+| Display Text, Display Message, Display Art | `text` | Ticker/Text content, a message shown briefly, custom animation frames. |
+| Face | `select` | `Talk`, `Surprised`, `Happy`, `Wink`: the talking face's expression. |
+| Reactive Depth, Reactive Smoothing, Beat Sensitivity, Beat Decay, Ticker Speed | `number` | Effect and ticker tuning. |
+| Card Sync, Card Sync Stop | `button` | Fill `/Playtime/` on the card from Home Assistant's `www/hatch/card/`; stop it. |
+| Card Sync Status | `text_sensor` | `idle`, progress, `done: N/N on card`, or `error ...`. |
+| Card Play | `text` | Write `path.wav[@seconds]` to play one library file once from the card; `STOP` stops it. |
+| WiFi Signal, Uptime, Heap Free, PSRAM Free, Loop Time, Reset Reason | `sensor` | Health. |
 | LED Power Enable, Amp Enable | `switch` (config) | Low-level power enables. Managed by the firmware; leave them alone. |
 | Restart | `button` | Reboots the device. |
 
@@ -141,13 +163,15 @@ More: [docs/audio.md](docs/audio.md), [docs/home-assistant.md](docs/home-assista
 
 ## Roadmap
 
-- On-device light effects and routines (Settle, Nightlight, Sunrise, Off fade, Lantern), triggered from
-  Home Assistant but running on the device on their own.
-- Bluetooth (BLE proxy / room presence sensor): under evaluation.
+- A Home Assistant integration distributed through HACS, replacing the YAML packages and the show
+  container: [docs/hacs-plan.md](docs/hacs-plan.md).
+- On-device routines (Settle, Nightlight, Sunrise, Off fade, Lantern), triggered from Home Assistant but
+  running on the device on their own.
+- Bluetooth (BLE proxy / room presence sensor): `hatch-rest-ble.yaml` compiles; needs a soak.
 - Fix 44.1 kHz playback.
 - Option to restore the last sound after a power loss.
 - Status indicator LEDs.
-- Touch-ring hold gesture.
+- Replace the speaker patch with a mixer-based design, or drop it once upstream has the fix.
 
 ## Recovery and rollback
 
@@ -166,10 +190,15 @@ More: [docs/audio.md](docs/audio.md), [docs/home-assistant.md](docs/home-assista
 |---|---|
 | `hatch-rest.yaml` | The full ESPHome configuration |
 | `hatch-rest-minimal.yaml` | Boot + Wi-Fi + light only, used for the first serial flash |
+| `hatch-rest-ble.yaml` | Experimental: the full config plus a passive Bluetooth proxy |
+| `homeassistant/` | Scrubbed export of the Home Assistant configuration (packages, scripts, dashboard views) |
 | `hatch_sd.h` | microSD mount and WAV loop player, included by the full config |
+| `hatch_card.h`, `hatch_osd.h`, `display_art.h` | Card library sync and play-once, display overlays, clock art; included by the full config |
 | `components/speaker/` | Patched copy of ESPHome's `speaker` component (GPLv3) |
 | `secrets.yaml.example` | Template for your `secrets.yaml` |
-| `scripts/` | Backup and eFuse gate, audio preparation, API test helper, SD-card tools |
+| `portal/` | Hatch Studio, a Home Assistant panel for the library, looks and modes ([README](portal/README.md)) |
+| `runtime/` | Container that runs the Playtime show next to Home Assistant |
+| `scripts/` | Backup and eFuse gate, audio preparation, API helper, SD-card tools; the Playtime show (`hatch-show.py`), content build (`show/`) and room-light conductor (`conductor/`) |
 | `docs/` | [Hardware](docs/hardware.md), [flashing](docs/flashing.md), [audio](docs/audio.md), [Home Assistant](docs/home-assistant.md), [development](docs/development.md), [journal](docs/journal.md) |
 | `notes/` | Reverse-engineering working notes ([index](notes/README.md)) |
 | `dumps/` | Non-secret listings and checksums from the original unit |
@@ -186,5 +215,5 @@ More: [docs/audio.md](docs/audio.md), [docs/home-assistant.md](docs/home-assista
 
 ## Licence
 
-Licence: to be decided. The vendored ESPHome code in `components/speaker/` is GPLv3 (C++) / MIT (Python)
-and stays under those terms; see [components/speaker/README.md](components/speaker/README.md).
+[GPL-3.0-or-later](LICENSE). The vendored ESPHome code in `components/speaker/` is GPLv3 (C++) / MIT (Python)
+and keeps its own copyright; see [components/speaker/README.md](components/speaker/README.md).

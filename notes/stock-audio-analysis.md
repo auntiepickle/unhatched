@@ -1,7 +1,7 @@
 # Stock audio analysis — how Hatch mastered and stored the sounds on the card
 
 Date 2026-10-01. Source: `backups/hatch-sd-20260926.img` (read-only), every audio file extracted to the
-gitignored `extracted/card-audio/` and analysed with `scripts/analyze-audio.py`. Full numeric results
+gitignored `extracted/card-audio/` and analysed with `scripts/archive/analyze-audio.py`. Full numeric results
 (1/3-octave spectra, every metric) are in `extracted/card-audio/_analysis.json` / `.tsv` (untracked).
 Only numbers are recorded here, no audio.
 

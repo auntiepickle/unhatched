@@ -1,0 +1,92 @@
+{
+ "_comment": "Copy to config.json (git-ignored) and fill in YOUR device IPs and serials. No secrets here: the HA webhook id is read from secrets_file (key webhook_secret_key) and never printed.",
+ "lifx": {
+  "port": 56700,
+  "kelvin": 3500,
+  "attack_s": 0.08,
+  "max_brightness": 0.8,
+  "min_flash_gap_s": 0.25,
+  "max_msgs_per_s": 12,
+  "ballad_crossfade_s": 10.0,
+  "jump_brightness": 0.15,
+  "bulbs": [
+   {
+    "name": "flood_1",
+    "room": "nursery",
+    "position": "left",
+    "ip": "192.168.0.11",
+    "serial": "d0:73:d5:00:00:01"
+   },
+   {
+    "name": "flood_2",
+    "room": "nursery",
+    "position": "right",
+    "ip": "192.168.0.12",
+    "serial": "d0:73:d5:00:00:02"
+   },
+   {
+    "name": "bathroom_flood",
+    "room": "upstairs hallway (light.bathroom_flood)",
+    "position": "far",
+    "ip": "192.168.0.13",
+    "serial": "d0:73:d5:00:00:03",
+    "gain": 0.8,
+    "delay_s": 0.06,
+    "requires_state": "bathroom_flood_on"
+   }
+  ]
+ },
+ "galaxy": {
+  "name": "galaxy_1",
+  "ip": "192.168.0.20",
+  "cap_pct": 40.0,
+  "floor_pct": [
+   0.8,
+   1.0,
+   0.8
+  ],
+  "level_min_pct": 4.0,
+  "level_max_pct": 22.0,
+  "pulse_gain": 1.6,
+  "min_interval_s": 0.2,
+  "max_rps": 8,
+  "breathe_step_s": 0.5,
+  "drift_step_s": 1.0,
+  "ballad_breath_s": 7.0,
+  "quiet_breath_s": 5.0,
+  "requires_state": "galaxy_power"
+ },
+ "lamp": {
+  "min_interval_s": 5.0,
+  "brightness_range": [
+   25,
+   60
+  ],
+  "transition_s": 3.0
+ },
+ "hatch": {
+  "min_interval_s": 4.0
+ },
+ "latency_s": {
+  "lifx": 0.05,
+  "galaxy": 0.08,
+  "lamp": 1.0,
+  "hatch": 0.3
+ },
+ "neutral": {
+  "lifx_brightness": 0.35,
+  "fade_s": 1.5,
+  "galaxy_pct": 12.0
+ },
+ "ha": {
+  "base_url": "http://homeassistant.local:8123",
+  "state_path": "/local/hatch/room_theme_state.json",
+  "secrets_file": "../../secrets.yaml",
+  "webhook_secret_key": "ha_conductor_webhook_id",
+  "poll_s": 1.0,
+  "heartbeat_s": 20.0,
+  "start_timeout_s": 4.0,
+  "stop_grace_s": 8.0,
+  "fail_closed_after": 3
+ }
+}

@@ -38,7 +38,7 @@ Also: set the YP-05's voltage jumper to **3.3 V** and double-check it before con
     esptool --port /dev/ttyUSB0 flash-id      # expect 16 MB, GigaDevice (id 0xC84018)
 If this fails: check TX/RX not swapped, 3.3 V logic, IO0 low at reset, common GND.
 
-    esptool --port /dev/ttyUSB0 read-mac      # capture the base/STA MAC → expect 34:94:54:4F:22:28 (BT = ...:2A)
+    esptool --port /dev/ttyUSB0 read-mac      # capture the base/STA MAC → expect 34:94:54:xx:xx:xx (BT = Wi-Fi MAC + 2)
 Record the base MAC (= Wi-Fi STA MAC) for the DHCP reservation before flashing ESPHome.
 
 ## 3. eFuse GATE — read before writing anything
@@ -52,20 +52,20 @@ CHECK and record:
 - **ABS_DONE_0 / ABS_DONE_1** = 0 (secure boot v1/v2 OFF). If ON → cannot boot unsigned ESPHome. STOP.
 - **JTAG / DL-mode disable, UART download** not disabled.
 - **BLK1/BLK2/BLK3 read-protect** state.
-We EXPECT all protections off (unsigned, hash-only OTA image — see flash-paths.md), but VERIFY on the chip. **HARD GATE: if flash-encryption OR secure-boot reads ON, STOP — do not flash ESPHome, do not proceed — and report.** Save the full summary to dumps/efuse-summary.txt.
+We EXPECT all protections off (unsigned, hash-only OTA image — see flash-paths.md), but VERIFY on the chip. **HARD GATE: if flash-encryption OR secure-boot reads ON, STOP — do not flash ESPHome, do not proceed — and report.** Save the full summary to dumps/local/efuse-summary.txt.
 
 ## 3.5 After the dump: read the bootloader too
-The bootloader at flash 0x1000 is Hatch-customised (recovery-reset hold, RTC-magic handling). Once the 16 MB image exists: `dd if=backups/stock-flash-16MB-<date>.bin of=dumps/bootloader.bin bs=4096 skip=1 count=7` then `strings`/r2 it to learn the hold time and whether it erases nvs. Also read `dumps/partitions.txt` for the `factory` (TEST) entry = the recovery image.
+The bootloader at flash 0x1000 is Hatch-customised (recovery-reset hold, RTC-magic handling). Once the 16 MB image exists: `dd if=backups/stock-flash-16MB-<date>.bin of=dumps/local/bootloader.bin bs=4096 skip=1 count=7` then `strings`/r2 it to learn the hold time and whether it erases nvs. Also read `dumps/local/partitions.txt` for the `factory` (TEST) entry = the recovery image.
 
 ## 4. FULL BACKUP (before any write)
     esptool --port /dev/ttyUSB0 --baud 460800 read-flash 0 0x1000000 backups/stock-flash-16MB.bin
-    sha256sum backups/stock-flash-16MB.bin | tee -a dumps/sha256sums.txt
+    sha256sum backups/stock-flash-16MB.bin | tee -a dumps/local/sha256sums.txt
 - **Verify the backup is real** (the rollback depends on it): `scripts/backup-and-gate.sh` can re-read and compare — run it with `VERIFY=1` to do a second full 16 MB read and `cmp` against the first (≈6 min at 460800). At minimum re-read the first 1 MB and cmp.
 - **SECRET**: this image holds Wi-Fi creds + the AWS IoT device cert/private key. It is gitignored (backups/ + *.bin). NEVER commit or push it. Keep TWO copies (laptop + off-laptop), like the SD image.
 - Optional: parse the partition table for documentation:
-    esptool --port /dev/ttyUSB0 read-flash 0x8000 0xc00 dumps/parttable.bin
-    python3 -m esptool ... (or `gen_esp32part.py dumps/parttable.bin`) → dumps/partitions.csv
-- **What's in the dump (from notes/flash-layout-nvs.md):** the live app runs from an OTA slot (`ota_0`/`ota_1`, active one chosen by `otadata`), NOT from `factory` (that slot is subtype TEST). The AWS IoT identity is in NVS namespace **`NVSC`** as blobs **`PEM`** (device cert), **`PRV`** (private key), **`PUB`**; Wi-Fi creds are plaintext strings **`WFS`/`WFP`** (+ `SSID2/PASS2`, `SSID3/PASS3`). To extract: `dumps/partitions.txt` (from the script) gives the real `nvs` offset/size → slice it from the 16 MB image → IDF `nvs_tool.py` (or `esp-idf/components/nvs_flash/nvs_partition_tool`) → read `NVSC:PEM/PRV/PUB/WFS/WFP`. All of that is SECRET. NVS is expected plaintext unless the eFuse gate shows flash encryption (no `nvs_key` partition is referenced by the app).
+    esptool --port /dev/ttyUSB0 read-flash 0x8000 0xc00 dumps/local/parttable.bin
+    python3 -m esptool ... (or `gen_esp32part.py dumps/local/parttable.bin`) → dumps/local/partitions.csv
+- **What's in the dump (from notes/flash-layout-nvs.md):** the live app runs from an OTA slot (`ota_0`/`ota_1`, active one chosen by `otadata`), NOT from `factory` (that slot is subtype TEST). The AWS IoT identity is in NVS namespace **`NVSC`** as blobs **`PEM`** (device cert), **`PRV`** (private key), **`PUB`**; Wi-Fi creds are plaintext strings **`WFS`/`WFP`** (+ `SSID2/PASS2`, `SSID3/PASS3`). To extract: `dumps/local/partitions.txt` (from the script) gives the real `nvs` offset/size → slice it from the 16 MB image → IDF `nvs_tool.py` (or `esp-idf/components/nvs_flash/nvs_partition_tool`) → read `NVSC:PEM/PRV/PUB/WFS/WFP`. All of that is SECRET. NVS is expected plaintext unless the eFuse gate shows flash encryption (no `nvs_key` partition is referenced by the app).
 
 ## 4.5 secrets.yaml
 `secrets.yaml` already exists in the repo dir (gitignored, 0600) with a freshly generated `api_encryption_key`, `ota_password` and `ap_password`; only the two Wi-Fi lines are placeholders — fill `wifi_ssid`/`wifi_password` before `esphome run`. When HA adopts `nursery-hatch` it will ask for the API key: paste `api_encryption_key` from this file.

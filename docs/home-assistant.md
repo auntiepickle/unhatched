@@ -26,7 +26,7 @@ the real IDs on the device page.
 | Brightness Up / Down Button | `binary_sensor.nursery_hatch_brightness_up_button`, `..._brightness_down_button` | On while pressed. |
 | Nightlight Button | `binary_sensor.nursery_hatch_nightlight_button` | On while pressed. |
 | Touch Ring | `binary_sensor.nursery_hatch_touch_ring` | On while touched. |
-| Connect Button | `binary_sensor.nursery_hatch_connect_button` | No on-device action. |
+| Connect Button | `binary_sensor.nursery_hatch_connect_button` | Plays a toot on the device (see [gestures.md](gestures.md)). |
 | LED Power Enable | `switch.nursery_hatch_led_power_enable` | Configuration entity. Always on; leave it alone. |
 | Amp Enable | `switch.nursery_hatch_amp_enable` | Configuration entity. Driven by the firmware. |
 | Restart | `button.nursery_hatch_restart` | Reboots the device. |
@@ -41,7 +41,7 @@ These actions run on the device and work without Home Assistant.
 | Brightness up / down | Light brightness +10 % / -10 % |
 | Nightlight button | Light off if it is on; otherwise warm white at 30 % brightness |
 | Touch ring | Toggle the light |
-| Connect button | None |
+| Connect button | Toot (a short sound effect from the card) |
 
 Because the controls already act on the device, automations on the button sensors add to that behaviour;
 they do not replace it.
@@ -129,6 +129,6 @@ data:
 
 - `Sound` is not restored after a power loss. If the sound must come back, re-select it from an automation
   when the device becomes available again.
-- Light effects and routines are not implemented yet ([roadmap](../README.md#roadmap)); fades have to come
-  from Home Assistant transitions for now.
+- Light effects exist (`Audio Reactive`, `Beat`); routines such as Settle or Sunrise do not yet
+  ([roadmap](../README.md#roadmap)), so slow fades come from Home Assistant transitions for now.
 - The clock time zone is fixed in the YAML (`time:` section), not taken from Home Assistant.

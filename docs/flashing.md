@@ -77,14 +77,14 @@ The script does not write to the device. It runs, in order:
 
 1. `esptool chip-id` and `flash-id` to confirm communication (expect a 16 MB flash).
 2. `esptool read-mac`. The script prints the MAC of the original unit as "expected"; yours will differ.
-3. `espefuse summary`, saved to `dumps/efuse-summary.txt`, followed by the **hard gate**: it continues only
+3. `espefuse summary`, saved to `dumps/local/efuse-summary.txt`, followed by the **hard gate**: it continues only
    if the summary positively shows `FLASH_CRYPT_CNT = 0`, `ABS_DONE_0 = False` and `ABS_DONE_1 = False`.
    Anything else ends with `STOP`. Do not flash in that case. A non-zero BLOCK3 is harmless.
 4. A full read of the 16 MB flash to `backups/stock-flash-16MB-<date>.bin` and its SHA-256 in
-   `dumps/sha256sums.txt`.
+   `dumps/local/sha256sums.txt`.
 5. With `VERIFY=1`: a second full read and a byte-for-byte compare with the first.
-6. The partition table (`dumps/partitions.txt`), the NVS partition (`backups/nvs-stock-<date>.bin`) and the
-   bootloader (`dumps/bootloader.bin`), carved from the image.
+6. The partition table (`dumps/local/partitions.txt`), the NVS partition (`backups/nvs-stock-<date>.bin`) and the
+   bootloader (`dumps/local/bootloader.bin`), carved from the image.
 
 Then:
 

@@ -1,0 +1,101 @@
+# Nursery Hatch sleep guard (2026-10-01, after the lullaby's Water re-assert cut off a bedtime audiobook):
+# any stream (story, YouTube) switches the SD sound off; when the stream ends during sleep mode and the
+# sound is still Off, bring Water back at bedtime volume. Streams themselves are never interrupted: every
+# automation that selects a sound now waits for the speaker to be idle first.
+hatch_sleep_guard:
+  script:
+    # 2026-10-02: a bedtime run left the Hatch light flashing with Playtime's "Beat" effect ("too much").
+    # Every night path calls this first: an effect never survives into the night; the light itself is left as is.
+    hatch_light_calm:
+      alias: Hatch - light effect off (calm)
+      icon: mdi:lightbulb-on-outline
+      mode: queued
+      sequence:
+        - if:
+            - condition: template
+              value_template: "{{ is_state('light.nursery_hatch_light', 'on') and state_attr('light.nursery_hatch_light', 'effect') not in [none, 'None'] }}"
+          then:
+            - action: light.turn_on
+              continue_on_error: true
+              target:
+                entity_id: light.nursery_hatch_light
+              data:
+                effect: None
+
+  automation:
+    - id: nursery_hatch_calm_on_sleep_mode
+      alias: Nursery Hatch - no light effect once sleep mode is on
+      mode: queued
+      triggers:
+        - trigger: state
+          entity_id: input_boolean.nursery_sleep_mode
+          to: 'on'
+      actions:
+        - action: script.hatch_light_calm
+
+    - id: nursery_hatch_resume_water_after_stream
+      alias: Nursery Hatch - Resume Water after a stream ends (sleep mode)
+      mode: single
+      triggers:
+        - trigger: state
+          entity_id: media_player.nursery_hatch_speaker
+          from:
+            - playing
+            - announcing
+            - buffering
+          to: idle
+          for: "00:00:20"
+      conditions:
+        - condition: state
+          entity_id: input_boolean.nursery_sleep_mode
+          state: 'on'
+        - condition: state
+          entity_id: select.nursery_hatch_sound
+          state: 'Off'
+      actions:
+        - action: script.hatch_light_calm
+          continue_on_error: true
+        - alias: start quiet, then ramp up to bedtime volume over ~30 s (+0.02 every 2 s)
+          action: media_player.volume_set
+          continue_on_error: true
+          target:
+            entity_id: media_player.nursery_hatch_speaker
+          data:
+            volume_level: "{{ [state_attr('media_player.nursery_hatch_speaker', 'volume_level') | float(0.48), 0.05] | min }}"
+        - action: select.select_option
+          continue_on_error: true
+          target:
+            entity_id: select.nursery_hatch_sound
+          data:
+            option: Water
+        - delay: "00:00:03"
+        - repeat:
+            while:
+              - condition: template
+                value_template: "{{ (state_attr('media_player.nursery_hatch_speaker', 'volume_level') | float(0)) < 0.475 and repeat.index <= 20 }}"
+            sequence:
+              - action: media_player.volume_set
+                continue_on_error: true
+                target:
+                  entity_id: media_player.nursery_hatch_speaker
+                data:
+                  volume_level: "{{ [(state_attr('media_player.nursery_hatch_speaker', 'volume_level') | float(0)) + 0.02, 0.48] | min }}"
+              - delay: "00:00:02"
+
+    # 2026-10-02 07:15: a stream start sets the SD select to Off, and Off's "amp off after 3 s" fired while the
+    # stream was playing (Henny Penny silent). Firmware fix requested; this guard covers it meanwhile.
+    - id: nursery_hatch_amp_guard
+      alias: Nursery Hatch - Keep the amp on while a stream plays
+      mode: single
+      triggers:
+        - trigger: state
+          entity_id: switch.nursery_hatch_amp_enable
+          to: 'off'
+          for: "00:00:02"
+      conditions:
+        - condition: template
+          value_template: "{{ states('media_player.nursery_hatch_speaker') in ['playing', 'announcing', 'buffering'] }}"
+      actions:
+        - action: switch.turn_on
+          target:
+            entity_id: switch.nursery_hatch_amp_enable

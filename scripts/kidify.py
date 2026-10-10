@@ -2,7 +2,7 @@
 """Pass text through kid_words.json (the kid-version word table) before it is spoken or displayed.
 Usage: kidify.py "text"   or   echo text | kidify.py   (also importable: from kidify import kidify)"""
 import json, os, re, sys
-TABLE = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kid_words.json')))['words']
+TABLE = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'show', 'content', 'kid_words.json')))['words']
 # Longest keys first so "shut up" wins over a shorter key inside it.
 _KEYS = sorted(TABLE, key=len, reverse=True)
 _RX = re.compile(r'\b(' + '|'.join(re.escape(k) for k in _KEYS) + r')\b', re.I)

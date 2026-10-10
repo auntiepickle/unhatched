@@ -1,5 +1,5 @@
 # =============================================================================
-# Hatch Rest 2nd gen ("RIoT Main V1.5", HW v7.0.0) — ESPHome config (v0.1.0-alpha.3)
+# Hatch Rest 2nd gen ("RIoT Main V1.5", HW v7.0.0) — ESPHome config (v0.1.0-alpha.4)
 # =============================================================================
 # Target: ESPHome 2026.7.4 (the version installed via pacman). Every option
 # below was checked against that release's component schemas
@@ -20,7 +20,6 @@
 #     stock 3 s "linger" before the amp is switched off
 #   - SD-card loop playback of the stock tracks (hatch_sd.h, `Sound` select)
 #   - buttons, touch ring, TM1652 clock
-# Some older commented blocks further down are kept as reference only.
 #
 # secrets.yaml (create next to this file, never commit it):
 #   wifi_ssid: "..."
@@ -33,6 +32,7 @@
 substitutions:
   name: nursery-hatch
   friendly_name: Nursery Hatch
+  ha_url: !secret ha_url          # Home Assistant base URL, e.g. http://homeassistant.local:8123 (hosts /local/hatch)
 
 esphome:
   name: ${name}
@@ -190,7 +190,7 @@ button:
     name: Card Sync
     icon: mdi:sd
     on_press:
-      - lambda: 'hatch_card::start("http://192.168.1.41:8123/local/hatch/card");'
+      - lambda: 'hatch_card::start("${ha_url}/local/hatch/card");'
   - platform: template
     name: Card Sync Stop
     icon: mdi:stop
@@ -268,7 +268,7 @@ output:
 
   # --- AW9110B OUT0: LED / boost-converter (U1) enable. Nothing lights
   #     without it (gpio-map.md hal_enable_leds, med conf.).
-  #     TODO: confirm OUT0 = LED enable in notes/hardware-details.md.
+  #     OUT0 = LED enable (confirmed on the bench 2026-10-01; notes/hardware-details.md).
   - platform: template
     id: aw_out0_led_enable
     type: binary
@@ -677,173 +677,13 @@ script:
           then:
             - switch.turn_off: amp_enable
 
-# =============================================================================
-# STRETCH SECTIONS - known pins, intentionally disabled in the first flash.
-# Enable one at a time after the base config is proven.
-# =============================================================================
-
-# --- Buttons S1-S5 via AW9110B inputs, INT on GPIO34 (gpio-map.md) ----------
-# TODO: fill the expander pin -> button mapping from notes/hardware-details.md.
-# GPIO34 is input-only with an external pull-up; the expander pulls it low on a
-# change. Pattern: read INPUT_P0/INPUT_P1 on the falling edge (or poll) and
-# publish to template binary sensors. Unmask the relevant bits in INT_P0/P1
-# (0x06/0x07) in the on_boot lambda once the pins are known.
-#
-# binary_sensor:
-#   - platform: gpio
-#     id: aw_int
-#     internal: true
-#     pin:
-#       number: GPIO34           # AW9110B INT, falling edge (gpio-map.md)
-#       mode: input
-#       inverted: true
-#     on_press:
-#       - lambda: |-
-#           uint8_t reg = 0x00, p0 = 0;
-#           id(i2c_bus0)->write_readv(0x58, &reg, 1, &p0, 1);   // INPUT_P0, active-low
-#           // Confirmed bit -> button (hardware-details.md); direction (up/down) still TODO:
-#           id(btn_bright_a ).publish_state(!(p0 & 0x02));  // bit1 = OUT5  (brightness pair)
-#           id(btn_bright_b ).publish_state(!(p0 & 0x10));  // bit4 = OUT8  (brightness pair)
-#           id(btn_vol_a    ).publish_state(!(p0 & 0x01));  // bit0 = OUT4  (volume pair)
-#           id(btn_vol_b    ).publish_state(!(p0 & 0x08));  // bit3 = OUT7  (volume pair)
-#           id(btn_nightlight).publish_state(!(p0 & 0x04)); // bit2 = OUT6  (nightlight)
-#     # Also: GPIO33 = touch top (active-HIGH, needs OUT9 high), GPIO36 = connect/BT (active-low)
-#     # Unmask these in on_boot: wr(0x06, 0x00) to enable INT on OUT4-8.
-#   - platform: template
-#     id: btn_bright_a
-#     name: Button Brightness A     # OUT5 (up/down = TODO meter)
-#   - platform: template
-#     id: btn_bright_b
-#     name: Button Brightness B     # OUT8
-#   - platform: template
-#     id: btn_vol_a
-#     name: Button Volume A         # OUT4
-#   - platform: template
-#     id: btn_vol_b
-#     name: Button Volume B         # OUT7
-#   - platform: template
-#     id: btn_nightlight
-#     name: Button Nightlight       # OUT6
-
-# --- Touch: SGL8022K output on GPIO33 (gpio-map.md), IC enable = AW9110B OUT9 --
-# Needs OUT9 configured as output and driven high (CONFIG_P0 bit5 -> 0,
-# OUTPUT_P0 bit5 -> 1 in the on_boot lambda). Output polarity of the SGL8022K
-# = active-HIGH with pull-DOWN (audit.md). With OUT9 low the IC is off and the pin reads 0.
-#
-# binary_sensor:
-#   - platform: gpio
-#     name: Touch
-#     pin:
-#       number: GPIO33
-#       mode:
-#         input: true
-#         pulldown: true          # stock configures GPIO33 INPUT + PULL-DOWN (audit.md); active-HIGH
-#       # inverted: true         # TODO: confirm active level
-
-# --- Display: TM1652 (U6) on UART1 TX GPIO27, 19200 8O1 (gpio-map.md) --------
-# ESPHome 2026.7 has tm1637/tm1638/tm1651 but NO tm1652 component. The
-# protocol is trivial (1-wire UART): `0x08 d1 d2 d3 d4` = 4 segment bytes,
-# `0x18 <brightness>` = display control. A custom/external component or bare
-# uart.write lambdas are enough. UART0 stays on the logger.
-#
-# uart:
-#   - id: tm1652_uart
-#     tx_pin: GPIO27
-#     baud_rate: 19200
-#     data_bits: 8
-#     parity: ODD
-#     stop_bits: 1
-#
-# Example (blank display, then mid brightness):
-#   - uart.write:
-#       id: tm1652_uart
-#       data: [0x08, 0x00, 0x00, 0x00, 0x00]
-#   - uart.write:
-#       id: tm1652_uart
-#       data: [0x18, 0x04]      # brightness value range TODO (scope stock frames)
-
-# Local copy of ESPHome 2026.7.4 `speaker` with one fix in media_player/audio_pipeline.cpp (search
-# "HATCH PATCH"): after a stream has played once, the stock pipeline reports PLAYING whenever the
-# speaker runs, so the SD loop looked like an announcement and switched itself Off.
 external_components:
   - source:
       type: local
       path: components
     components: [speaker, hatch_led]
-
-# --- SD card: SDMMC slot 1, 1-bit: CLK=GPIO14, CMD=GPIO15, D0=GPIO2 ----------
-# Not in core ESPHome; the community `sd_mmc_card` external component
-# (github.com/n-serrette/esphome_sd_mmc_card) supports ESP-IDF SDMMC 1-bit.
-# Card power is AW9110B OUT1, ACTIVE-HIGH (drive OUT1 high to power the card;
-# stock drives it low = off). To use SD: set OUT1 as output in on_boot (CONFIG_P1
-# bit1 -> 0) and drive it high. Keep 1-bit; GPIO4 is the white LED, GPIO12 free.
-#
-# external_components:
-#   - source: github://n-serrette/esphome_sd_mmc_card
-# sd_mmc_card:
-#   id: sd_card
-#   mode_1bit: true
-#   clk_pin: GPIO14
-#   cmd_pin: GPIO15
-#   data0_pin: GPIO2
-
-# --- Rest+ only: battery gauge / charger on I2C bus 1 -------------------------
-# Absent on the plain Rest (0x01 / 0x4C NAK at boot). Harmless to enable for a
-# scan, but pointless on this unit.
-#
-# i2c:
-#   - id: i2c_bus1
-#     sda: GPIO13
-#     scl: GPIO23
-#     frequency: 400kHz
-#     scan: true
-
-# --- Two-pipeline audio (media + announcement ducking) ------------------------
-# Replace the single announcement_pipeline above with a mixer feeding the I2S
-# speaker; this is the layout from the speaker media_player docs.
-#
-# speaker:
-#   - platform: mixer
-#     id: mixer_speaker
-#     output_speaker: i2s_speaker
-#     num_channels: 1
-#     source_speakers:
-#       - id: announcement_src
-#       - id: media_src
-# media_player:
-#   - platform: speaker
-#     announcement_pipeline:
-#       speaker: announcement_src
-#       format: FLAC
-#       sample_rate: 44100
-#       num_channels: 1
-#     media_pipeline:
-#       speaker: media_src
-#       format: FLAC
-#       sample_rate: 44100
-#       num_channels: 1
-
-# --- GPIO36 = POWER / CONNECT button (audit.md, new) ---------------------------
-# Digital button 7 (active-low, 2 s hold -> BT pairing in stock) AND the deep-sleep
-# wake source: stock loads a ULP program that samples GPIO36 via ADC1_CH0 and wakes
-# on < ~0.5 V. Before sleep stock isolates RTC GPIOs 0,2,12,15,36.
-#
-# binary_sensor:
-#   - platform: gpio
-#     name: Power Button
-#     pin: { number: GPIO36, mode: input, inverted: true }   # input-only, no internal pull
-#
-# --- Other identified pins (gpio-map.md), not used yet -----------------------
-# GPIO13 / GPIO32 / GPIO23 = the two status indicator LEDs (ls-ledc-group.md):
-#   GPIO13 = Wi-Fi/cloud indicator, GPIO32 = toddler-lock indicator, GPIO23 = fixed
-#   171 Hz 50 % reference for a two-colour differential drive. Left unconfigured
-#   (LEDs stay dark). To use: three ledc outputs on one 171 Hz timer, GPIO23 held at
-#   0.5; indicator 0.5 = off, 1.0 = colour A, 0.0 = colour B, 0.5 + phase 180 = amber.
-#   Verify colours with a scope before exposing them.
-# GPIO35  ADC1_CH7 hardware-ID sense (read while an expander ID_OUT pin toggles)
-# GPIO39  ADC1_CH3 second analog sense (meaning unknown)
-# GPIO36  "CONNECT" input (base/charger detect?), floating input-only pad
-# GPIO32  probed at boot / driven low at power-off; role unknown
+# Pin notes for hardware this config does not drive (status indicator LEDs, Rest+ gauge, GPIO36 button,
+# two-pipeline audio) are in notes/gpio-map.md, notes/ls-ledc-group.md and docs/hardware.md.
 
 # ===== ACTIVE: buttons, touch, clock (added on the bench 2026-10-01) ============
 # Buttons: AW9110B inputs OUT4-8 (P0 bits 0-4, active-low), polled like stock (stock: 30 ms).
@@ -927,7 +767,7 @@ binary_sensor:
                       announcement: true
                       media_url: !lambda |-
                         static const char *T[] = {"toot_short", "toot_pffff", "toot_squeak", "toot_rumble", "toot_long"};
-                        return std::string("http://192.168.1.41:8123/local/hatch/sfx/") + T[esp_random() % 5] + ".flac";
+                        return std::string("${ha_url}/local/hatch/sfx/") + T[esp_random() % 5] + ".flac";
   - platform: gpio
     id: touch_ring
     name: Touch Ring                # SGL8022K output, active-high, stock uses pull-down (needs OUT9 high)

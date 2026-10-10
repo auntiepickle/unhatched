@@ -15,7 +15,13 @@ Chris lifted the no-write rule for a dedicated folder. Content on the card means
   on 32 GB.
 
 ## Design
-1. **Content side (cutter / HA)**:
+**Status: built, rc14 to rc20 (2026-10-03 to 10-07).** The plan below is kept as written; the implementation differs
+in these points: the index is `card/index.txt` (`path\tbytes\tcrc32`), not `index.json`/sha256; verification is
+size + CRC32 (`hatch_card.h`); since rc20 the sync keeps downloading while the card plays and pauses only for
+streams; play-once reports through `SD Sound Playing` (there is no separate `Card Finished` event); the whole
+library, stories included (24 kHz), is on the card: 547 files.
+
+1. **Content side (build machine / HA)**:
    - `scripts/show/card_export.py` writes `card/` WAV copies of everything plus `card/index.json` (path, bytes,
      sha256, duration).
    - HA mirrors it like `show/` (`/local/hatch/card/...`).
@@ -31,7 +37,7 @@ Chris lifted the no-write rule for a dedicated folder. Content on the card means
    - A `Card Play` text entity: write a path to play it once; `Card Playing` binary sensor plus a
      `Card Finished` event, so the show knows when an item ended.
    - Card playback must take the speaker cleanly from or to streams, like the loop mode does today.
-4. **Show**: for each item, if the card index (read via the API or mirrored on cutter) has it, use `Card Play`;
+4. **Show**: for each item, if the card index (read via the API or mirrored locally) has it, use `Card Play`;
    otherwise stream as today. Toot/resume and gestures work for both (resume = start the card file at an offset).
 
 ## Risks / tests

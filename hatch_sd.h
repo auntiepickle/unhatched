@@ -37,7 +37,7 @@ inline void attach(esphome::speaker::Speaker *s) {
   spk = s; s->add_audio_output_callback([](uint32_t frames, int64_t t) { on_played(frames, t); });
 }
 
-// 3-band onset detector (validated offline against the songs, see docs/issues/beat-detection.md): two one-pole
+// 3-band onset detector (validated offline against the songs; the offline tool is scripts/conductor/beatmap.py): two one-pole
 // low-passes split each sample into low (<200 Hz), mid (200 Hz-2 kHz) and high; per block the onset strength is
 // the weighted sum of positive rises of each band's log energy over its own ~60 ms running mean.
 static float lp1 = 0, lp2 = 0, a1 = 0, a2 = 0; static uint32_t a_rate = 0;

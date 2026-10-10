@@ -20,10 +20,10 @@ logs/
 
 # Hatch's copyrighted firmware — obtain your own, never commit/redistribute
 firmware/
-*.bin
 
 # ESPHome secrets — never commit
 secrets.yaml
+scripts/conductor/config.json   # your device IPs/serials; copy from config.example.json
 .esphome/
 
 # Whole dirs that must never publish
@@ -31,4 +31,6 @@ backups/
 analysis/
 __pycache__/
 *.pyc
+dumps/local/           # your unit: MAC, eFuse summary, hashes, bootloader (backup-and-gate.sh)
+dumps/sha256sums.txt
 dumps/read-mac.txt

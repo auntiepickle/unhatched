@@ -255,7 +255,7 @@ Rollback to stock: `esptool --port /dev/ttyUSB0 write-flash 0 backups/stock-flas
   https://esphome.io/components/media_player/speaker.html,
   https://esphome.io/components/output/ledc.html, https://esphome.io/components/light/rgbw.html.
 
-## Build check (2026-09-26, cutter, ESPHome 2026.7.4, esp-idf)
+## Build check (2026-09-26, build laptop, ESPHome 2026.7.4, esp-idf)
 Both configs compile clean, no source changes needed:
 - `hatch-rest-minimal.yaml` — RAM 25.9 % (46,736 B), flash 11.7 % (949,883 B of the 8 MB app slot).
 - `hatch-rest.yaml` (full, with I2S speaker/media_player + AW9110B lambdas) — RAM 27.3 % (49,328 B), flash 14.0 % (1,138,115 B).
@@ -277,7 +277,7 @@ Both configs recompile clean with the stock-mirroring AW9110B bring-up (adds an 
 
 ## Audio preparation that sounds right (confirmed by ear 2026-10-01)
 Chris's verdict on Hop Little Bunnies prepared this way, at 50 % and 80 % volume: "perfect". Recipe = `scripts/prep-audio.sh`:
-- **One conversion from the best source** (YouTube's original Opus), not MP3 → MP3. The first attempt (128k MP3 → 32k MP3, peaks at 0 dB) sounded scratchy/buzzy.
+- **One conversion from the best source** (the original encode, not a re-encode), not MP3 → MP3. The first attempt (128k MP3 → 32k MP3, peaks at 0 dB) sounded scratchy/buzzy.
 - **Mono, high-pass 150 Hz** (the small speaker turns bass into buzz), **−3 dB + limiter at 0.7** (peak ≈ −5 dB; full-scale music distorts).
 - **48 kHz, 16-bit FLAC.** 32 kHz is also correct. **44.1 kHz plays at exactly half speed** (open bug) and 24-bit FLAC is rejected by the decoder.
 - **Do not use `use_apll: true`** — it made everything scratchy.

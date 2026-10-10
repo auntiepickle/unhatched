@@ -52,7 +52,7 @@ JTAG_DISABLE (BLOCK0)                              Disable JTAG                 
 
 Mac fuses:
 MAC (BLOCK0)                                       MAC address                                       
-   = 34:94:54:4f:22:28 (CRC 0x90 OK) R/W 
+   = 34:94:54:xx:xx:xx (CRC 0x90 OK) R/W 
 MAC_CRC (BLOCK0)                                   CRC8 for MAC address                               = 144 R/W (0x90)
 MAC_VERSION (BLOCK3)                               Version of the MAC field                           = 0 R/W (0x00)
 CUSTOM_MAC_CRC (BLOCK3)                            CRC8 for custom MAC address                        = 0 R/W (0x00)

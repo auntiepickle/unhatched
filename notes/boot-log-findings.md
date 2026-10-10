@@ -16,15 +16,15 @@ Nothing else changed (all sound folders identical). FAT timestamps are written 7
 - SD power on → mounted at `/mnt`. Logs card CID (the new card: manufacturer 0x27, OEM "PH", mfg 11/2022, serial logged) → the firmware accepts any card.
 - `sd_chksum: SD release date: 04-12-2021` — reads `Release_date.txt`.
 - `restore_RDL_data: Restoring saved RDL from SD card…` → `handle_default_rdl: Loaded default RDL: SD_CARD`. With the zeroed file it fell back, then rebuilt the file after the cloud sync.
-- Wi-Fi from NVS creds (`wifi_creds_*`), then TLS MQTT to AWS IoT `aacsjje0gbbcc-ats.iot.us-west-2.amazonaws.com:8883`; thing name `<BT-MAC>-riot`; topics `restPlus/<thing>/…` and `$aws/things/<thing>/shadow/…`. Publishes a `get/everything` request; the reply is the **RDL JSON** (`dataVersion`, `favorites` [4 routine IDs], `routines[]` with steps: color + `sound{id,url}` + volume). `RDL_JSON_parse` → written to `RDL_data.ini`.
+- Wi-Fi from NVS creds (`wifi_creds_*`), then TLS MQTT to AWS IoT `<account-id>-ats.iot.<region>.amazonaws.com:8883 (account-specific)`; thing name `<BT-MAC>-riot`; topics `restPlus/<thing>/…` and `$aws/things/<thing>/shadow/…`. Publishes a `get/everything` request; the reply is the **RDL JSON** (`dataVersion`, `favorites` [4 routine IDs], `routines[]` with steps: color + `sound{id,url}` + volume). `RDL_JSON_parse` → written to `RDL_data.ini`.
 - I2C touch controller, LED fade task, 7-seg display (`seg_generic_display_func`), buttons, Bluetooth init (BT MAC = Wi-Fi MAC + 2).
 
 ## RDL_data.ini format (binary, not INI)
-Header: `u32 0x08`, `"7.1.641\0"` (fw string), `u32 4` (= number of records). Then 4 records of 0xB10 (2832) bytes, one per favorite routine, each containing the routine id as u32 LE (e.g. `0a 77 ce 03` = 63862538), color fields (0xFFFF red etc.), volume, and a NUL-terminated **sound URL**. This session's four favorites resolve to:
+Header: `u32 0x08`, `"7.1.641\0"` (fw string), `u32 4` (= number of records). Then 4 records of 0xB10 (2832) bytes, one per favorite routine, each containing the routine id as u32 LE (u32 LE), color fields (0xFFFF red etc.), volume, and a NUL-terminated **sound URL**. This session's four favorites resolve to:
 `003_pinknoise16.wav`, `Forest_Lake_20191220.wav`, `Calm_Sea_20191220.wav`, `Steady_Rain_20210412.wav`.
 
 ## How a sound gets played (the key finding)
-1. Command arrives via shadow update: `{"current":{"sound":{"id":10146,"url":"https://images.hatchbaby.com/content/sounds/Thunderstorm_20210412.wav"}}}` (URLs are either `images.hatchbaby.com/content/sounds/<name>` or Contentful `assets|downloads.ctfassets.net/hlsdh3zwyrtx/<id>/<hash>/<name>`).
+1. Command arrives via shadow update: `{"current":{"sound":{"id":10146,"url":"https://images.hatchbaby.com/content/sounds/Thunderstorm_20210412.wav"}}}` (URLs are either `images.hatchbaby.com/content/sounds/<name>` or Contentful `assets|downloads.ctfassets.net/<space-id>/<id>/<hash>/<name>`).
 2. `_play_track: Playing '<basename>'` — the firmware uses **only the URL's basename**.
 3. `audio_filepath_cache: Building cache… Done (849ms)` — scans the card once and maps basename → path, case-insensitively (`/mnt/Rest_Sounds/wav/003_pinknoise16.wav`).
 4. `_play_track_sd: Playing '/mnt/Sleep_Sounds/Thunderstorm_20210412.wav'` → `sd_start: Opened … with size N`, `Looping: true`, `_volume_scale: Scale for '<name>' is (44%)` (per-track gain from the RDL/cloud metadata).

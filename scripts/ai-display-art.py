@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Ask the local LLM (qwen3:8b on precious) to design a 7-segment animation, preview it, and send it to the Hatch.
+"""Ask a local LLM (Ollama; set OLLAMA_URL, model qwen3:8b) to design a 7-segment animation, preview it, and send it to the Hatch.
 Usage: ai-display-art.py "a bunny eating a carrot" [--beat] [--dry-run]
 The Hatch plays it in Display mode "Custom" (text entity "Display Art"; format in hatch-rest.yaml)."""
 import asyncio, json, os, re, sys, urllib.request
 REPO = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
-OLLAMA = 'http://192.168.1.41:8000/api/generate'
+OLLAMA = os.environ.get('OLLAMA_URL', 'http://localhost:11434/api/generate')
 SEG = {'a': 0x01, 'b': 0x02, 'c': 0x04, 'd': 0x08, 'e': 0x10, 'f': 0x20, 'g': 0x40}
 # A small model can't reason about single segments, so it composes named shapes ("sprites") placed in digit slots;
 # this script turns them into segments. Each sprite fills one digit (0..3, left to right).
