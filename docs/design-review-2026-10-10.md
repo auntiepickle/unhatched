@@ -173,7 +173,7 @@ explicit "not yet" rather than an inferred "failed".
 | D4 | Device-registry config flow instead of a prefix (plan change) | Yes | Robust ids; simpler for users |
 | D5 | Promote root headers to components, upstream the speaker patch (F5) | Before 1.0, not now | Maintainability, no user-visible change |
 | D6 | One manifest, one generator (F4) | With the content-sync service | Removes a failure mode seen this week |
-| D7 | Scripted HA export (F8) | Before the first public release tag | Keeps `homeassistant/` honest |
+| D7 | Scripted HA export (F8) | Done 2026-10-10 on the Home Assistant side (`hatch_ha_export.py`, self-checking scrub); run before each release | Keeps `homeassistant/` honest |
 
 ## 6. Action items
 
@@ -183,5 +183,6 @@ explicit "not yet" rather than an inferred "failed".
        14 URLs move to loopback.
 3. [ ] Tests for the show's decision functions (F7).
 4. [ ] hacs-plan.md: sequencing and config-flow changes from section 4 (D3, D4).
-5. [ ] Scripted, scrubbed HA export (D7).
+5. [x] Scripted, scrubbed HA export (D7): `hatch_ha_export.py` on the Home Assistant host, exits non-zero if
+       anything identifying survives the scrub.
 6. [ ] Pre-1.0: components promotion and the upstream speaker issue (D5).
