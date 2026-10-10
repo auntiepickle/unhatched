@@ -23,7 +23,8 @@ and [docs/](docs/); the history is in [docs/journal.md](docs/journal.md); open w
 - **Content** is built on a workstation (`scripts/show/build.py`: Chatterbox voices for the storyteller and
   the kid, Kokoro for phonics; `scripts/show/card_export.py` and `manifests.py` for the card) and pushed to
   Home Assistant over a file share. Audio files are not in the repository.
-- The unit runs from a **cloned** microSD card. The original card is the untouched golden master.
+- The unit runs from a **cloned** microSD card. The original card was imaged (verified, two copies) and then
+  repurposed on 2026-10-10; the image is the record of the stock contents.
 - The stock firmware exists only as the 16 MB flash backup (verified, two copies). Rollback = write that
   image to offset 0. The UART wires have been removed.
 
@@ -48,8 +49,8 @@ and [docs/](docs/); the history is in [docs/journal.md](docs/journal.md); open w
   `FLASH_CRYPT_CNT` is not 0 or `ABS_DONE_0` / `ABS_DONE_1` is not False, do not flash.
 - **LED duty ceilings are the stock limits:** red 50 %, green 37.5 %, blue 25 %, white 25 %. Never raise
   `max_power`.
-- **The original SD card is the read-only golden master.** Experiments happen on the clone. The firmware
-  must never format a card. Writes are allowed only into `/Playtime/` on the clone.
+- **The verified card image is the master copy of the stock contents.** The firmware must never format a
+  card. Writes are allowed only into `/Playtime/`.
 - **No 44.1 kHz and no `use_apll`.** Prepare music with `scripts/prep-audio.sh` (48 kHz mono FLAC).
 - **On a unit that still runs stock firmware, do not hold the connect button (GPIO36) while applying
   power.** It starts the vendor recovery app, which has not been analysed.
