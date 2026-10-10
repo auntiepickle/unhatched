@@ -111,6 +111,7 @@ class AudioPipeline final {
   bool hard_stop_{false};
   bool is_playing_{false};
   bool is_finishing_{false};
+  uint32_t error_ms_{0};  // HATCH PATCH (#38): when a reader/decoder error was reported (0 = none)
   bool pause_state_{false};
   bool task_stack_in_psram_;
 

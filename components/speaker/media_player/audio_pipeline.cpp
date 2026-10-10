@@ -201,18 +201,36 @@ AudioPipelineState AudioPipeline::process_state() {
       }
 
       this->is_playing_ = true;
+      this->error_ms_ = 0;  // HATCH PATCH (#38): a new item starts clean
       return AudioPipelineState::PLAYING;
     }
   }
 
   if ((event_bits & EventGroupBits::READER_MESSAGE_ERROR)) {
     xEventGroupClearBits(this->event_group_, EventGroupBits::READER_MESSAGE_ERROR);
+    this->error_ms_ = millis() | 1;  // HATCH PATCH (#38)
     return AudioPipelineState::ERROR_READING;
   }
 
   if ((event_bits & EventGroupBits::DECODER_MESSAGE_ERROR)) {
     xEventGroupClearBits(this->event_group_, EventGroupBits::DECODER_MESSAGE_ERROR);
+    this->error_ms_ = millis() | 1;  // HATCH PATCH (#38)
     return AudioPipelineState::ERROR_DECODING;
+  }
+
+  // HATCH PATCH (#38): after a reader/decoder error the pipeline must reach STOPPED. On 10-09 19:46 a stream's reader
+  // failed and the media player stayed ANNOUNCING for 11 min (the i2s speaker also had its error flag set). If we are
+  // still not stopped 10 s after the error, say where we are (once) and, if it is only the speaker that hasn't
+  // finished, stop it.
+  if (this->error_ms_ != 0 && millis() - this->error_ms_ > 10000) {
+    ESP_LOGW(TAG, "Still not stopped 10 s after an error: tasks %d/%d, finishing %d, speaker running %d, bits 0x%06x",
+             (int) this->read_task_.is_created(), (int) this->decode_task_.is_created(), (int) this->is_finishing_,
+             (int) this->speaker_->is_running(), (unsigned) event_bits);
+    if (this->is_finishing_ && !this->read_task_.is_created() && !this->decode_task_.is_created()) {
+      this->speaker_->stop();
+      this->is_finishing_ = false;
+    }
+    this->error_ms_ = 0;  // one report per error; the watchdog does not repeat
   }
 
   if ((event_bits & EventGroupBits::READER_MESSAGE_FINISHED) &&
@@ -255,10 +273,12 @@ AudioPipelineState AudioPipeline::process_state() {
     this->is_playing_ = false;
     if (!this->speaker_->is_running()) {
       this->is_finishing_ = false;  // HATCH PATCH: do not leave a stale flag behind
+      this->error_ms_ = 0;          // HATCH PATCH (#38)
       return AudioPipelineState::STOPPED;
     } else if (had_tasks || this->is_finishing_) {
       this->is_finishing_ = true;
     } else {
+      this->error_ms_ = 0;                 // HATCH PATCH (#38)
       return AudioPipelineState::STOPPED;  // HATCH PATCH: speaker is busy with someone else's audio
     }
   }
@@ -278,6 +298,7 @@ AudioPipelineState AudioPipeline::process_state() {
   if (!this->read_task_.is_created() && !this->decode_task_.is_created()) {
     // No tasks are running, so the pipeline is stopped.
     xEventGroupClearBits(this->event_group_, EventGroupBits::PIPELINE_COMMAND_STOP);
+    this->error_ms_ = 0;  // HATCH PATCH (#38)
     return AudioPipelineState::STOPPED;
   }
 
