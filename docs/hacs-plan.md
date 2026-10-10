@@ -1,6 +1,7 @@
 # Plan: a Home Assistant integration, distributed through HACS
 
 Status: proposal (2026-10-10). Nothing in this document is built yet.
+Reviewed: [design-review-2026-10-10.md](design-review-2026-10-10.md) (sequencing and config-flow changes to fold in).
 
 ## Why
 
