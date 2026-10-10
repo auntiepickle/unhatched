@@ -5,6 +5,9 @@ panel_custom:
     sidebar_icon: mdi:weather-night
     url_path: hatch
     module_url: /local/hatch/portal/hatch-portal.js?v=2.3.0   # bump with VERSION on every deploy; panel_custom needs an HA restart
-    config:
-      media_base_url: http://homeassistant.local:8123
+    # Optional (2.3.0+): all keys have defaults that match this repository's entity names. See portal/README.md.
+    # config:
+    #   prefix: nursery_hatch_        # <domain>.<prefix><suffix> of your ESPHome entities
+    #   base: /local/hatch            # where Home Assistant serves the content
+    #   helpers: { sleep: input_boolean.nursery_sleep_mode }
 
