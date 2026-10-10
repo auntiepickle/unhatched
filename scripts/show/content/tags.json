@@ -1,26 +1,136 @@
 {
  "_about": "Short parody tags played right after a song (the player picks one variant at random). Rendered by scripts/show/build.py --only tags to extracted/sounds/tags/<id>.flac. 'pee' is written as a pronunciation override [PEE](/pˈi/) because the server's kid-word filter would turn the plain word into 'pee-pee' and break the rhyme with 'sea'.",
- "timing": {"lead": 0.4, "same_speaker": 0.3, "turn": 0.6, "beat": 1.0, "tail": 1.8},
+ "timing": {
+  "lead": 0.4,
+  "same_speaker": 0.3,
+  "turn": 0.6,
+  "beat": 1.0,
+  "tail": 1.8
+ },
  "items": [
-  {"id": "moana_1", "after": "moana_how_far", "segments": [
-   {"role": "singer", "text": "See the line where the sky meets the [PEE](/pˈi/)?"}, {"pause": 0.45},
-   {"role": "singer", "text": "It calls me!"}, {"pause": 0.6},
-   {"role": "singer", "text": "To the potty!", "cue": "punch"}]},
-  {"id": "moana_2", "after": "moana_how_far", "segments": [
-   {"role": "singer", "text": "One day I'll know..."}, {"pause": 0.45},
-   {"role": "singer", "text": "if I go there..."}, {"pause": 0.45},
-   {"role": "singer", "text": "how far I'll... [PEE](/pˈi/)!", "cue": "punch"}]},
-  {"id": "moana_3", "after": "moana_how_far", "segments": [
-   {"role": "singer", "text": "The [PEE](/pˈi/) is calling me!"}, {"pause": 0.4},
-   {"role": "singer", "text": "Calling me!"}, {"pause": 0.5},
-   {"role": "singer", "text": "Quick! To the potty! Wheee!", "cue": "punch"}]},
-  {"id": "zoboomafoo_1", "after": "zoboomafoo", "segments": [
-   {"role": "singer", "text": "Me and you..."}, {"pause": 0.5},
-   {"role": "singer", "text": "and a little poo!", "cue": "punch"}]},
-  {"id": "zoboomafoo_2", "after": "zoboomafoo", "segments": [
-   {"role": "singer", "text": "[Zoboomafoo](/zˌObˈuməfu/), [Zoboomafoo](/zˌObˈuməfu/)..."}, {"pause": 0.4},
-   {"role": "singer", "text": "me and you and a little poo!", "cue": "punch"}, {"pause": 0.6},
-   {"role": "singer", "text": "And a little toot!"}, {"pause": 0.25},
-   {"sfx": "toot_squeak"}]}
+  {
+   "id": "moana_1",
+   "after": "moana_how_far",
+   "segments": [
+    {
+     "role": "singer",
+     "text": "Moana sailed across the sea!"
+    },
+    {
+     "pause": 0.45
+    },
+    {
+     "role": "singer",
+     "text": "What's that sound? Oh dear!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "singer",
+     "text": "The potty's calling... [PEE](/pˈi/)!",
+     "cue": "punch"
+    }
+   ]
+  },
+  {
+   "id": "moana_2",
+   "after": "moana_how_far",
+   "segments": [
+    {
+     "role": "singer",
+     "text": "Across the ocean, far and wide..."
+    },
+    {
+     "pause": 0.45
+    },
+    {
+     "role": "singer",
+     "text": "a little bubble rode the tide..."
+    },
+    {
+     "pause": 0.45
+    },
+    {
+     "role": "singer",
+     "text": "and then it went [PEE](/pˈi/)! Hee hee!",
+     "cue": "punch"
+    }
+   ]
+  },
+  {
+   "id": "moana_3",
+   "after": "moana_how_far",
+   "segments": [
+    {
+     "role": "singer",
+     "text": "The [PEE](/pˈi/) is calling me!"
+    },
+    {
+     "pause": 0.4
+    },
+    {
+     "role": "singer",
+     "text": "Calling me!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "singer",
+     "text": "Quick! To the potty! Wheee!",
+     "cue": "punch"
+    }
+   ]
+  },
+  {
+   "id": "zoboomafoo_1",
+   "after": "zoboomafoo",
+   "segments": [
+    {
+     "role": "singer",
+     "text": "Me and you..."
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "singer",
+     "text": "and a little poo!",
+     "cue": "punch"
+    }
+   ]
+  },
+  {
+   "id": "zoboomafoo_2",
+   "after": "zoboomafoo",
+   "segments": [
+    {
+     "role": "singer",
+     "text": "[Zoboomafoo](/zˌObˈuməfu/), [Zoboomafoo](/zˌObˈuməfu/)..."
+    },
+    {
+     "pause": 0.4
+    },
+    {
+     "role": "singer",
+     "text": "me and you and a little poo!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "singer",
+     "text": "And a little toot!"
+    },
+    {
+     "pause": 0.25
+    },
+    {
+     "sfx": "toot_squeak"
+    }
+   ]
+  }
  ]
 }
