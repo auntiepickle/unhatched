@@ -51,6 +51,16 @@ file then become caches of one authoritative value. This is a small firmware cha
 root cause behind the 15-second waits rather than working around it. Do it before the HACS coordinator,
 which would otherwise port the workaround.
 
+Two refinements from the Home Assistant side (agreed):
+- **Match acks to requests.** `Card Play` accepts an optional nonce (`path.wav@12.5#n42`) and echoes it
+  (`playing:path#n42`, `error:not-found#n42`, `done:path#n42`), so a resume, a replay or the show playing the
+  same file can never be mistaken for the caller's own acknowledgement.
+- **An ordered round trip for Home Assistant.** A tiny `Echo` text entity whose value the firmware republishes
+  on a text sensor: write `ping:<nonce>`, and when it comes back every state the device sent before it has
+  already arrived, because the native API is one ordered stream (the property the show relies on with
+  `device_info()`). "State not fresh" stops being a 90-second heuristic on the Wi-Fi sensor's age and becomes
+  exact: *an ack, or a completed echo with no ack, means it really did not start.*
+
 ### F2. The freshness workaround is duplicated (medium)
 
 The same "wait 4+11 s, check SD, only stream by day on fresh state" logic exists in the song generator,
@@ -69,9 +79,12 @@ switch lags up to 30 s, and a crash is noticed late). Requests reach the show as
 0.2 s. It works, and it is LAN-only, but it is the loosest joint in the system and it sits on a child's
 device.
 
-**Recommendation now:** the container and Home Assistant share a host, so bind `hatch-modes.py` to
-`127.0.0.1` (a `--bind` flag; one line in the Dockerfile `CMD`). **Later:** the HACS services replace the
-port entirely; keep the file-flag protocol inside the container only.
+**Recommendation now:** the container and Home Assistant share a host (verified: Home Assistant reaches
+`http://127.0.0.1:8098/status`), so bind the **control** endpoints (`POST`) to `127.0.0.1` and keep
+`GET /status` reachable on the LAN: status is harmless and the firmware install gate reads it; control is what
+must not be open. Home Assistant repoints its 14 `rest_command`/sensor URLs to loopback. **Later:** the HACS
+services replace the port entirely; keep the file-flag protocol inside the container only. Rename
+`sensor.cutter_playtime_status` to `sensor.playtime_status` during the HACS move.
 
 ### F4. The content pipeline has four hops and two manifest formats (medium)
 
@@ -117,9 +130,10 @@ sequences, including the 10-09 "late state" trace.
 `homeassistant/` is a scrubbed snapshot. The live configuration changes several times a week, so the
 snapshot is stale within days unless re-exported.
 
-**Recommendation:** either make the export a scripted step (the Home Assistant side already has the
-scrubbing rules) run before each release, or, once the integration exists, keep only the blueprints and
-the panel config in the repository and let the integration define the rest.
+**Recommendation:** the Home Assistant side keeps the scrub-and-export script it used for the first export
+(`hatch_ha_export.py`, with the `<DEVICE_ID>` rule added) and runs it before each release, so the folder is
+reproducible; once the integration exists, keep only the blueprints and the panel config in the repository
+and let the integration define the rest.
 
 ## 4. The HACS plan, assessed
 
@@ -153,8 +167,8 @@ explicit "not yet" rather than an inferred "failed".
 
 | # | Decision | Recommendation | Why now |
 |---|---|---|---|
-| D1 | Firmware `Now Playing` sensor + `Card Play` acknowledgement (F1) | Yes, next firmware build | Removes the class of bug behind the 10-09 incident; small change |
-| D2 | Bind the show's :8098 to localhost (F3) | Yes, in the container now | One line; closes the open control port |
+| D1 | Firmware `Now Playing` sensor, `Card Play` acks with a request nonce, `Echo` round trip (F1) | Yes, next firmware build | Removes the class of bug behind the 10-09 incident; small change |
+| D2 | :8098 control on loopback, status stays on the LAN (F3) | Yes, in the container now | One line; closes the open control port |
 | D3 | HACS step order: F1 before the coordinator | Yes | Avoids porting a workaround into the new core |
 | D4 | Device-registry config flow instead of a prefix (plan change) | Yes | Robust ids; simpler for users |
 | D5 | Promote root headers to components, upstream the speaker patch (F5) | Before 1.0, not now | Maintainability, no user-visible change |
@@ -163,9 +177,10 @@ explicit "not yet" rather than an inferred "failed".
 
 ## 6. Action items
 
-1. [ ] Firmware: `Now Playing` text sensor and `Card Play` echo states (D1); update the show and the HA
-       gates to prefer the explicit ack when present.
-2. [ ] Container: `hatch-modes.py --bind 127.0.0.1` (D2); Home Assistant's `rest_command`s use `localhost`.
+1. [ ] Firmware: `Now Playing` text sensor, `Card Play` acks with a nonce, `Echo` entity (D1); the show and the
+       Home Assistant gates wait for the ack or the echo instead of fixed delays.
+2. [ ] Container: `hatch-modes.py` control endpoints on 127.0.0.1, `/status` on the LAN (D2); Home Assistant's
+       14 URLs move to loopback.
 3. [ ] Tests for the show's decision functions (F7).
 4. [ ] hacs-plan.md: sequencing and config-flow changes from section 4 (D3, D4).
 5. [ ] Scripted, scrubbed HA export (D7).
