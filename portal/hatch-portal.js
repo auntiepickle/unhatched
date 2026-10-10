@@ -8,15 +8,62 @@
  * Rendering: the page skeleton is built once (and rebuilt only when the set of Hatch entities changes).
  * On each hass update, only the bindings whose entity state objects changed are re-run.
  *
- * Data: everything is fetched from same-origin /local/hatch/... URLs. Since 2.2.2 the panel never streams to the Hatch
- * (card-only): playback goes through HA scripts (hatch_play_song, hatch_play_item, hatch_toot).
+ * Data: everything is fetched from same-origin <base>/... URLs (default /local/hatch). Since 2.2.2 the panel never streams
+ * to the Hatch (card-only): playback goes through HA scripts (hatch_play_song, hatch_play_item, hatch_toot).
+ *
+ * CHANGELOG
+ * 2.3.0
+ *   - panel_custom `config:` is honoured: prefix, base, helpers (per-key entity ids), scenes, night_entities,
+ *     scene_hours, toots. Without config everything resolves exactly as before (see DEFAULTS).
+ *   - Now tab slimmed: the Display-mode select, 7-segment preview and "Say on display" moved to the Display tab
+ *     (a "Display" link remains); the Sleep pill is gone (the night banner already says it).
+ *   - Fixes: library loading always clears its busy flag and offers Reload; a stale overrides.json response can no
+ *     longer overwrite a newer one; timers are cleared on disconnect; the 7-segment ticker logs its first error;
+ *     "Now playing" falls back to input_text now_playing when card_play is STOP/empty; a warm-white song override
+ *     now shows as selected in the editor.
+ *   - Accessibility: tablist/tab roles, aria-pressed on chips and swatches, :focus-visible outlines, error toasts
+ *     use role="alert". Phone width: 40 px touch targets, song grid never overflows, toast clears the preview player.
+ *   - Removed dead code (unused song/light matching, cues.json fetch, input_select song helper); README lost the stale
+ *     media_base_url section.
  */
 
-const VERSION = '2.2.2';
-const HATCH = '/local/hatch';
-const PREFIX = 'nursery_hatch_';
+const VERSION = '2.3.0';
 
-// Logical key -> [domain(s), object_id suffix after "nursery_hatch_"].
+// ---------- defaults: every value here can be overridden from panel_custom `config:` (see README "Configuration") ----------
+const DEFAULTS = {
+  prefix: 'nursery_hatch_',            // ESPHome object_id prefix: <domain>.<prefix><suffix> (see ENTITIES)
+  base: '/local/hatch',                // same-origin root of themes/, show/, sfx/, card/ and overrides.json
+  // HA-side helpers (exact ids). Controls only appear when they exist. Override per key: config.helpers.stop: script.x
+  helpers: {
+    playtime: 'input_boolean.playtime_mode',
+    roomTheme: 'input_boolean.room_theme',
+    grandparents: 'input_boolean.grandparents_mode',
+    sleep: 'input_boolean.nursery_sleep_mode',
+    stop: 'script.hatch_stop',
+    toot: 'script.hatch_toot',                              // data: {source: 'button'[, name]}
+    prev: 'script.hatch_previous',
+    next: 'script.hatch_next',                              // v2.2: Playtime /skip, else HA's Theme Songs (next song)
+    playSong: 'script.hatch_play_song',                     // script.turn_on, variables {file} (or song/title/name/track)
+    playSongs: 'script.hatch_play_songs',                   // only checked (and ended) before a new song starts
+    playItem: 'script.hatch_play_item',                     // v2.2.2: script.turn_on, variables {path, file}
+    setEffect: 'script.hatch_set_effect',                   // data: {effect}, used only if it declares an `effect` field
+    nowPlaying: 'input_text.nursery_hatch_now_playing',     // "<file>|<start ts>" set by HA's song/story/item scripts
+    portalSet: 'script.hatch_portal_set',                   // data: {path, field, value}; answers {ok, message}
+    portalReset: 'script.hatch_portal_reset',               // data: {path}; answers {ok, message}
+    overridesSensor: 'sensor.hatch_overrides',              // optional: HA mirrors overrides.json here (attribute "items")
+  },
+  scenes: [                                                 // HA scripts shown as big buttons on the Now tab
+    { entity: 'script.hatch_scene_cleanup', label: 'Clean Up', icon: 'sparkle' },
+    { entity: 'script.hatch_scene_dressed', label: 'Get Dressed', icon: 'shirt' },
+  ],
+  night_entities: ['grandparents', 'sleep'],                // helper keys: any of them "on" = night mode (controls paused)
+  scene_hours: [7, 19],                                     // scenes may run from 07:00 up to (not including) 19:00
+  toots: ['braap', 'deflate', 'flutter', 'rising', 'rumble', 'squeaky', 'squeaky_long', 'tiny',
+    'trumpet_long', 'short', 'pffff', 'squeak', 'long'],    // sfx/toot_<name>.flac (plus any sfx/toot_* on the card)
+};
+const NIGHT_LABEL = { grandparents: 'Grandparents mode', sleep: 'Sleep mode' };
+
+// Logical key -> [domain(s), object_id suffix after the prefix].
 const ENTITIES = {
   speaker: ['media_player', 'speaker'],
   light: ['light', 'light'],
@@ -45,42 +92,13 @@ const ENTITIES = {
   gesture: ['event', 'gesture'],
 };
 
-// HA-side helpers (exact ids). Controls only appear when they exist.
-const HELPERS = {
-  playtime: 'input_boolean.playtime_mode',
-  roomTheme: 'input_boolean.room_theme',
-  grandparents: 'input_boolean.grandparents_mode',
-  sleep: 'input_boolean.nursery_sleep_mode',
-  stop: 'script.hatch_stop',
-  toot: 'script.hatch_toot',
-  prev: 'script.hatch_previous',
-  next: 'script.hatch_next',              // v2.2: Playtime /skip, else HA's Theme Songs (next song)
-  playSong: 'script.hatch_play_song',
-  playSongs: 'script.hatch_play_songs',
-  playItem: 'script.hatch_play_item',     // v2.2.2: speech items, card first (HA: packages/hatch_portal.yaml)
-  setEffect: 'script.hatch_set_effect',
-  nowPlaying: 'input_text.nursery_hatch_now_playing',   // "<file>|<start ts>" set by HA's song/story/item scripts
-  song: 'input_select.nursery_hatch_song',
-};
-
-// ---- v2: library editing + scenes. Service/script names are pending HA's confirmation: change them here only. ----
-const OVERRIDES_URL = `${HATCH}/overrides.json`;          // {"items": {"<path>": {enabled, colour_rgb, effect}}, "updated": "..."}
-const SVC_SET = ['script', 'hatch_portal_set'];          // data: {path, field, value}
-const SVC_RESET = ['script', 'hatch_portal_reset'];      // data: {path}
-// Override key for an item (HA contract): "themes/<file>" for songs, "show/<path>" for speech items, i.e. the path
-// relative to /local/hatch. On read, the show-relative form and, for songs, the bare file name are tolerated too.
-// Both scripts answer {ok, message} (called with return_response); HA may store a different colour (no red/orange).
-const OV_PATH = (it) => it.file;
-const SCENES = [
-  { key: 'sceneCleanup', entity: 'script.hatch_scene_cleanup', label: 'Clean Up', icon: 'sparkle' },
-  { key: 'sceneDressed', entity: 'script.hatch_scene_dressed', label: 'Get Dressed', icon: 'shirt' },
-];
+// ---- v2: library editing. Override key for an item (HA contract): "themes/<file>" for songs, "show/<path>" for speech
+// items, i.e. it.file, the path relative to <base>. On read, the show-relative form and, for songs, the bare file name
+// are tolerated too. overrides.json: {"items": {"<path>": {enabled, colour_rgb, effect}}, "updated": "..."}.
+// Both portal scripts answer {ok, message} (called with return_response); HA may store a different colour (no red/orange).
 const EDIT_EFFECTS = ['Beat', 'Audio Reactive', 'None'];
 const WARM_SWATCH = '#ffd9a8';
-for (const sc of SCENES) HELPERS[sc.key] = sc.entity;
-if (SVC_SET[0] === 'script') HELPERS.portalSet = `script.${SVC_SET[1]}`;
-if (SVC_RESET[0] === 'script') HELPERS.portalReset = `script.${SVC_RESET[1]}`;
-HELPERS.overridesSensor = 'sensor.hatch_overrides';     // optional: HA mirrors overrides.json here (attribute "items")
+const STREAMING = ['playing', 'buffering', 'announcing'];   // media_player states that count as "streaming to the Hatch"
 
 // Nursery palette (no red or orange). rgb in 0..1, as in the themes manifest.
 const PALETTE = [
@@ -89,12 +107,11 @@ const PALETTE = [
   { name: 'Blue', rgb: [0, 0.25, 1] },
   { name: 'Teal', rgb: [0, 0.8, 0.7] },
   { name: 'Mint', rgb: [0.3, 1, 0.4] },
-  { name: 'Warm white', white: true, swatch: '#ffd9a8' },
+  { name: 'Warm white', white: true },
 ];
 
-const TOOTS = ['braap', 'deflate', 'flutter', 'rising', 'rumble', 'squeaky', 'squeaky_long', 'tiny',
-  'trumpet_long', 'short', 'pffff', 'squeak', 'long'];
-
+// ---- content conventions (not configurable): library categories, sub-labels and the path patterns in buildLibrary
+// follow the layout of the show content under <base>/show/ and the themes manifest. ----
 const CATS = [
   { id: 'all', label: 'All' },
   { id: 'songs', label: 'Songs' },
@@ -148,7 +165,12 @@ const pretty = (s) => String(s).replace(/\.[a-z0-9]+$/i, '').replace(/_/g, ' ').
 const cleanSpeech = (t) => String(t).replace(/\[([^\]]+)\]\(\/[^)]*\/\)/g, '$1');   // strip Kokoro [word](/ipa/) overrides
 const fmtDur = (s) => { if (!(s > 0)) return ''; s = Math.round(s); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const toCardPath = (p) => p.replace(/\.(flac|mp3|wav)$/i, '.wav');
-const rgbCss = (rgb) => `rgb(${rgb.map((v) => Math.round(clamp(v, 0, 1) * 255)).join(',')})`;
+const rgb255 = (rgb) => rgb.map((v) => Math.round(clamp(v, 0, 1) * 255));   // manifest 0..1 -> HA 0..255
+const rgbCss = (rgb) => `rgb(${rgb255(rgb).join(',')})`;
+const swatchCss = (p) => (p.white ? WARM_SWATCH : rgbCss(p.rgb));           // palette entry -> CSS background
+// text.card_play holds the last card request "<path>[@<pos>]" or STOP; '' when nothing (or unavailable).
+const cardPathOf = (cp) => (usable(cp) && cp.state && cp.state !== 'STOP' ? cp.state.split('@')[0] : '');
+const setSel = (el, on) => { el.classList.toggle('sel', !!on); el.setAttribute('aria-pressed', String(!!on)); };
 // Effective song look / show membership after overrides.json.
 const isWhite = (c) => !!c && !Array.isArray(c) && c.white === true;
 const effColour = (it) => { const o = it.ov || {}; if (o.white === true || isWhite(o.colour_rgb)) return { white: true }; return Array.isArray(o.colour_rgb) ? o.colour_rgb : it.colour; };
@@ -316,13 +338,15 @@ select, input[type=text], input[type=search], textarea { width: 100%; padding: 1
   background: var(--hs-softer); min-height: 44px; }
 textarea { min-height: 72px; font-family: ui-monospace, monospace; font-size: 12px; }
 select:focus, input:focus, textarea:focus { outline: 2px solid var(--hs-accent); outline-offset: -1px; }
+button:focus-visible, .chip:focus-visible, .sw:focus-visible, .switch input:focus-visible + span {
+  outline: 2px solid var(--hs-accent); outline-offset: 2px; }
 .inline { display: flex; gap: 8px; }
 .inline > input { flex: 1; min-width: 0; }
 
 .btn { border: 0; border-radius: 12px; padding: 10px 14px; min-height: 44px; cursor: pointer; font-weight: 500;
   background: var(--hs-soft); color: var(--hs-text); display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }
 .btn.primary { background: var(--hs-accent); color: var(--hs-on-accent); }
-.btn.small { min-height: 34px; padding: 6px 10px; font-size: 13px; border-radius: 10px; }
+.btn.small { min-height: 40px; padding: 6px 10px; font-size: 13px; border-radius: 10px; }
 .btn:disabled, .chip:disabled, .sw:disabled, select:disabled, input:disabled, textarea:disabled, .switch input:disabled + span { opacity: .4; cursor: not-allowed; }
 .btn .ic { width: 18px; height: 18px; }
 .btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
@@ -337,7 +361,7 @@ select:focus, input:focus, textarea:focus { outline: 2px solid var(--hs-accent);
 .chip .n { opacity: .65; font-size: 11px; margin-left: 4px; }
 
 .swatches { display: flex; gap: 10px; flex-wrap: wrap; }
-.sw { width: 44px; height: 44px; border-radius: 50%; border: 3px solid var(--hs-card); cursor: pointer; padding: 0;
+.sw { width: 40px; height: 40px; border-radius: 50%; border: 3px solid var(--hs-card); cursor: pointer; padding: 0;   /* 6 fit in a 304 px card */
   box-shadow: 0 0 0 1px var(--hs-divider); }
 .sw.sel { box-shadow: 0 0 0 3px var(--hs-accent); }
 
@@ -363,7 +387,7 @@ select:focus, input:focus, textarea:focus { outline: 2px solid var(--hs-accent);
 .search { position: relative; }
 .search .ic { position: absolute; left: 12px; top: 12px; color: var(--hs-muted); }
 .search input { padding-left: 40px; }
-.songs { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 8px; }
+.songs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 8px; }
 .song { background: var(--hs-card); border: 1px solid var(--hs-divider); border-radius: 18px; display: flex; align-items: center; gap: 10px; padding: 10px; }
 .song .swatch { width: 38px; height: 38px; border-radius: 50%; flex: none; background: var(--sw);
   box-shadow: 0 0 14px -2px var(--sw), inset 0 2px 4px rgba(255,255,255,.35); }
@@ -377,7 +401,7 @@ select:focus, input:focus, textarea:focus { outline: 2px solid var(--hs-accent);
 .item.off .meta, .item.off > .pv, .item.off > .hb, .song.off .body, .song.off .swatch { opacity: .45; }
 .badge.offb { background: rgba(128,128,128,.22); color: var(--hs-muted); text-transform: uppercase; letter-spacing: .05em; font-weight: 600; }
 .badge.ed { background: none; color: var(--hs-accent); padding: 2px 0; }
-.eb { width: 32px; height: 40px; border: 0; background: none; color: var(--hs-muted); cursor: pointer; display: inline-flex;
+.eb { width: 40px; height: 40px; border: 0; background: none; color: var(--hs-muted); cursor: pointer; display: inline-flex;
   align-items: center; justify-content: center; border-radius: 10px; flex: none; padding: 0; }
 .eb .ic { width: 18px; height: 18px; }
 .eb.sel { color: var(--hs-accent); background: var(--hs-soft); }
@@ -411,7 +435,7 @@ select:focus, input:focus, textarea:focus { outline: 2px solid var(--hs-accent);
 .pv { width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--hs-soft); color: var(--hs-accent); cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center; flex: none; }
 .pv.playing { background: var(--hs-accent); color: var(--hs-on-accent); }
-.pv.sm { width: 34px; height: 34px; }
+.pv.sm { width: 40px; height: 40px; }
 .pv.sm .ic { width: 18px; height: 18px; }
 .hb { width: 44px; height: 44px; border-radius: 50%; border: 0; padding: 0; flex: none; cursor: pointer; display: inline-flex;
   align-items: center; justify-content: center; background: var(--hs-accent); color: var(--hs-on-accent); }
@@ -441,8 +465,8 @@ select:focus, input:focus, textarea:focus { outline: 2px solid var(--hs-accent);
   max-width: calc(100% - 32px); text-align: center; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 .toast.err { background: var(--hs-stop); }
+.toast.up { bottom: 150px; }   /* clears the sticky preview player */
 .foot { text-align: center; font-size: 11px; color: var(--hs-muted); margin-top: 8px; }
-@media (min-width: 600px) { .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; } }
 `;
 
 // ---------- the element ----------
@@ -456,10 +480,12 @@ class HatchPortal extends HTMLElement {
     this._binds = [];
     this._last = new Map();
     this._night = null;
-    this._tab = 'now';
-    try { this._tab = localStorage.getItem('hatch-portal-tab') || 'now'; } catch (e) { /* storage blocked */ }
+    this._applyConfig(null);   // DEFAULTS until HA hands over the panel (and its config)
+    this._tab = this._readTab();
     this._lib = null;          // { items, errors, cardSet, cardStats }
     this._libLoading = false;
+    this._libGen = 0;          // bumped when the library must be reloaded (config change, Reload button)
+    this._ovSeq = 0;           // overrides fetch sequence: an older response never overwrites a newer one
     this._cat = 'all';
     this._sub = null;
     this._query = '';
@@ -491,8 +517,37 @@ class HatchPortal extends HTMLElement {
   get narrow() { return this._narrow; }
   set route(r) { this._route = r; }
   get route() { return this._route; }
-  set panel(p) { this._panel = p; }
+  set panel(p) {
+    this._panel = p;
+    if (!this._applyConfig(p?.config)) return;      // same config as before (or none): nothing to redo
+    this._tab = this._readTab();
+    this._lib = null; this._libLoading = false; this._libGen++; this._ovFetched = null;   // base may have changed
+    this._sig = ''; this._keyCount = -1;             // force _resolve + _build on the next sync
+    this._sync();
+  }
   get panel() { return this._panel; }
+
+  // --- config (panel_custom `config:` merged over DEFAULTS). Returns true when the effective config changed. ---
+  _applyConfig(config) {
+    const c = config && typeof config === 'object' ? config : {};
+    const cfg = { ...DEFAULTS, ...c, helpers: { ...DEFAULTS.helpers, ...(c.helpers && typeof c.helpers === 'object' ? c.helpers : {}) } };
+    cfg.prefix = String(cfg.prefix ?? DEFAULTS.prefix);
+    cfg.base = String(cfg.base || DEFAULTS.base).replace(/\/+$/, '');
+    cfg.scenes = (Array.isArray(cfg.scenes) ? cfg.scenes : DEFAULTS.scenes).filter((s) => s && typeof s.entity === 'string')
+      .map((s, i) => ({ key: `scene${i}`, entity: s.entity, label: s.label || pretty(s.entity.split('.')[1] || s.entity), icon: ICON[s.icon] ? s.icon : 'sparkle' }));
+    cfg.night_entities = Array.isArray(cfg.night_entities) ? cfg.night_entities.map(String) : DEFAULTS.night_entities;
+    cfg.scene_hours = Array.isArray(cfg.scene_hours) && cfg.scene_hours.length === 2 && cfg.scene_hours.every((h) => Number.isFinite(+h))
+      ? cfg.scene_hours.map(Number) : DEFAULTS.scene_hours;
+    cfg.toots = Array.isArray(cfg.toots) ? cfg.toots.map(String) : DEFAULTS.toots;
+    const sig = JSON.stringify(cfg);
+    if (sig === this._cfgSig) return false;
+    this._cfgSig = sig; this._cfg = cfg;
+    this._helpers = { ...cfg.helpers };              // logical key -> entity id, scenes included
+    for (const sc of cfg.scenes) this._helpers[sc.key] = sc.entity;
+    return true;
+  }
+  _tabKey() { return `hatch-portal-tab-${this._cfg.prefix}`; }
+  _readTab() { try { return localStorage.getItem(this._tabKey()) || 'now'; } catch (e) { return 'now'; /* storage blocked */ } }
 
   connectedCallback() {
     this._connected = true;
@@ -502,27 +557,29 @@ class HatchPortal extends HTMLElement {
   disconnectedCallback() {
     this._connected = false;
     clearInterval(this._timer); this._timer = null;
+    clearTimeout(this._toastT); clearTimeout(this._qT);
+    (this._ovTimers || []).forEach(clearTimeout); this._ovTimers = [];
     this._stopPreview();
   }
 
   // --- state plumbing ---
+  $(id) { return this.shadowRoot.getElementById(id); }
   _st(key) { const id = this._ids[key]; return id ? this._hass.states[id] : undefined; }
   _has(key) { return !!this._ids[key]; }
 
   _resolve() {
-    const states = this._hass.states, keys = Object.keys(states);
+    const states = this._hass.states, keys = Object.keys(states), prefix = this._cfg.prefix;
     const ids = {};
     for (const [key, [doms, suffix]] of Object.entries(ENTITIES)) {
       const ds = [].concat(doms);
-      let hit = ds.map((d) => `${d}.${PREFIX}${suffix}`).find((id) => states[id]);
+      let hit = ds.map((d) => `${d}.${prefix}${suffix}`).find((id) => states[id]);
       if (!hit) {   // tolerate HA's "_2" de-duplication suffix
-        const re = new RegExp(`^(${ds.join('|')})\\.${PREFIX}${suffix}_\\d+$`);
+        const re = new RegExp(`^(${ds.join('|')})\\.${prefix}${suffix}_\\d+$`);
         hit = keys.find((k) => re.test(k));
       }
       if (hit) ids[key] = hit;
     }
-    for (const [key, id] of Object.entries(HELPERS)) if (states[id]) ids[key] = id;
-    this._extra = keys.filter((k) => k.slice(k.indexOf('.') + 1).startsWith(PREFIX) && !Object.values(ids).includes(k));
+    for (const [key, id] of Object.entries(this._helpers)) if (states[id]) ids[key] = id;
     return ids;
   }
 
@@ -544,9 +601,11 @@ class HatchPortal extends HTMLElement {
     if (ids.length) this._binds.push({ ids, fn });
   }
 
+  _nightOn() { return this._cfg.night_entities.filter((k) => isOn(this._st(k))); }   // helper keys currently forcing night mode
+
   _update(force) {
     const states = this._hass.states;
-    const night = isOn(this._st('grandparents')) || isOn(this._st('sleep'));
+    const night = this._nightOn().length > 0;
     if (night !== this._night) { this._night = night; force = true; this._applyNight(); }
     for (const b of this._binds) {
       if (force || b.ids.some((id) => states[id] !== this._last.get(id))) {
@@ -559,10 +618,10 @@ class HatchPortal extends HTMLElement {
   _applyNight(root = this.shadowRoot) {
     const night = !!this._night;
     root.querySelectorAll('[data-guard]').forEach((el) => { el.disabled = night; });
-    const banner = this.shadowRoot.getElementById('night');
+    const banner = this.$('night');
     if (banner && root === this.shadowRoot) {
       banner.hidden = !night;
-      const why = [isOn(this._st('grandparents')) && 'Grandparents mode', isOn(this._st('sleep')) && 'Sleep mode'].filter(Boolean).join(' and ');
+      const why = this._nightOn().map((k) => NIGHT_LABEL[k] || this._st(k)?.attributes?.friendly_name || pretty(k)).join(' and ');
       banner.querySelector('span').textContent = `${why} is on. Sounds, scenes, light and display changes are paused here; Stop and library edits still work.`;
     }
   }
@@ -574,6 +633,13 @@ class HatchPortal extends HTMLElement {
       .then(() => { if (ok) this._toast(ok); })
       .catch((e) => { this._toast(`Failed: ${domain}.${service}: ${e?.message || e?.error || e}`, true); throw e; });
   }
+  // Run an HA script helper by logical key (DEFAULTS.helpers / config.helpers). Toasts "<id> not found" when the helper
+  // is missing and rejects. turnOn = script.turn_on with `variables` (returns at once); otherwise a direct call with `data`.
+  _script(key, data = {}, ok, turnOn = false) {
+    const id = this._ids[key];
+    if (!id) { this._toast(`${this._helpers[key] || key} not found`, true); return Promise.reject(new Error(`${key} not found`)); }
+    return turnOn ? this._call('script', 'turn_on', { entity_id: id, variables: data }, ok) : this._call('script', id.split('.')[1], data, ok);
+  }
   _scriptFields(key) {
     const id = this._ids[key]; if (!id) return null;
     return this._hass.services?.script?.[id.split('.')[1]]?.fields || {};
@@ -583,9 +649,22 @@ class HatchPortal extends HTMLElement {
     return false;
   }
   _toast(msg, err = false) {
-    const t = this.shadowRoot.getElementById('toast'); if (!t) return;
-    t.textContent = msg; t.classList.toggle('err', err); t.classList.add('show');
+    const t = this.$('toast'); if (!t) return;
+    t.textContent = msg; t.classList.toggle('err', err); t.setAttribute('role', err ? 'alert' : 'status');
+    t.classList.toggle('up', !(this.$('player')?.hidden ?? true));   // above the sticky preview player
+    t.classList.add('show');
     clearTimeout(this._toastT); this._toastT = setTimeout(() => t.classList.remove('show'), err ? 4000 : 1800);
+  }
+  // Chip group: rebuilt only when the option list changes; the selection is re-applied every time.
+  _chips(wrap, opts, act, cur, guard) {
+    if (!wrap) return;
+    const sig = opts.join('|');
+    if (wrap.dataset.sig !== sig) {
+      wrap.dataset.sig = sig;
+      wrap.innerHTML = opts.map((o) => `<button class="chip" data-act="${act}" data-v="${esc(o)}" data-guard="${guard}" aria-pressed="false">${esc(o)}</button>`).join('');
+      this._applyNight(wrap);
+    }
+    wrap.querySelectorAll('.chip').forEach((c) => setSel(c, c.dataset.v === cur));
   }
 
   // --- build ---
@@ -604,7 +683,7 @@ class HatchPortal extends HTMLElement {
     <span class="pill${has('speaker') || has('light') ? '' : ' off'}" id="online">${has('speaker') || has('light') ? '…' : 'not found'}</span>
   </div>
   <div class="health" id="health"></div>
-  <nav class="tabs">${tabs.map(([t, l]) => `<button data-act="tab" data-tab="${t}" class="${t === this._tab ? 'sel' : ''}">${l}</button>`).join('')}</nav>
+  <nav class="tabs" role="tablist">${tabs.map(([t, l]) => `<button role="tab" data-act="tab" data-tab="${t}" class="${t === this._tab ? 'sel' : ''}" aria-selected="${t === this._tab}">${l}</button>`).join('')}</nav>
 </header>
 <main>
   <div class="banner" id="night" hidden>${svg('moon')}<div><b>Night mode</b><span></span></div></div>
@@ -617,7 +696,7 @@ class HatchPortal extends HTMLElement {
     <div class="meta"><div class="t" id="pl-t"></div><div class="prog"><i id="pl-p"></i></div></div>
     <span class="muted">on this phone</span>
   </div>
-  <div class="foot">Hatch Studio ${VERSION}${has('speaker') || has('light') ? '' : ' · no nursery_hatch entities found'}</div>
+  <div class="foot">Hatch Studio ${VERSION}${has('speaker') || has('light') ? '' : ` · no ${esc(this._cfg.prefix.replace(/_$/, ''))} entities found`}</div>
 </main>
 <div class="toast" id="toast" role="status"></div>`;
 
@@ -643,7 +722,7 @@ class HatchPortal extends HTMLElement {
       <div class="note" id="gesture"></div>
     </div>`;
     // Scenes (HA scripts; play audio, so locked at night)
-    const scenes = SCENES.filter((sc) => has(sc.key));
+    const scenes = this._cfg.scenes.filter((sc) => has(sc.key));
     if (scenes.length) {
       h += `<div class="card"><h2>${svg('sparkle')}Scenes</h2><div class="scenes">${scenes.map((sc, i) =>
         `<button class="scene c${i % 2}" data-act="scene" data-key="${sc.key}" data-guard="audio">${svg(sc.icon)}<span>${esc(sc.label)}</span></button>`).join('')}</div></div>`;
@@ -657,27 +736,21 @@ class HatchPortal extends HTMLElement {
         <div class="field"><div class="lbl">Brightness <b id="bri-v"></b></div>
           <input type="range" min="1" max="100" step="1" id="bri" data-act="brightness" data-guard="light" aria-label="Brightness"></div>
         <div class="field"><div class="lbl">Colour</div><div class="swatches">${PALETTE.map((p, i) =>
-          `<button class="sw" data-act="colour" data-i="${i}" data-guard="light" title="${p.name}" aria-label="${p.name}" style="background:${p.white ? p.swatch : rgbCss(p.rgb)}"></button>`).join('')}</div></div>
+          `<button class="sw" data-act="colour" data-i="${i}" data-guard="light" title="${p.name}" aria-label="${p.name}" aria-pressed="false" style="background:${swatchCss(p)}"></button>`).join('')}</div></div>
         <div class="field"><div class="lbl">Effect</div><div class="chips" id="effects"></div></div>
       </div>`;
     }
-    // Display quick controls
-    if (has('display') || has('displayMessage')) {
-      h += `<div class="card"><h2>${svg('moon')}Display</h2>
-        <div class="disp" id="now-disp"></div><div class="dispcap" id="now-disp-cap"></div>
-        ${has('display') ? `<div class="field"><label for="dmode">Display mode</label><select id="dmode" data-act="display-select" data-guard="display"></select></div>` : ''}
-        ${has('displayMessage') ? `<div class="field"><label for="msg">Say on display</label><div class="inline">
-          <input type="text" id="msg" maxlength="40" placeholder="e.g. HI BEA" data-enter="msg-send" data-guard="display" autocomplete="off">
-          <button class="btn primary" data-act="msg-send" data-guard="display">Send</button></div></div>` : ''}
-      </div>`;
+    // Display: one line + a link to the Display tab (mode select, message and 7-segment previews live there since 2.3.0)
+    if (has('display') || has('displayMessage') || has('displayText')) {
+      h += `<div class="card"><div class="row2"><div class="grow"><h2 style="margin:0 0 2px">${svg('moon')}Display</h2><div class="muted" id="now-dmode"></div></div>
+        <button class="btn small" data-act="tab" data-tab="display">Display &rarr;</button></div></div>`;
     }
-    // Modes
-    const modes = [['playtime', 'Playtime', 'Songs, jokes and phonics show'], ['roomTheme', 'Room Theme', 'Nursery lights follow the song colour'],
+    // Modes (Sleep mode is read-only and already announced by the night banner)
+    const modes = [['playtime', 'Playtime', 'Songs, jokes and phonics show'], ['roomTheme', 'Room Theme', 'Room lights follow the song colour'],
       ['grandparents', 'Grandparents', 'Locks the Hatch down for the night']].filter(([k]) => has(k));
-    if (modes.length || has('sleep')) {
+    if (modes.length) {
       h += `<div class="card"><h2>Modes</h2>${modes.map(([k, t, d]) => `<div class="switchrow"><div class="grow"><div class="t">${t}</div><div class="muted">${d}</div></div>
         <label class="switch"><input type="checkbox" id="mode-${k}" data-act="mode" data-key="${k}" aria-label="${t}"><span></span></label></div>`).join('')}
-        ${has('sleep') ? `<div class="switchrow"><div class="grow"><div class="t">Sleep mode</div><div class="muted">Set by the bedtime routine</div></div><span class="pill" id="sleep-v"></span></div>` : ''}
       </div>`;
     }
     return h;
@@ -693,13 +766,18 @@ class HatchPortal extends HTMLElement {
   _htmlDisplay() {
     const has = (k) => this._has(k);
     let h = '';
-    if (has('display')) h += `<div class="card"><h2>Display mode</h2><div class="chips" id="dchips"></div>
+    if (has('display') || has('displayMessage')) h += `<div class="card"><h2>${svg('moon')}Display</h2>
+      <div class="disp" id="now-disp"></div><div class="dispcap" id="now-disp-cap"></div>
+      ${has('display') ? `<div class="field"><div class="lbl">Display mode</div><div class="chips" id="dchips"></div></div>` : ''}
+      ${has('displayMessage') ? `<div class="field"><label for="msg">Say on display</label><div class="inline">
+        <input type="text" id="msg" maxlength="40" placeholder="e.g. HI" data-enter="msg-send" data-guard="display" autocomplete="off">
+        <button class="btn primary" data-act="msg-send" data-guard="display">Send</button></div></div>` : ''}
       ${has('clock') ? `<div class="switchrow" style="margin-top:10px;border-top:1px solid var(--hs-divider)"><div class="grow"><div class="t">Display on</div><div class="muted">Off keeps the display dark (night)</div></div>
         <label class="switch"><input type="checkbox" id="clock-sw" data-act="clock" aria-label="Display on"><span></span></label></div>` : ''}</div>`;
     if (has('displayText')) h += `<div class="card"><h2>Display text</h2>
       <div class="disp" id="txt-disp"></div>
       <div class="chips" style="justify-content:center;margin-top:8px" id="pmode">
-        <button class="chip" data-act="pmode" data-v="Text">Text (still)</button><button class="chip" data-act="pmode" data-v="Ticker">Ticker (scroll)</button></div>
+        <button class="chip" data-act="pmode" data-v="Text" aria-pressed="false">Text (still)</button><button class="chip" data-act="pmode" data-v="Ticker" aria-pressed="false">Ticker (scroll)</button></div>
       <div class="field"><div class="inline"><input type="text" id="dtext" maxlength="60" data-enter="dtext-save" autocomplete="off" aria-label="Display text">
         <button class="btn primary" data-act="dtext-save" data-guard="display">Save</button></div>
         <div class="muted">Text mode shows the first 4 characters; Ticker scrolls it all. Letters the display can't draw show blank.</div></div></div>`;
@@ -726,20 +804,18 @@ class HatchPortal extends HTMLElement {
     if (has('cardSync') || has('cardSyncStop')) h += `<div class="btns">
       ${has('cardSync') ? '<button class="btn primary" data-act="card-sync" data-guard="card">Sync card</button>' : ''}
       ${has('cardSyncStop') ? '<button class="btn" data-act="card-sync-stop">Stop sync</button>' : ''}</div>
-      <div class="note">Sync copies the Playtime library to /Playtime/ on the card (CRC-checked, only while idle). Not at night.</div>`;
+      <div class="note">Sync copies the library to the firmware's /Playtime/ folder on the card (CRC-checked, only while idle). Not at night.</div>`;
     h += `<dl class="kv" id="card-kv"></dl></div>`;
     return h;
   }
 
   // --- bindings ---
   _setupBinds() {
-    const $ = (id) => this.shadowRoot.getElementById(id);
-
     // header: online + health strip
     this._bind(['speaker', 'light', 'wifi', 'heap', 'loop', 'uptime', 'reset'], () => {
       const ref = this._st('speaker') || this._st('light');
       const on = usable(ref) || (ref && ref.state === 'unknown');
-      const p = $('online'); p.textContent = !ref ? 'not found' : on ? 'online' : 'offline'; p.classList.toggle('off', !on);
+      const p = this.$('online'); p.textContent = !ref ? 'not found' : on ? 'online' : 'offline'; p.classList.toggle('off', !on);
       const chips = [];
       const w = this._st('wifi'); if (usable(w)) { const v = +w.state; chips.push([`Wi-Fi <b>${Math.round(v)} dBm</b>`, v < -75]); }
       const hp = this._st('heap'); if (usable(hp)) { const u = hp.attributes.unit_of_measurement || 'B'; const kb = u === 'B' ? +hp.state / 1024 : u === 'kB' || u === 'KB' ? +hp.state : +hp.state / 1024; chips.push([`Heap <b>${Math.round(kb)} KB</b>`, kb < 120]); }
@@ -749,97 +825,84 @@ class HatchPortal extends HTMLElement {
         chips.push([`Up <b>${fmtUptime(sec)}</b>`, false]);
       }
       const rr = this._st('reset'); if (usable(rr)) chips.push([`Reset <b>${esc(rr.state)}</b>`, false]);
-      $('health').innerHTML = chips.map(([t, warn]) => `<span class="hchip${warn ? ' warn' : ''}">${t}</span>`).join('');
-      $('health').hidden = !chips.length;
+      this.$('health').innerHTML = chips.map(([t, warn]) => `<span class="hchip${warn ? ' warn' : ''}">${t}</span>`).join('');
+      this.$('health').hidden = !chips.length;
     });
 
     // Now playing
-    this._bind(['speaker', 'sdPlaying', 'sound', 'cardPlay'], () => this._renderNow());
+    this._bind(['speaker', 'sdPlaying', 'sound', 'cardPlay', 'nowPlaying'], () => this._renderNow());
     this._bind(['speaker', 'sdPlaying', 'sound', 'cardPlay', 'nowPlaying'], () => this._syncHatchButtons());
     if (this._has('speaker')) this._bind('speaker', () => {
-      const s = this._st('speaker'), el = $('vol');
+      const s = this._st('speaker'), el = this.$('vol');
       const v = s?.attributes.volume_level;
-      $('vol-v').textContent = v != null ? `${Math.round(v * 100)}%` : '—';
+      this.$('vol-v').textContent = v != null ? `${Math.round(v * 100)}%` : '—';
       if (v != null && !this._held(el)) el.value = Math.round(v * 100);
     });
-    if (this._has('sound')) this._bind('sound', () => this._fillSelect($('sound'), this._st('sound')));
+    if (this._has('sound')) this._bind('sound', () => this._fillSelect(this.$('sound'), this._st('sound')));
     if (this._has('gesture')) this._bind('gesture', () => {
       const g = this._st('gesture');
-      $('gesture').textContent = usable(g) && g.attributes.event_type ? `Last gesture: ${String(g.attributes.event_type).replace(/_/g, ' ')}, ${ago(g.state)}` : '';
+      this.$('gesture').textContent = usable(g) && g.attributes.event_type ? `Last gesture: ${String(g.attributes.event_type).replace(/_/g, ' ')}, ${ago(g.state)}` : '';
     });
 
     // Light
     if (this._has('light')) this._bind('light', () => {
       const s = this._st('light'), on = isOn(s), a = s?.attributes || {};
       const pct = a.brightness != null ? Math.round(a.brightness / 2.55) : null;
-      $('light-sw').checked = on;
-      $('light-sw').disabled = !!this._night && !on;   // at night it can only be switched off
-      const bri = $('bri'); if (pct != null && !this._held(bri)) bri.value = pct;
-      $('bri-v').textContent = on && pct != null ? `${pct}%` : '—';
+      this.$('light-sw').checked = on;
+      this.$('light-sw').disabled = !!this._night && !on;   // at night it can only be switched off
+      const bri = this.$('bri'); if (pct != null && !this._held(bri)) bri.value = pct;
+      this.$('bri-v').textContent = on && pct != null ? `${pct}%` : '—';
       let name = 'Off';
       const sel = on ? this._matchPreset(a) : -1;
       if (on) name = sel >= 0 ? PALETTE[sel].name : a.rgb_color ? `rgb(${a.rgb_color.join(', ')})` : 'On';
       if (on && a.effect && a.effect !== 'None') name += ` · ${a.effect}`;
       if (!usable(s)) name = s ? 'Unavailable' : 'Not found';
-      $('light-t').textContent = name;
-      this.shadowRoot.querySelectorAll('.sw[data-act="colour"]').forEach((b, i) => b.classList.toggle('sel', i === sel));
-      const list = a.effect_list || ['None', 'Audio Reactive', 'Beat'];
-      const cur = on ? (a.effect || 'None') : null;
-      const wrap = $('effects');
-      const sig = list.join('|');
-      if (wrap.dataset.sig !== sig) {
-        wrap.dataset.sig = sig;
-        wrap.innerHTML = list.map((e) => `<button class="chip" data-act="effect" data-v="${esc(e)}" data-guard="light">${esc(e)}</button>`).join('');
-        this._applyNight(wrap);
-      }
-      wrap.querySelectorAll('.chip').forEach((c) => c.classList.toggle('sel', c.dataset.v === cur));
+      this.$('light-t').textContent = name;
+      this.shadowRoot.querySelectorAll('.sw[data-act="colour"]').forEach((b, i) => setSel(b, i === sel));
+      this._chips(this.$('effects'), a.effect_list || ['None', 'Audio Reactive', 'Beat'], 'effect', on ? (a.effect || 'None') : null, 'light');
     });
 
     // Display
     if (this._has('display')) this._bind('display', () => {
       const s = this._st('display');
-      if ($('dmode')) this._fillSelect($('dmode'), s);
-      const w = $('dchips');
-      if (w) {
-        const opts = s?.attributes.options || [];
-        const sig = opts.join('|');
-        if (w.dataset.sig !== sig) { w.dataset.sig = sig; w.innerHTML = opts.map((o) => `<button class="chip" data-act="display" data-v="${esc(o)}" data-guard="display">${esc(o)}</button>`).join(''); this._applyNight(w); }
-        w.querySelectorAll('.chip').forEach((c) => c.classList.toggle('sel', c.dataset.v === s?.state));
-      }
+      this._chips(this.$('dchips'), s?.attributes.options || [], 'display', s?.state, 'display');
       this._syncPreviewModeChips();
     });
+    if (this._has('display') || this._has('clock')) this._bind(['display', 'clock'], () => {   // Now tab: one-line summary
+      const el = this.$('now-dmode'); if (!el) return;
+      const off = this._has('clock') && !isOn(this._st('clock'));
+      el.textContent = off ? 'Display off' : `Mode: ${this._st('display')?.state || '—'}`;
+    });
     if (this._has('clock')) this._bind('clock', () => {
-      const on = isOn(this._st('clock')), el = $('clock-sw');
+      const on = isOn(this._st('clock')), el = this.$('clock-sw');
       if (el) { el.checked = on; el.disabled = !!this._night && !on; }
     });
     if (this._has('displayText')) this._bind('displayText', () => {
-      const s = this._st('displayText'), el = $('dtext');
+      const s = this._st('displayText'), el = this.$('dtext');
       if (s?.attributes.max) el.maxLength = s.attributes.max;
       if (this.shadowRoot.activeElement !== el && !el.dataset.dirty) el.value = usable(s) ? s.state : '';
     });
     if (this._has('displayMessage')) this._bind('displayMessage', () => {
-      const s = this._st('displayMessage'), el = $('msg');
+      const s = this._st('displayMessage'), el = this.$('msg');
       if (el && s?.attributes.max) el.maxLength = s.attributes.max;
     });
     if (this._has('displayArt')) this._bind('displayArt', () => {
-      const s = this._st('displayArt'), el = $('art');
+      const s = this._st('displayArt'), el = this.$('art');
       if (this.shadowRoot.activeElement !== el && !el.dataset.dirty) { el.value = usable(s) ? s.state : ''; this._artSrc = el.value; }
       const n = parseArt(this._artSrc).length;
-      $('art-cap').textContent = `${n} frame${n === 1 ? '' : 's'}${String(this._artSrc || '').startsWith('!') ? ', steps on the beat' : ''} · shown in Display mode "Custom"`;
+      this.$('art-cap').textContent = `${n} frame${n === 1 ? '' : 's'}${String(this._artSrc || '').startsWith('!') ? ', steps on the beat' : ''} · shown in Display mode "Custom"`;
     });
     if (this._has('face')) this._bind('face', () => {
-      const s = this._st('face'), w = $('faces'), opts = s?.attributes.options || [];
-      const sig = opts.join('|');
-      if (w.dataset.sig !== sig) { w.dataset.sig = sig; w.innerHTML = opts.map((o) => `<button class="chip" data-act="face" data-v="${esc(o)}" data-guard="display">${esc(o)}</button>`).join(''); this._applyNight(w); }
-      w.querySelectorAll('.chip').forEach((c) => c.classList.toggle('sel', c.dataset.v === s?.state));
+      const s = this._st('face');
+      this._chips(this.$('faces'), s?.attributes.options || [], 'face', s?.state, 'display');
     });
     for (const k of ['beatSensitivity', 'beatDecay', 'reactiveDepth', 'reactiveSmoothing', 'tickerSpeed']) {
       if (!this._has(k)) continue;
       this._bind(k, () => {
-        const s = this._st(k), el = $(`num-${k}`), a = s?.attributes || {};
+        const s = this._st(k), el = this.$(`num-${k}`), a = s?.attributes || {};
         el.min = a.min ?? 0; el.max = a.max ?? 100; el.step = a.step ?? 1;
         if (usable(s) && !this._held(el)) el.value = +s.state;
-        $(`num-${k}-v`).textContent = usable(s) ? `${+(+el.value).toFixed(2)}${a.unit_of_measurement ? ' ' + a.unit_of_measurement : ''}` : '—';
+        this.$(`num-${k}-v`).textContent = usable(s) ? `${+(+el.value).toFixed(2)}${a.unit_of_measurement ? ' ' + a.unit_of_measurement : ''}` : '—';
       });
     }
 
@@ -847,12 +910,11 @@ class HatchPortal extends HTMLElement {
     for (const k of ['playtime', 'roomTheme', 'grandparents']) {
       if (!this._has(k)) continue;
       this._bind(k, () => {
-        const on = isOn(this._st(k)), el = $(`mode-${k}`);
+        const on = isOn(this._st(k)), el = this.$(`mode-${k}`);
         el.checked = on;
         el.disabled = k !== 'grandparents' && !!this._night && !on;   // at night: only switching off
       });
     }
-    if (this._has('sleep')) this._bind('sleep', () => { const on = isOn(this._st('sleep')); $('sleep-v').textContent = on ? 'On' : 'Off'; });
 
     // Overrides via HA's sensor (when present): every state change re-merges and re-renders the library.
     if (this._has('overridesSensor')) this._bind('overridesSensor', () => {
@@ -888,49 +950,52 @@ class HatchPortal extends HTMLElement {
     return bd < 40 * 40 * 3 ? best : -1;
   }
 
+  _nowPlayingFile() {   // input_text now_playing: "<file>|<start ts>" -> file ('' when unset)
+    const np = this._st('nowPlaying');
+    return usable(np) && np.state ? np.state.split('|')[0] : '';
+  }
+
   _renderNow() {
-    const $ = (id) => this.shadowRoot.getElementById(id);
     const mp = this._st('speaker'), sd = this._st('sdPlaying'), snd = this._st('sound'), cp = this._st('cardPlay');
     let t = 'Quiet', s = '';
-    const streaming = mp && ['playing', 'announcing', 'buffering', 'on'].includes(mp.state);
+    const streaming = mp && (STREAMING.includes(mp.state) || mp.state === 'on');
     if (streaming) {
       const recent = this._lastSent && Date.now() - this._lastSent.at < 20 * 60 * 1000;
-      t = mp.attributes.media_title || (recent ? this._lastSent.title : 'Audio from Home Assistant');
+      t = mp.attributes.media_title || (recent ? this._lastSent.title : this._titleForPath(this._nowPlayingFile()) || 'Audio from Home Assistant');
       s = 'Streaming to the Hatch';
     } else if (isOn(sd)) {
       if (snd && snd.state && snd.state !== 'Off') { t = snd.state; s = 'Night sound, looping from the card'; }
       else {
-        const path = cp && cp.state && cp.state !== 'STOP' ? cp.state.split('@')[0] : '';
-        t = this._titleForCardPath(path) || 'Card library';
+        // card_play keeps its last request (or STOP): fall back to HA's now_playing when it says nothing useful
+        t = this._titleForPath(cardPathOf(cp) || this._nowPlayingFile()) || 'Card library';
         s = 'Playing from the card';
       }
     } else if (mp && !usable(mp)) { t = 'Hatch offline'; s = 'The speaker is unavailable'; }
     else if (mp) s = mp.state === 'idle' ? 'Nothing playing' : mp.state;
-    $('now-t').textContent = t;
-    $('now-s').textContent = s;
+    this.$('now-t').textContent = t;
+    this.$('now-s').textContent = s;
   }
 
-  _titleForCardPath(path) {
+  _titleForPath(path) {   // library title for a card path (themes/x.wav) or a file path (show/..., themes/x.flac)
     if (!path || !this._lib) return '';
-    const it = this._lib.items.find((i) => i.card === path);
+    const it = this._lib.items.find((i) => i.card === path || i.file === path);
     return it ? it.title : pretty(path.split('/').pop());
   }
 
   _renderCardStatus() {
-    const $ = (id) => this.shadowRoot.getElementById(id);
     const s = this._st('cardStatus');
     const txt = usable(s) ? s.state : '';
     let m = /(\d+)\s*\/\s*(\d+)\s*on card/i.exec(txt);
     const sync = /syncing\s+(\d+)\s*\/\s*(\d+)/i.exec(txt);
-    if (sync) { $('card-n').textContent = `Syncing ${sync[1]} of ${sync[2]}`; $('card-p').style.width = `${(100 * sync[1]) / Math.max(1, +sync[2])}%`; }
-    else if (m) { $('card-n').textContent = `${m[1]} of ${m[2]} on card`; $('card-p').style.width = `${(100 * m[1]) / Math.max(1, +m[2])}%`; }
-    else { $('card-n').textContent = txt ? 'Card' : 'Unknown'; $('card-p').style.width = '0'; }
-    $('card-s').textContent = txt ? `Status: ${txt}` : 'No status yet (press Sync once after a reboot).';
+    if (sync) { this.$('card-n').textContent = `Syncing ${sync[1]} of ${sync[2]}`; this.$('card-p').style.width = `${(100 * sync[1]) / Math.max(1, +sync[2])}%`; }
+    else if (m) { this.$('card-n').textContent = `${m[1]} of ${m[2]} on card`; this.$('card-p').style.width = `${(100 * m[1]) / Math.max(1, +m[2])}%`; }
+    else { this.$('card-n').textContent = txt ? 'Card' : 'Unknown'; this.$('card-p').style.width = '0'; }
+    this.$('card-s').textContent = txt ? `Status: ${txt}` : 'No status yet (press Sync once after a reboot).';
     this._renderCardLibrary();
   }
 
   _renderCardLibrary() {
-    const kv = this.shadowRoot.getElementById('card-kv'); if (!kv) return;
+    const kv = this.$('card-kv'); if (!kv) return;
     const rows = [];
     const sd = this._st('sdPlaying'); if (sd) rows.push(['Card playing', isOn(sd) ? 'Yes' : 'No']);
     const cp = this._st('cardPlay'); if (usable(cp) && cp.state) rows.push(['Last card request', cp.state]);
@@ -945,13 +1010,12 @@ class HatchPortal extends HTMLElement {
 
   // --- 7-segment previews ---
   _setupDisplays() {
-    const $ = (id) => this.shadowRoot.getElementById(id);
     const add = (host, frame) => { if (host) this._players.push({ host, seg: new Seg7(host), frame }); };
     this._msgT0 = performance.now();
     const nowTs = {}, txtTs = {};
-    add($('now-disp'), (now) => {
-      const msg = $('msg')?.value || '';
-      const cap = $('now-disp-cap');
+    add(this.$('now-disp'), (now) => {
+      const msg = this.$('msg')?.value || '';
+      const cap = this.$('now-disp-cap');
       if (msg) { cap.textContent = 'Preview of your message'; return this._osdFrame(msg, now - this._msgT0); }
       if (this._has('clock') && !isOn(this._st('clock'))) { cap.textContent = 'Display is off'; return [[0, 0, 0, 0], false]; }
       const mode = this._st('display')?.state || 'Clock';
@@ -965,8 +1029,8 @@ class HatchPortal extends HTMLElement {
       cap.textContent = `${mode} animation (not previewed)`;
       return this._osdFrame(mode, (now - this._msgT0) % 4000);
     });
-    add($('txt-disp'), (now) => this._textFrame(this._previewMode || (this._st('display')?.state === 'Ticker' ? 'Ticker' : 'Text'), $('dtext')?.value, now, txtTs));
-    add($('art-disp'), (now) => this._artFrame(now));
+    add(this.$('txt-disp'), (now) => this._textFrame(this._previewMode || (this._st('display')?.state === 'Ticker' ? 'Ticker' : 'Text'), this.$('dtext')?.value, now, txtTs));
+    add(this.$('art-disp'), (now) => this._artFrame(now));
   }
   _osdFrame(text, el) {     // the firmware's on-screen message: upper case, <= 4 still/centred, longer scrolls once
     const t = text.toUpperCase();
@@ -999,42 +1063,57 @@ class HatchPortal extends HTMLElement {
     const now = performance.now();
     for (const p of this._players) {
       if (!p.host.isConnected || !p.host.getClientRects().length) continue;   // hidden tab: skip
-      try { const [b, c] = p.frame(now); p.seg.set(b, c); } catch (e) { /* keep ticking */ }
+      try { const [b, c] = p.frame(now); p.seg.set(b, c); } catch (e) {
+        if (!this._tickWarned) { this._tickWarned = true; console.warn('hatch-portal: display preview failed (further errors are silent)', e); }
+      }
     }
   }
   _syncPreviewModeChips() {
-    const w = this.shadowRoot.getElementById('pmode'); if (!w) return;
+    const w = this.$('pmode'); if (!w) return;
     const cur = this._previewMode || (this._st('display')?.state === 'Ticker' ? 'Ticker' : 'Text');
-    w.querySelectorAll('.chip').forEach((c) => c.classList.toggle('sel', c.dataset.v === cur));
+    w.querySelectorAll('.chip').forEach((c) => setSel(c, c.dataset.v === cur));
   }
 
   // --- library ---
   async _loadLibrary() {
+    const gen = this._libGen, base = this._cfg.base;
     this._libLoading = true;
-    const get = async (p, text) => {
-      const r = await fetch(p, { cache: 'no-cache', credentials: 'same-origin' });
-      if (!r.ok) throw new Error(`${r.status} ${p}`);
-      return text ? r.text() : r.json();
-    };
-    const [themes, show, learn, cues, jokes, card] = await Promise.allSettled([
-      get(`${HATCH}/themes/manifest.json`), get(`${HATCH}/show/show_manifest.json`), get(`${HATCH}/show/learn/index.json`),
-      get(`${HATCH}/show/cues.json`), get(`${HATCH}/show/jokes.json`), get(`${HATCH}/card/index.txt`, true)]);
-    const val = (r) => (r.status === 'fulfilled' ? r.value : null);
-    const errors = [];
-    if (!val(themes)) errors.push('themes/manifest.json');
-    if (!val(show)) errors.push('show/show_manifest.json');
-    if (!val(learn)) errors.push('show/learn/index.json');
-    if (!val(card)) errors.push('card/index.txt');
-    try { this._lib = buildLibrary({ themes: val(themes), show: val(show), learn: val(learn), cues: val(cues), jokes: val(jokes), card: val(card) }); }
-    catch (e) { console.error('hatch-portal: library', e); this._lib = { items: [], cardSet: new Set(), cardStats: null }; errors.push(String(e.message || e)); }
-    this._lib.errors = errors;
-    await this._loadOverrides(false);
-    this._libLoading = false;
-    if (this._built) { this._renderLibrary(); this._renderCardLibrary(); this._renderNow(); }
+    try {
+      const get = async (p, text) => {
+        const r = await fetch(p, { cache: 'no-cache', credentials: 'same-origin' });
+        if (!r.ok) throw new Error(`${r.status} ${p}`);
+        return text ? r.text() : r.json();
+      };
+      const [themes, show, learn, jokes, card] = await Promise.allSettled([
+        get(`${base}/themes/manifest.json`), get(`${base}/show/show_manifest.json`), get(`${base}/show/learn/index.json`),
+        get(`${base}/show/jokes.json`), get(`${base}/card/index.txt`, true)]);
+      if (gen !== this._libGen) return;   // superseded (config changed / Reload pressed meanwhile)
+      const val = (r) => (r.status === 'fulfilled' ? r.value : null);
+      const errors = [];
+      if (!val(themes)) errors.push('themes/manifest.json');
+      if (!val(show)) errors.push('show/show_manifest.json');
+      if (!val(learn)) errors.push('show/learn/index.json');
+      if (!val(card)) errors.push('card/index.txt');
+      try { this._lib = buildLibrary({ themes: val(themes), show: val(show), learn: val(learn), jokes: val(jokes), card: val(card) }, { base, toots: this._cfg.toots }); }
+      catch (e) { console.error('hatch-portal: library', e); this._lib = { items: [], cardSet: new Set(), cardStats: null }; errors.push(String(e.message || e)); }
+      this._lib.errors = errors;
+      await this._loadOverrides(false);
+    } catch (e) {
+      console.error('hatch-portal: library load failed', e);
+      if (gen === this._libGen && !this._lib) this._lib = { items: [], cardSet: new Set(), cardStats: null, errors: [String(e?.message || e)] };
+    } finally {
+      if (gen === this._libGen) this._libLoading = false;
+    }
+    if (gen === this._libGen && this._built) { this._renderLibrary(); this._renderCardLibrary(); this._renderNow(); }
+  }
+  _reloadLibrary() {   // Reload button in the library's empty/error state
+    this._libGen++; this._lib = null; this._libLoading = false; this._ovFetched = null;
+    const out = this.$('lib'); if (out) out.innerHTML = '<div class="empty">Loading the library…</div>';
+    this._loadLibrary();
   }
 
   // --- overrides (v2) ---
-  // Source of truth: HA. sensor.hatch_overrides (attribute "items") when it exists, else /local/hatch/overrides.json
+  // Source of truth: HA. sensor.hatch_overrides (attribute "items") when it exists, else <base>/overrides.json
   // (fetched with a cache-busting query). A write shows at once as a "pending" change layered over that source.
   // It is dropped when the source shows the value, or, once HA has answered ok, as soon as the stored entry for
   // that path changes at all (HA may store something else, e.g. pink instead of red), or after a timeout.
@@ -1043,15 +1122,16 @@ class HatchPortal extends HTMLElement {
     return it && typeof it === 'object' && !Array.isArray(it) ? it : null;
   }
   async _loadOverrides(render = true) {
+    const seq = ++this._ovSeq;
     let items = this._ovSensorItems();
     if (!items) {
       let data = null;
       try {
-        const r = await fetch(`${OVERRIDES_URL}?t=${Date.now()}`, { cache: 'no-store', credentials: 'same-origin' });
+        const r = await fetch(`${this._cfg.base}/overrides.json?t=${Date.now()}`, { cache: 'no-store', credentials: 'same-origin' });
         if (r.ok) data = await r.json();
       } catch (e) { /* missing or invalid = no overrides */ }
+      if (seq !== this._ovSeq) return;   // a newer fetch has started: let it win
       items = data && data.items && typeof data.items === 'object' && !Array.isArray(data.items) ? data.items : {};
-      this._ovUpdated = data && data.updated;
     }
     this._ovFetched = items;
     this._applyOverrides();
@@ -1076,7 +1156,7 @@ class HatchPortal extends HTMLElement {
     this._ov = merged;
     if (!this._lib) return;
     for (const it of this._lib.items) {
-      const keys = [OV_PATH(it), it.file.replace(/^show\//, '')];
+      const keys = [it.file, it.file.replace(/^show\//, '')];
       if (it.cat === 'songs') keys.push(it.file.split('/').pop());
       const k = keys.find((x) => merged[x]);
       it.ov = k ? merged[k] : null;
@@ -1088,7 +1168,7 @@ class HatchPortal extends HTMLElement {
     this._ovTimers = [0, 800, 2500, 6000].map((ms) => setTimeout(() => this._loadOverrides(true), ms));
   }
   _canEdit(it) {
-    if (!this._has('portalSet') && SVC_SET[0] === 'script') return false;
+    if (!this._has('portalSet')) return false;
     return ['songs', 'jokes', 'facts', 'chipmunks', 'phonics'].includes(it.cat) || (it.cat === 'extras' && ['silly', 'tags'].includes(it.sub));
   }
   // Service call that returns the service response (HA's {ok, message}). callWS is used when available because
@@ -1100,7 +1180,10 @@ class HatchPortal extends HTMLElement {
       : await h.callService(domain, service, data, undefined, false, true);
     return res && typeof res === 'object' && 'response' in res ? res.response : undefined;
   }
-  async _ovSend(pend, domain, service, data, okMsg) {
+  async _ovSend(pend, key, data, okMsg) {   // key: 'portalSet' | 'portalReset' (helper keys)
+    const id = this._ids[key];
+    if (!id) { this._toast(`${this._helpers[key] || key} not found`, true); return false; }
+    const [domain, service] = id.split('.');
     const path = pend.path;
     pend.before = JSON.stringify((this._ovFetched || {})[path] ?? null);
     pend.until = Date.now() + 15000;
@@ -1124,15 +1207,15 @@ class HatchPortal extends HTMLElement {
   }
   _ovWrite(i, field, value) {
     const it = this._lib?.items[i]; if (!it) return;
-    const path = OV_PATH(it);
+    const path = it.file;
     this._pending = this._pending.filter((p) => !(p.path === path && (p.reset || p.field === field)));
-    return this._ovSend({ path, field, value }, SVC_SET[0], SVC_SET[1], { path, field, value }, 'Saved');
+    return this._ovSend({ path, field, value }, 'portalSet', { path, field, value }, 'Saved');
   }
   _ovReset(i) {
     const it = this._lib?.items[i]; if (!it) return;
-    const path = OV_PATH(it);
+    const path = it.file;
     this._pending = this._pending.filter((p) => p.path !== path);
-    return this._ovSend({ path, reset: true }, SVC_RESET[0], SVC_RESET[1], { path }, 'Reset to default');
+    return this._ovSend({ path, reset: true }, 'portalReset', { path }, 'Reset to default');
   }
   _editorHtml(it) {
     const en = isEnabled(it);
@@ -1140,12 +1223,13 @@ class HatchPortal extends HTMLElement {
       <div class="erow"><span>In the show</span><span class="switch"><input type="checkbox" data-act="ov-enabled" data-i="${it.i}"${en ? ' checked' : ''} aria-label="${esc(it.title)} in the show"><span></span></span></div>`;
     if (it.cat === 'songs') {
       const sel = presetIndex(effColour(it)), fx = effEffect(it) || 'None';
-      h += `<div class="erow"><span>Colour</span><div class="swatches sm">${PALETTE.map((p, j) => p.white ? '' :
-        `<button class="sw esw${j === sel ? ' sel' : ''}" data-act="ov-colour" data-i="${it.i}" data-c="${j}" title="${p.name}" aria-label="${p.name}" style="background:${p.white ? WARM_SWATCH : rgbCss(p.rgb)}"></button>`).join('')}</div></div>
+      // The backend stores RGB only, so warm white is not offered; a stored white override still shows as selected.
+      h += `<div class="erow"><span>Colour</span><div class="swatches sm">${PALETTE.map((p, j) => (p.white && j !== sel) ? '' :
+        `<button class="sw${j === sel ? ' sel' : ''}" aria-pressed="${j === sel}" data-act="ov-colour" data-i="${it.i}" data-c="${j}" title="${p.white ? 'Warm white (set in HA)' : p.name}" aria-label="${p.name}" style="background:${swatchCss(p)}"></button>`).join('')}</div></div>
         <div class="erow"><span>Effect</span><select data-act="ov-effect" data-i="${it.i}" aria-label="Effect">${EDIT_EFFECTS.map((e) =>
           `<option value="${esc(e)}"${e === fx ? ' selected' : ''}>${esc(e)}</option>`).join('')}</select></div>`;
     }
-    const canReset = SVC_RESET[0] !== 'script' || this._has('portalReset');
+    const canReset = this._has('portalReset');
     h += `<div class="erow end">${isEdited(it) && canReset ? `<button class="link" data-act="ov-reset" data-i="${it.i}">Reset to default</button>` : '<span>Default settings</span>'}</div></div>`;
     return h;
   }
@@ -1159,17 +1243,17 @@ class HatchPortal extends HTMLElement {
     const match = (it) => words.every((w) => it.search.includes(w));
     const pool = lib.items.filter(match);
     const count = (c) => (c === 'all' ? pool.length : pool.filter((i) => i.cat === c).length);
-    cats.innerHTML = CATS.map((c) => `<button class="chip${c.id === this._cat ? ' sel' : ''}" data-act="cat" data-v="${c.id}">${c.label}<span class="n">${count(c.id)}</span></button>`).join('');
+    cats.innerHTML = CATS.map((c) => `<button class="chip${c.id === this._cat ? ' sel' : ''}" aria-pressed="${c.id === this._cat}" data-act="cat" data-v="${c.id}">${c.label}<span class="n">${count(c.id)}</span></button>`).join('');
     const cat = CATS.find((c) => c.id === this._cat) || CATS[0];
     subs.hidden = !cat.subs;
-    if (cat.subs) subs.innerHTML = [[null, 'All'], ...cat.subs].map(([v, l]) => `<button class="chip${v === this._sub ? ' sel' : ''}" data-act="sub" data-v="${v ?? ''}">${l}</button>`).join('');
+    if (cat.subs) subs.innerHTML = [[null, 'All'], ...cat.subs].map(([v, l]) => `<button class="chip${v === this._sub ? ' sel' : ''}" aria-pressed="${v === this._sub}" data-act="sub" data-v="${v ?? ''}">${l}</button>`).join('');
     let items = pool.filter((i) => cat.id === 'all' || i.cat === cat.id);
     if (cat.subs && this._sub) items = items.filter((i) => i.sub === this._sub);
 
     const night = !!this._night;
     const g = night ? ' disabled' : '';
     let h = '';
-    if (lib.errors?.length) h += `<div class="note">Not available: ${lib.errors.map(esc).join(', ')}. Ask HA to mirror it under /local/hatch/.</div>`;
+    if (lib.errors?.length) h += `<div class="note row2"><span class="grow">Not available: ${lib.errors.map(esc).join(', ')}. Ask HA to mirror it under ${esc(this._cfg.base)}/.</span><button class="btn small" data-act="lib-reload">Reload</button></div>`;
     if (cat.id === 'toots' && this._has('toot')) h += `<div class="card" style="padding:12px"><div class="row2"><div class="grow muted">Toot! stops what's playing, toots, then carries on.</div><button class="btn primary" data-act="toot" data-guard="audio"${g}>${svg('cloud')}Toot!</button></div></div>`;
     const songs = items.filter((i) => i.cat === 'songs'), rest = items.filter((i) => i.cat !== 'songs');
     if (songs.length || rest.length) h += `<div class="legend"><span>${svg('play')}Play on Hatch</span><span>·</span><span>${svg('headphones')}Preview on this phone</span></div>`;
@@ -1188,7 +1272,7 @@ class HatchPortal extends HTMLElement {
         ${this._previewBtn(it)}${this._editBtn(it)}
         ${this._editI === it.i && this._canEdit(it) ? this._editorHtml(it) : ''}</div>`).join('')}</div>`;
     }
-    if (!songs.length && !rest.length) h += `<div class="empty">${lib.items.length ? 'Nothing matches.' : 'The library is empty.'}</div>`;
+    if (!songs.length && !rest.length) h += `<div class="empty">${lib.items.length ? 'Nothing matches.' : `The library is empty.${lib.errors?.length ? '' : ' <button class="btn small" data-act="lib-reload">Reload</button>'}`}</div>`;
     out.innerHTML = h;
     this._syncHatchButtons();
   }
@@ -1209,13 +1293,13 @@ class HatchPortal extends HTMLElement {
   // request and only counts while the card plays and no loop sound is selected (it keeps its value after the end).
   _hatchNow() {
     const sd = isOn(this._st('sdPlaying')), mp = this._st('speaker');
-    const streaming = !!mp && ['playing', 'buffering', 'announcing'].includes(mp.state);
+    const streaming = !!mp && STREAMING.includes(mp.state);
     if (!sd && !streaming) return null;
     const keys = new Set();
-    const np = this._st('nowPlaying'); if (usable(np) && np.state) { const f = np.state.split('|')[0]; if (f) keys.add(f); }
+    const f = this._nowPlayingFile(); if (f) keys.add(f);
     const snd = this._st('sound'), loop = usable(snd) && snd.state !== 'Off';
-    const cp = this._st('cardPlay');
-    if (sd && !loop && usable(cp) && cp.state && cp.state !== 'STOP') keys.add(cp.state.split('@')[0]);
+    const cardPath = cardPathOf(this._st('cardPlay'));
+    if (sd && !loop && cardPath) keys.add(cardPath);
     return keys;
   }
   _isOnHatch(it, keys) { return !!keys && !!it && (keys.has(it.file) || keys.has(it.card)); }
@@ -1246,7 +1330,7 @@ class HatchPortal extends HTMLElement {
       this._audio = new Audio();
       this._audio.preload = 'none';
       this._audio.addEventListener('timeupdate', () => {
-        const a = this._audio, p = this.shadowRoot.getElementById('pl-p');
+        const a = this._audio, p = this.$('pl-p');
         if (p && a.duration) p.style.width = `${(100 * a.currentTime) / a.duration}%`;
       });
       this._audio.addEventListener('ended', () => this._stopPreview());
@@ -1258,16 +1342,16 @@ class HatchPortal extends HTMLElement {
     this._audio.src = it.url;
     this._audio.play().catch((e) => { if (e?.name !== 'AbortError') { this._toast("This browser can't play the preview", true); this._stopPreview(); } });
     this._setPreviewIcon(i, true);
-    const pl = this.shadowRoot.getElementById('player');
+    const pl = this.$('player');
     pl.hidden = false;
-    this.shadowRoot.getElementById('pl-t').textContent = it.title;
-    this.shadowRoot.getElementById('pl-p').style.width = '0';
+    this.$('pl-t').textContent = it.title;
+    this.$('pl-p').style.width = '0';
   }
   _stopPreview() {
     if (this._audio) { this._audio.pause(); }
     if (this._previewI >= 0) this._setPreviewIcon(this._previewI, false);
     this._previewI = -1;
-    const pl = this.shadowRoot.getElementById('player'); if (pl) pl.hidden = true;
+    const pl = this.$('player'); if (pl) pl.hidden = true;
   }
 
   async _playOnHatch(i) {
@@ -1277,7 +1361,7 @@ class HatchPortal extends HTMLElement {
     // song script, toots through script.hatch_toot, everything else through script.hatch_play_item (card first; HA owns
     // the guards, the take-over and the daytime-only stream fallback).
     if (it.cat === 'songs') {
-      if (!this._ids.playSong) { this._toast('script.hatch_play_song not found', true); return; }
+      if (!this._ids.playSong) { this._toast(`${this._helpers.playSong} not found`, true); return; }
       if (!isEnabled(it)) { this._toast(`${it.title} is switched off in Hatch Studio (Edit: In the show)`, true); return; }
       const f = this._scriptFields('playSong');
       const key = (f && ['file', 'song', 'title', 'name', 'track'].find((k) => k in f)) || 'file';
@@ -1287,37 +1371,24 @@ class HatchPortal extends HTMLElement {
         // song / Play-all run first. script.turn_on returns at once (a direct script call waits for the whole song).
         const running = ['playSong', 'playSongs'].map((k) => this._ids[k]).filter((id) => id && isOn(this._hass.states[id]));
         if (running.length) await this._call('script', 'turn_off', { entity_id: running });
-        await this._call('script', 'turn_on', { entity_id: this._ids.playSong,
-          variables: { [key]: key === 'file' ? it.file.split('/').pop() : it.title } }, `Starting ${it.title} on the Hatch`);
+        await this._script('playSong', { [key]: key === 'file' ? it.file.split('/').pop() : it.title }, `Starting ${it.title} on the Hatch`, true);
       } catch (e) { /* toasted */ }
       return;
     }
     if (it.cat === 'toots') {
-      if (!this._ids.toot) { this._toast('script.hatch_toot not found', true); return; }
       const data = { source: 'button' };
       const f = this._scriptFields('toot');
       if (f && 'name' in f) data.name = it.file.split('/').pop().replace(/\.[a-z0-9]+$/i, '');   // e.g. toot_braap
-      await this._call('script', this._ids.toot.split('.')[1], data, 'Toot!').catch(() => {});
+      await this._script('toot', data, 'Toot!').catch(() => {});
       return;
     }
     if (this._ids.playItem) {
       this._lastSent = { title: it.title, at: Date.now() };
-      await this._call('script', 'turn_on', { entity_id: this._ids.playItem, variables: { path: it.card, file: it.file } },
-        `Starting ${it.title} on the Hatch`).catch(() => {});
+      await this._script('playItem', { path: it.card, file: it.file }, `Starting ${it.title} on the Hatch`, true).catch(() => {});
     } else if (this._ids.cardPlay && it.onCard) {
       this._playFromCard(i);             // until HA has script.hatch_play_item: straight from the card, never streamed
     } else {
       this._toast(`${it.title} is not on the SD card (run Sync on the Card tab)`, true);
-      return;
-    }
-    // Songs carry a look: if the light is on, match its colour and effect (HA's song script would do this itself).
-    const col = it.cat === 'songs' ? effColour(it) : null;
-    if (col && isOn(this._st('light')) && this._matchSongLight) {
-      const data = { entity_id: this._ids.light };
-      if (isWhite(col)) data.white = this._st('light').attributes.brightness || 102;
-      else data.rgb_color = col.map((v) => Math.round(clamp(v, 0, 1) * 255));
-      const fx = effEffect(it); if (fx) data.effect = fx;
-      this._call('light', 'turn_on', data).catch(() => {});
     }
   }
   _playFromCard(i) {
@@ -1329,22 +1400,24 @@ class HatchPortal extends HTMLElement {
   // --- events ---
   _onClick(e) {
     const el = e.target.closest('[data-act]'); if (!el || el.disabled) return;
-    const act = el.dataset.act, $ = (id) => this.shadowRoot.getElementById(id);
+    const act = el.dataset.act;
     if (el.matches('input, select, textarea')) return;   // handled in change/input
     switch (act) {
       case 'menu': this.dispatchEvent(new Event('hass-toggle-menu', { bubbles: true, composed: true })); break;
-      case 'tab': {
+      case 'tab': {   // nav tabs and in-page links such as "Display" on the Now tab
         this._tab = el.dataset.tab;
-        try { localStorage.setItem('hatch-portal-tab', this._tab); } catch (err) { /* ignore */ }
-        this.shadowRoot.querySelectorAll('nav.tabs button').forEach((b) => b.classList.toggle('sel', b === el));
+        try { localStorage.setItem(this._tabKey(), this._tab); } catch (err) { /* ignore */ }
+        this.shadowRoot.querySelectorAll('nav.tabs button').forEach((b) => {
+          const on = b.dataset.tab === this._tab; b.classList.toggle('sel', on); b.setAttribute('aria-selected', String(on));
+        });
         this.shadowRoot.querySelectorAll('section.tab').forEach((s) => { s.hidden = s.dataset.tab !== this._tab; });
         this.scrollTop = 0;
         break;
       }
       case 'stop': this._stop(); break;
-      case 'toot': if (!this._guardBlocked()) this._call('script', this._ids.toot.split('.')[1], {}, 'Toot!').catch(() => {}); break;
-      case 'prev-track': if (!this._guardBlocked()) this._call('script', this._ids.prev.split('.')[1], {}, 'Previous').catch(() => {}); break;
-      case 'next': if (!this._guardBlocked()) this._call('script', this._ids.next.split('.')[1], {}, 'Next').catch(() => {}); break;
+      case 'toot': if (!this._guardBlocked()) this._script('toot', {}, 'Toot!').catch(() => {}); break;
+      case 'prev-track': if (!this._guardBlocked()) this._script('prev', {}, 'Previous').catch(() => {}); break;
+      case 'next': if (!this._guardBlocked()) this._script('next', {}, 'Next').catch(() => {}); break;
       case 'colour': {
         if (this._guardBlocked()) break;
         const p = PALETTE[+el.dataset.i], s = this._st('light'), id = this._ids.light;
@@ -1355,7 +1428,7 @@ class HatchPortal extends HTMLElement {
           else if (modes.includes('rgbw')) data.rgbw_color = [0, 0, 0, 255];
           else if (modes.includes('color_temp')) data.color_temp_kelvin = 2700;
           else data.rgb_color = [255, 200, 140];
-        } else data.rgb_color = p.rgb.map((v) => Math.round(v * 255));
+        } else data.rgb_color = rgb255(p.rgb);
         this._call('light', 'turn_on', data, p.name).catch(() => {});
         break;
       }
@@ -1364,23 +1437,23 @@ class HatchPortal extends HTMLElement {
       case 'face': if (this._guardBlocked()) break; this._call('select', 'select_option', { entity_id: this._ids.face, option: el.dataset.v }).catch(() => {}); break;
       case 'msg-send': {
         if (this._guardBlocked()) break;
-        const inp = $('msg'), v = inp.value.trim(); if (!v) break;
+        const inp = this.$('msg'), v = inp.value.trim(); if (!v) break;
         this._call('text', 'set_value', { entity_id: this._ids.displayMessage, value: v }, 'Sent to the display')
           .then(() => { inp.value = ''; }).catch(() => {});
         break;
       }
       case 'dtext-save': {
         if (this._guardBlocked()) break;
-        const inp = $('dtext');
+        const inp = this.$('dtext');
         this._call('text', 'set_value', { entity_id: this._ids.displayText, value: inp.value }, 'Display text saved')
           .then(() => { delete inp.dataset.dirty; }).catch(() => {});
         break;
       }
       case 'pmode': this._previewMode = el.dataset.v; this._syncPreviewModeChips(); break;
-      case 'art-preview': this._artSrc = $('art').value; break;
+      case 'art-preview': this._artSrc = this.$('art').value; break;
       case 'art-save': {
         if (this._guardBlocked()) break;
-        const inp = $('art'); this._artSrc = inp.value;
+        const inp = this.$('art'); this._artSrc = inp.value;
         this._call('text', 'set_value', { entity_id: this._ids.displayArt, value: inp.value }, 'Animation saved')
           .then(() => { delete inp.dataset.dirty; }).catch(() => {});
         break;
@@ -1389,6 +1462,7 @@ class HatchPortal extends HTMLElement {
       case 'card-sync-stop': this._call('button', 'press', { entity_id: this._ids.cardSyncStop }, 'Stopping card sync').catch(() => {}); break;
       case 'cat': this._cat = el.dataset.v; this._sub = null; this._renderLibrary(); break;
       case 'sub': this._sub = el.dataset.v || null; this._renderLibrary(); break;
+      case 'lib-reload': this._reloadLibrary(); break;
       case 'preview': this._preview(+el.dataset.i); break;
       case 'preview-stop': this._stopPreview(); break;
       case 'hatch': {
@@ -1399,10 +1473,10 @@ class HatchPortal extends HTMLElement {
       }
       case 'scene': {
         if (this._guardBlocked()) break;
-        const sc = SCENES.find((x) => x.key === el.dataset.key); if (!sc || !this._ids[sc.key]) break;
-        const hr = new Date().getHours();
-        if (hr < 7 || hr >= 19) { this._toast('Scenes run 07:00-19:00 only', true); break; }
-        this._call('script', this._ids[sc.key].split('.')[1], {}, `${sc.label}!`).catch(() => {});
+        const sc = this._cfg.scenes.find((x) => x.key === el.dataset.key); if (!sc || !this._ids[sc.key]) break;
+        const hr = new Date().getHours(), [from, to] = this._cfg.scene_hours, hh = (h) => `${String(h).padStart(2, '0')}:00`;
+        if (hr < from || hr >= to) { this._toast(`Scenes run ${hh(from)}-${hh(to)} only`, true); break; }
+        this._script(sc.key, {}, `${sc.label}!`).catch(() => {});
         break;
       }
       case 'edit': this._editI = this._editI === +el.dataset.i ? -1 : +el.dataset.i; this._renderLibrary(); break;
@@ -1437,10 +1511,6 @@ class HatchPortal extends HTMLElement {
         if (el.checked && this._guardBlocked()) { el.checked = false; break; }
         this._call('switch', el.checked ? 'turn_on' : 'turn_off', { entity_id: this._ids.clock }).catch(() => {});
         break;
-      case 'display-select':
-        if (this._guardBlocked()) { this._fillSelect(el, this._st('display')); break; }
-        this._call('select', 'select_option', { entity_id: this._ids.display, option: v }).catch(() => {});
-        break;
       case 'mode': {
         const k = el.dataset.key;
         if (el.checked && k !== 'grandparents' && this._guardBlocked()) { el.checked = false; break; }
@@ -1459,23 +1529,23 @@ class HatchPortal extends HTMLElement {
   }
 
   _onInput(e) {
-    const el = e.target, $ = (id) => this.shadowRoot.getElementById(id);
+    const el = e.target;
     if (el.id === 'q') { this._query = el.value; clearTimeout(this._qT); this._qT = setTimeout(() => this._renderLibrary(), 120); return; }
     if (el.id === 'msg') { this._msgT0 = performance.now(); return; }
     if (el.id === 'dtext' || el.id === 'art') { el.dataset.dirty = '1'; return; }
-    if (el.id === 'vol') { this._hold.set(el, Infinity); $('vol-v').textContent = `${el.value}%`; return; }
-    if (el.id === 'bri') { this._hold.set(el, Infinity); $('bri-v').textContent = `${el.value}%`; return; }
+    if (el.id === 'vol') { this._hold.set(el, Infinity); this.$('vol-v').textContent = `${el.value}%`; return; }
+    if (el.id === 'bri') { this._hold.set(el, Infinity); this.$('bri-v').textContent = `${el.value}%`; return; }
     if (el.dataset.act === 'num') {
       this._hold.set(el, Infinity);
       const a = this._st(el.dataset.key)?.attributes || {};
-      $(`num-${el.dataset.key}-v`).textContent = `${+(+el.value).toFixed(2)}${a.unit_of_measurement ? ' ' + a.unit_of_measurement : ''}`;
+      this.$(`num-${el.dataset.key}-v`).textContent = `${+(+el.value).toFixed(2)}${a.unit_of_measurement ? ' ' + a.unit_of_measurement : ''}`;
     }
   }
 
   async _setEffect(effect) {
     const id = this._ids.light; if (!id) return;
     const f = this._scriptFields('setEffect');
-    if (f && 'effect' in f) { this._call('script', this._ids.setEffect.split('.')[1], { effect }, `Effect: ${effect}`).catch(() => {}); return; }
+    if (f && 'effect' in f) { this._script('setEffect', { effect }, `Effect: ${effect}`).catch(() => {}); return; }
     try {
       // The Hatch can drop an effect sent together with turn-on from off: turn on first, then set it.
       if (!isOn(this._st('light'))) { await this._call('light', 'turn_on', { entity_id: id }); await sleep(1000); }
@@ -1486,7 +1556,7 @@ class HatchPortal extends HTMLElement {
   _stop() {
     this._stopPreview();
     this._lastSent = null;
-    if (this._ids.stop) { this._call('script', this._ids.stop.split('.')[1], {}, 'Stopped').catch(() => {}); return; }
+    if (this._ids.stop) { this._script('stop', {}, 'Stopped').catch(() => {}); return; }
     // No HA stop script: stop the stream, the card loop and any card library playback directly.
     const jobs = [];
     if (this._ids.speaker) jobs.push(this._hass.callService('media_player', 'media_stop', { entity_id: this._ids.speaker }));
@@ -1496,10 +1566,9 @@ class HatchPortal extends HTMLElement {
   }
 }
 
-HatchPortal.prototype._matchSongLight = true;
-
 // ---------- library model ----------
-function buildLibrary({ themes, show, learn, jokes, card }) {
+// opts.base: URL root for item previews (DEFAULTS.base); opts.toots: known toot names (DEFAULTS.toots).
+function buildLibrary({ themes, show, learn, jokes, card }, { base = DEFAULTS.base, toots: tootNames = DEFAULTS.toots } = {}) {
   const items = [];
   const cardLines = card ? card.split(/\r?\n/).map((l) => l.split('\t')).filter((p) => p[0]) : [];
   const cardSet = new Set(cardLines.map((p) => p[0].trim()));
@@ -1511,7 +1580,7 @@ function buildLibrary({ themes, show, learn, jokes, card }) {
   }
   const add = (it) => {
     it.i = items.length;
-    it.url = `${HATCH}/${it.file.split('/').map(encodeURIComponent).join('/')}`;
+    it.url = `${base}/${it.file.split('/').map(encodeURIComponent).join('/')}`;
     it.onCard = !!it.card && cardSet.has(it.card);
     it.search = [it.title, it.sub2, it.cat, SUB_LABEL[it.sub], it.effect, it.file].filter(Boolean).join(' ').toLowerCase();
     items.push(it);
@@ -1577,7 +1646,7 @@ function buildLibrary({ themes, show, learn, jokes, card }) {
   }
 
   // Toots (no directory listing on /local: known names plus any sfx/toot_* in the card index)
-  const toots = new Set(TOOTS);
+  const toots = new Set(tootNames);
   for (const p of cardSet) { const m = /^sfx\/toot_(.+)\.wav$/i.exec(p); if (m) toots.add(m[1]); }
   for (const t of toots) add({ cat: 'toots', sub: 'toot', title: pretty(t), file: `sfx/toot_${t}.flac`, card: `sfx/toot_${t}.wav` });
 

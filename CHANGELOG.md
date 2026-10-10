@@ -23,6 +23,11 @@ Everything below has been on the device as release candidates rc5 to rc20 of `0.
 - Playtime show: previous/next track, princess playlist, resume after a power cut or move, reload between
   items, card-first with a round-trip freshness check before any stream fallback (never at night).
 - Hatch Studio 2.2.2 (`portal/`): card-first play on the Hatch, phone preview, overrides editor.
+- Hatch Studio 2.3.0: configurable through the panel `config` (entity prefix, content path, helper and script
+  ids, scenes, night entities, scene hours, toots), so it installs on another Home Assistant without editing
+  the file; slimmer Now tab (display controls live on the Display tab); dead code removed; keyboard focus,
+  tab and pressed-state semantics for assistive tech; fits a 360 px phone; a Reload button when the library
+  fails to load. Behaviour without `config` is unchanged.
 - `runtime/`: container for the show next to Home Assistant. `homeassistant/`: scrubbed HA configuration.
 - `scripts/show/manifests.py`: rebuilds the content manifests from disk.
 - LICENSE: GPL-3.0-or-later.
