@@ -6,8 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
-Everything below has been on the device as release candidates rc5 to rc20 of `0.1.0-alpha.4` (2026-10-03 to
-2026-10-10); rc21 is built and not yet flashed.
+Everything below has been on the device as release candidates rc5 to rc22 of `0.1.0-alpha.4` (2026-10-03 to
+2026-10-10).
 
 ### Added
 - **SD-card library** (`hatch_card.h`): `Card Sync` downloads WAV copies of all show content from Home
