@@ -7,9 +7,8 @@ and [docs/](docs/); the history is in [docs/journal.md](docs/journal.md); open w
 ## Current state (2026-10-10)
 
 - One Hatch Rest 2nd gen (HBREST2, ESP32-WROVER-E, 16 MB flash, 8 MB PSRAM) runs ESPHome 2026.7.4 from
-  `hatch-rest.yaml` and is adopted by Home Assistant. Firmware `0.1.0-alpha.4` rc22 is on the device
-  (flashed 2026-10-10; includes the issue #38 backstop); rc23 (device-owned playback state, design review D1) is
-  built and goes on at the next idle daytime window. Nightly use since 2026-10-01.
+  `hatch-rest.yaml` and is adopted by Home Assistant. Firmware `0.1.0-alpha.4` rc23 is on the device
+  (flashed 2026-10-11: device-owned playback state, design review D1; includes the issue #38 backstop). Nightly use since 2026-10-01.
 - **All audio plays from the microSD card.** `/Playtime/` on the cloned card holds WAV copies of every song,
   joke, phonics clip, story and sound effect (547 files). `Card Sync` fills it from Home Assistant's
   `www/hatch/card/` and verifies CRCs; `Card Play` plays one file, with an offset. Streams over Wi-Fi are a
