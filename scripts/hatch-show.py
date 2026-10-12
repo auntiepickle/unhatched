@@ -165,9 +165,22 @@ class Show:
             with open(NOW + '.part', 'w') as f: json.dump({'item': p, 'song': os.path.basename(p) if p.startswith(('themes/', 'dubs/')) else None, 'ts': time.time(), 'offset': offset}, f)
             os.replace(NOW + '.part', NOW)
         except OSError: pass
+        # rc23+: tag the request; the device answers on Card Ack with the same tag (playing/done/stopped/error), so
+        # this item's own state is never confused with a previous item, a resume or another caller (design review F1).
+        tag = None
+        if card and 'Card Ack' in self.E:
+            self._tag_n = getattr(self, '_tag_n', 0) + 1
+            if not hasattr(self, '_tag_s'): self._tag_s = '%04x' % random.getrandbits(16)
+            tag = f's{self._tag_s}n{self._tag_n}'
+        def card_ack():                                 # this request's answer, or '' while there is none
+            if not tag: return ''
+            a = str(self.state('Card Ack') or '')
+            return a if a.endswith('#' + tag) else ''
+        def card_playing():
+            return card_ack().startswith('playing:') if tag else bool(self.state('SD Sound Playing'))
         if card:
             log('play', p, f'({dur(p):.1f} s) from card' + (f' at {offset:.0f} s' if offset > 0.5 else ''))
-            self.c.text_command(self.E['Card Play'].key, card + (f'@{offset:.2f}' if offset > 0.5 else ''))
+            self.c.text_command(self.E['Card Play'].key, card + (f'@{offset:.2f}' if offset > 0.5 else '') + (f'#{tag}' if tag else ''))
         else:
             log('play', p, f'({dur(p):.1f} s)')
             self.c.media_player_command(self.mp.key, media_url=url(p), announcement=True)
@@ -180,7 +193,7 @@ class Show:
         while True:
             await asyncio.sleep(0.2)
             if LOST.is_set(): raise APIConnectionError('Hatch dropped off (power cut or Wi-Fi)')
-            if card: playing = bool(self.state('SD Sound Playing'))
+            if card: playing = card_playing()
             else: s = self.st.get(self.mp.key); playing = s is not None and s.state == MediaPlayerState.PLAYING
             if playing and not started:
                 started, t_start = True, time.time()
@@ -232,18 +245,22 @@ class Show:
                 await asyncio.sleep(0.6)
                 if self.gestures: continue                      # a gesture stopped it; handle it on the next pass
                 break
-            if card and not started and time.time() - t0 > 15: # not on the card after all (a speaker still held by a
+            err = card_ack() if card and not started and card_ack().startswith('error:') else ''
+            if card and not started and (err or time.time() - t0 > 15): # not on the card after all (a speaker still held by a
                                                                # stream makes a card start take ~5 s; late state ~10 s)
                 # 2026-10-10: a stream stops the card player,
                 # so on late state it would kill a card item that IS playing. Stream only on fresh state, never at night.
                 # Fresh = a round trip answers: the API is one ordered stream, so once device_info() returns, every state the
                 # Hatch sent before it (incl. a late SD Sound Playing = on) has already gone through on_state.
+                # With a tag, an error answer is definite (the device said why), so no round trip is needed for it.
                 night = time.localtime().tm_hour >= 19 or time.localtime().tm_hour < 6
-                try:
-                    await asyncio.wait_for(self.c.device_info(), 3); fresh = not LOST.is_set()
-                except Exception:
-                    fresh = False
-                if fresh and self.state('SD Sound Playing'):
+                if err: log(f'{card}: the Hatch answered {err}'); fresh = True
+                else:
+                    try:
+                        await asyncio.wait_for(self.c.device_info(), 3); fresh = not LOST.is_set()
+                    except Exception:
+                        fresh = False
+                if fresh and card_playing():
                     log(f'{card}: card start reported late; carrying on from the card'); continue   # next pass starts it
                 if not fresh or night:
                     log(f'{card}: card item did not start; not streaming ({"night" if night else "link not answering"})')
