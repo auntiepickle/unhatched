@@ -7,11 +7,11 @@
 hatch_scenes:
   rest_command:
     hatch_scene_cleanup:
-      url: http://homeassistant.local:8098/scene/cleanup
+      url: http://127.0.0.1:8098/scene/cleanup
       method: POST
       timeout: 5
     hatch_scene_dressed:
-      url: http://homeassistant.local:8098/scene/dressed
+      url: http://127.0.0.1:8098/scene/dressed
       method: POST
       timeout: 5
 

@@ -6,11 +6,11 @@
 hatch_previous:
   rest_command:
     playtime_prev:
-      url: http://homeassistant.local:8098/prev
+      url: http://127.0.0.1:8098/prev
       method: POST
       timeout: 3
     playtime_skip:
-      url: http://homeassistant.local:8098/skip
+      url: http://127.0.0.1:8098/skip
       method: POST
       timeout: 3
 

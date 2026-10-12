@@ -39,7 +39,7 @@ room_theme:
     # C0 -> C1 -> C2 -> C3 -> C0 forever; ch30-41 colours (0.1 % units), ch42 1000/N, ch43 N, ch44 step ms, ch45 counter.
     # ch30-49 belong to Room Theme.
     playtime_status_quick:
-      url: http://homeassistant.local:8098/status
+      url: http://127.0.0.1:8098/status
       method: GET
       timeout: 2
     nursery_galaxy_pulse:

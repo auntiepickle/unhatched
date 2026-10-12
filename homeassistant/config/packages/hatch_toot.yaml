@@ -20,7 +20,7 @@ hatch_toot:
 
   rest_command:
     playtime_toot:
-      url: http://homeassistant.local:8098/toot
+      url: http://127.0.0.1:8098/toot
       method: POST
       timeout: 5
 

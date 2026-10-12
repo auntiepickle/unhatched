@@ -1,5 +1,5 @@
 # Playtime Mode (the parent 2026-10-02): the daytime Hatch show (random theme songs, jokes, phonics, bunny display) that
-# runs in the hatch-show container on precious (~/server/compose/hatch-show); HA switches it via its control service on homeassistant.local:8098.
+# runs in the hatch-show container on precious (~/server/compose/hatch-show); HA switches it via its control service on 127.0.0.1:8098.
 # Safety: never on while Grandparents Mode or nursery sleep mode is on; Grandparents Mode, sleep mode and the
 # bedtime routine all switch it off first. The toggle is kept honest by a 30 s status poll (the show also ends
 # by itself on Stop, a card sound, or any other playback). Calls go out only when the wanted state differs
@@ -20,7 +20,7 @@ playtime_mode:
         name: Cutter Playtime status
         unique_id: cutter_playtime_status
         icon: mdi:laptop
-        command: "curl -s -m 3 http://homeassistant.local:8098/status || echo '{}'"
+        command: "curl -s -m 3 http://127.0.0.1:8098/status || echo '{}'"
         value_template: "{{ ('on' if value_json.playtime else 'off') if value_json.playtime is defined else 'unreachable' }}"
         json_attributes:
           - song
@@ -29,25 +29,25 @@ playtime_mode:
 
   rest_command:
     playtime_status:
-      url: http://homeassistant.local:8098/status
+      url: http://127.0.0.1:8098/status
       method: GET
       timeout: 5
     playtime_on:
-      url: http://homeassistant.local:8098/playtime/on
+      url: http://127.0.0.1:8098/playtime/on
       method: POST
       timeout: 5
     # 2026-10-05 the parent: "princess music" - the show plays only princess songs back to back, no jokes
     playtime_princess:
-      url: http://homeassistant.local:8098/playtime/princess
+      url: http://127.0.0.1:8098/playtime/princess
       method: POST
       timeout: 5
     playtime_off:
-      url: http://homeassistant.local:8098/playtime/off
+      url: http://127.0.0.1:8098/playtime/off
       method: POST
       timeout: 5
     # same endpoint with a 2 s timeout, for script.hatch_stop (also ends a running scene, incl. Get Dressed's silent waits)
     playtime_off_quick:
-      url: http://homeassistant.local:8098/playtime/off
+      url: http://127.0.0.1:8098/playtime/off
       method: POST
       timeout: 2
 
