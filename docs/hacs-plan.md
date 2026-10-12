@@ -1,7 +1,8 @@
 # Plan: a Home Assistant integration, distributed through HACS
 
-Status: proposal (2026-10-10). Nothing in this document is built yet.
-Reviewed: [design-review-2026-10-10.md](design-review-2026-10-10.md) (sequencing and config-flow changes to fold in).
+Status: proposal (2026-10-10), revised 2026-10-11 after the [design review](design-review-2026-10-10.md)
+(decisions D3 and D4 accepted: the firmware's own playback state comes first, and the config flow picks a device).
+Nothing in the integration is built yet.
 
 ## Why
 
@@ -21,11 +22,11 @@ panel. HACS distributes custom integrations, and an integration can do all of th
 
 | Part | Replaces today |
 |---|---|
-| Config flow: pick the ESPHome device (entity prefix), an optional sleep/night entity and night hours (default 19:00–06:00), an optional "disable" entity (Grandparents Mode), notify targets, the content path or URL, the show URL while the container is kept | hand-edited entity ids and helpers |
+| Config flow: pick the ESPHome **device** from the device registry (entity ids are derived from the registry, so renames survive and nobody types a prefix), an optional sleep/night entity and night hours (default 19:00–06:00), an optional "disable" entity (Grandparents Mode), notify targets, the content path or URL, the show URL while the container is kept | hand-edited entity ids and helpers |
 | A coordinator that owns playback as background tasks with stop and cancel: card first (`Card Play`), 15 s start window, a freshness check before any daytime stream fallback, notify instead of streaming at night; `toot_hold`, `now_playing` and the one-player-at-a-time take-over live here | `hatch_play_item`, `hatch_play_song`, `hatch_play_story`, `hatch_toot`, `hatch_stop` and their helpers |
 | Services: `play_item`, `play_song`, `play_story` (with chain count), `toot` (optional name), `stop`, `card_sync` | the same scripts, called from automations and the panel |
 | Entities: `select.hatch_song`, `select.hatch_story_collection`, `select.hatch_story`, `number.hatch_story_count`, `switch.hatch_song_repeat`, `sensor.hatch_now_playing` (with the attributes the panel reads), `binary_sensor.hatch_busy`, optionally `switch.hatch_playtime`. Options load from the content manifests at runtime and reload on a content sync | the generated `hatch_songs.yaml` / `hatch_stories.yaml` and 21 `input_*` helpers |
-| Panel registration from Python, serving `portal/hatch-portal.js` with the version in the module URL and the config (prefix, paths, entity ids) passed in | the `panel_custom` block, the `?v=` bump and the HA restart on every panel change |
+| Panel registration from Python (`async_register_built_in_panel`, custom panel type; files via `async_register_static_paths`), serving `portal/hatch-portal.js` with the version from `manifest.json` in the module URL and the resolved entity ids and paths passed in as its config | the `panel_custom` block, the `?v=` bump and the HA restart on every panel change |
 | Content sync as a service (mirror from a share or URL into `www/hatch`, verify the manifests) | the `hatch_*_sync.py` scripts and a long-lived token |
 
 **Stays as YAML or becomes a blueprint** (household policy, not device logic): Nap Time, Lullaby and Wake Up,
@@ -39,10 +40,13 @@ stop the show mid-item, and the conductor's light timing would share HA's event 
 ## Hard parts
 
 - **State freshness.** The whole card-first logic exists because Home Assistant's view of the device lags
-  on a weak Wi-Fi link. Inside HA, the ESPHome config entry's API client could do an ordered
-  `device_info()` round trip, but that is internal API and fragile across versions. First version: HA
-  entities plus the fresh-state gate used today (recent sensor report, device never unavailable in the
-  window). Later: a direct, ordered round trip through a public interface if one appears.
+  on a weak Wi-Fi link. Firmware 0.1.0-alpha.4 rc23 answers this on the device side (design review F1):
+  `Card Play` takes a request tag (`path@offset#tag`) and the `Card Ack` sensor answers with it
+  (`playing:`, `done:`, `stopped:`, `error:<reason>:`); `Now Playing` is the device's own account of what plays;
+  and the `Echo` text is an ordered round trip through public entities (write `ping:<tag>`, wait for it to come
+  back: every earlier state has then arrived). The coordinator waits for its own ack, or for an echo with no
+  ack, instead of fixed delays. The old fresh-state gate stays as the fallback, because the ack travels over the
+  same link: a late ack is "not yet", not "failed".
 - **Long-running playback** (a story chain runs up to 15 minutes) must be a coordinator-owned background
   task, not a blocking service call.
 - **The panel's config.** Hatch Studio hard-codes the `nursery_hatch_` prefix, the helper ids and
@@ -54,16 +58,20 @@ stop the show mid-item, and the conductor's light timing would share HA's event 
    no device identifiers. Publish on GitHub.
 2. **Hatch Studio 2.3:** configurable prefix, base path, entity and script ids, scenes; dead code removed;
    accessibility and phone-width fixes. Still installable by hand as `panel_custom`.
-3. **Integration skeleton:** `manifest.json`, `hacs.json`, config flow, the panel registered from Python,
-   `sensor.hatch_now_playing`, `stop`. Run it next to the YAML (same entity ids), so nothing breaks.
-4. **Coordinator and services:** `play_item`, `play_song`, `toot`, `card_sync`, with the card-first and
+3. **Firmware playback state first** (D3): `Now Playing`, `Card Ack` with request tags and `Echo` on the
+   device, and the show and the Home Assistant scripts switched to them, so the coordinator ports a clean
+   contract instead of the 15-second inference. Built as rc23.
+4. **Integration skeleton:** `manifest.json`, `hacs.json`, config flow, the panel registered from Python,
+   `sensor.hatch_now_playing` (a cache of the firmware's `Now Playing`), `stop`. Run it next to the YAML (same
+   entity ids), so nothing breaks.
+5. **Coordinator and services:** `play_item`, `play_song`, `toot`, `card_sync`, with the card-first and
    fresh-state rules ported from the YAML. Switch the panel and the dashboard to the services; retire the
    matching scripts one by one.
-5. **Pickers as entities, stories, content sync.** Retire the generators and the helpers.
-6. **Blueprints** for the household routines. The YAML packages become examples.
-7. **HACS release:** tags, a GitHub release per version, the HACS validation action (hassfest + hacs/action),
+6. **Pickers as entities, stories, content sync.** Retire the generators and the helpers.
+7. **Blueprints** for the household routines. The YAML packages become examples.
+8. **HACS release:** tags, a GitHub release per version, the HACS validation action (hassfest + hacs/action),
    then a request for inclusion in the HACS default list. A brands PR for the icon is optional.
-8. **Later:** the show inside the integration, behind an option.
+9. **Later:** the show inside the integration, behind an option.
 
 ## HACS requirements, for reference
 

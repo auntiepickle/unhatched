@@ -167,10 +167,10 @@ explicit "not yet" rather than an inferred "failed".
 
 | # | Decision | Recommendation | Why now |
 |---|---|---|---|
-| D1 | Firmware `Now Playing` sensor, `Card Play` acks with a request nonce, `Echo` round trip (F1) | Yes, next firmware build | Removes the class of bug behind the 10-09 incident; small change |
-| D2 | :8098 control on loopback, status stays on the LAN (F3) | Yes, in the container now | One line; closes the open control port |
-| D3 | HACS step order: F1 before the coordinator | Yes | Avoids porting a workaround into the new core |
-| D4 | Device-registry config flow instead of a prefix (plan change) | Yes | Robust ids; simpler for users |
+| D1 | Firmware `Now Playing` sensor, `Card Play` acks with a request nonce, `Echo` round trip (F1) | **Accepted 2026-10-11**: rc23 | Removes the class of bug behind the 10-09 incident; small change |
+| D2 | :8098 control on loopback, status stays on the LAN (F3) | **Accepted 2026-10-11** | One line; closes the open control port |
+| D3 | HACS step order: F1 before the coordinator | **Accepted 2026-10-11**, in hacs-plan.md | Avoids porting a workaround into the new core |
+| D4 | Device-registry config flow instead of a prefix (plan change) | **Accepted 2026-10-11**, in hacs-plan.md | Robust ids; simpler for users |
 | D5 | Promote root headers to components, upstream the speaker patch (F5) | Before 1.0, not now | Maintainability, no user-visible change |
 | D6 | One manifest, one generator (F4) | With the content-sync service | Removes a failure mode seen this week |
 | D7 | Scripted HA export (F8) | Done 2026-10-10 on the Home Assistant side (`hatch_ha_export.py`, self-checking scrub); run before each release | Keeps `homeassistant/` honest |
@@ -182,7 +182,7 @@ explicit "not yet" rather than an inferred "failed".
 2. [ ] Container: `hatch-modes.py` control endpoints on 127.0.0.1, `/status` on the LAN (D2); Home Assistant's
        14 URLs move to loopback.
 3. [ ] Tests for the show's decision functions (F7).
-4. [ ] hacs-plan.md: sequencing and config-flow changes from section 4 (D3, D4).
+4. [x] hacs-plan.md: sequencing and config-flow changes from section 4 (D3, D4), 2026-10-11.
 5. [x] Scripted, scrubbed HA export (D7): `hatch_ha_export.py` on the Home Assistant host, exits non-zero if
        anything identifying survives the scrub.
 6. [ ] Pre-1.0: components promotion and the upstream speaker issue (D5).

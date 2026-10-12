@@ -23,7 +23,8 @@ firmware/
 
 # ESPHome secrets — never commit
 secrets.yaml
-scripts/conductor/config.json   # your device IPs/serials; copy from config.example.json
+# your device IPs/serials; copy from config.example.json
+scripts/conductor/config.json
 .esphome/
 
 # Whole dirs that must never publish
@@ -31,6 +32,7 @@ backups/
 analysis/
 __pycache__/
 *.pyc
-dumps/local/           # your unit: MAC, eFuse summary, hashes, bootloader (backup-and-gate.sh)
+# your unit: MAC, eFuse summary, hashes, bootloader (backup-and-gate.sh)
+dumps/local/
 dumps/sha256sums.txt
 dumps/read-mac.txt

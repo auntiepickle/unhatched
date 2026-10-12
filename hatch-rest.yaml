@@ -237,6 +237,18 @@ globals:
     type: uint32_t
     restore_value: no
     initial_value: "0"
+  # The Card Play request the Card Ack sensor last answered "playing" for (path relative to /Playtime, request tag),
+  # so its end can be reported as done/stopped/error with the same tag.
+  - id: ack_path
+    type: std::string
+    restore_value: no
+  - id: ack_tag
+    type: std::string
+    restore_value: no
+  - id: ack_open
+    type: bool
+    restore_value: no
+    initial_value: "false"
 
 # -----------------------------------------------------------------------------
 # Outputs
@@ -582,12 +594,17 @@ script:
     parameters:
       req: string
     then:
+      # Request: "<path>[@seconds][#tag]" or "STOP[#tag]". The optional tag (any short string without '#') comes
+      # back on the Card Ack sensor, so a caller can tell its own answer from a resume or another caller's play.
       - if:
           condition:
-            lambda: 'return req == "STOP" || req.empty();'
+            lambda: 'return req == "STOP" || req.empty() || req.rfind("STOP#", 0) == 0;'
           then:
             - lambda: |-
                 if (hatch_sd::player.playing && hatch_sd::player.once) hatch_sd::player.stop(id(i2s_speaker));
+                id(card_ack_close).execute();
+                size_t h = req.rfind('#');
+                if (h != std::string::npos) id(card_ack).publish_state("stopped:STOP#" + req.substr(h + 1));
                 id(amp_off_delayed).execute();
           else:
             # A stream owns the speaker: stop it and wait for the pipeline to let go first.
@@ -613,12 +630,32 @@ script:
                   lambda: 'return id(i2s_speaker).is_stopped();'
                 timeout: 1500ms
             - lambda: |-
-                std::string r = req; float off = 0; size_t at = r.rfind('@');
+                std::string r = req, tag; float off = 0;
+                size_t h = r.rfind('#');
+                if (h != std::string::npos) { tag = r.substr(h + 1); r = r.substr(0, h); }
+                size_t at = r.rfind('@');
                 if (at != std::string::npos) { off = atof(r.c_str() + at + 1); r = r.substr(0, at); }
-                if (r.find("..") != std::string::npos || r.empty() || r[0] == '/') return;
+                id(card_ack_close).execute();                     // the previous item ended (stopped) before this one
+                std::string sfx = tag.empty() ? "" : "#" + tag;
+                if (r.find("..") != std::string::npos || r.empty() || r[0] == '/') { id(card_ack).publish_state("error:bad-request:" + r + sfx); return; }
                 id(amp_off_delayed).stop(); id(amp_enable).turn_on();
                 if (id(sd_sound).current_option() != "Off") { auto c = id(sd_sound).make_call(); c.set_option("Off"); c.perform(); }
-                if (!hatch_sd::player.play_once(id(i2s_speaker), std::string("/sdcard/Playtime/") + r, off)) id(amp_off_delayed).execute();
+                if (!hatch_sd::player.play_once(id(i2s_speaker), std::string("/sdcard/Playtime/") + r, off)) {
+                  id(card_ack).publish_state(std::string("error:") + (hatch_sd::player.error ? hatch_sd::player.error : "failed") + ":" + r + sfx);
+                  id(amp_off_delayed).execute(); return;
+                }
+                id(ack_path) = r; id(ack_tag) = tag; id(ack_open) = true;
+                id(card_ack).publish_state("playing:" + r + sfx);
+  # Report how the acknowledged play-once item ended, once: done (ran to its end), error:read (card read failed) or
+  # stopped (STOP, a new Card Play, the Sound select, a stream or a toot took over).
+  - id: card_ack_close
+    then:
+      - lambda: |-
+          if (!id(ack_open)) return;
+          id(ack_open) = false;
+          std::string sfx = id(ack_tag).empty() ? "" : "#" + id(ack_tag);
+          const char *how = hatch_sd::player.finished ? "done:" : hatch_sd::player.read_error ? "error:read:" : "stopped:";
+          id(card_ack).publish_state(how + id(ack_path) + sfx);
   - id: sd_takeover
     mode: restart
     parameters:
@@ -848,6 +885,7 @@ interval:
           hatch_sd::player.pump(id(i2s_speaker));
           if (was_playing && !hatch_sd::player.playing) id(amp_off_delayed).execute();   // loop ended (fade-out or error)
           was_playing = hatch_sd::player.playing;
+          if (id(ack_open) && !(hatch_sd::player.playing && hatch_sd::player.once)) id(card_ack_close).execute();
           // The player stops itself on a read error (card pulled, bad sector): make the select and the amp follow.
           if (!hatch_sd::player.playing && id(sd_sound).current_option() != "Off" && !id(sd_takeover).is_running()) {
             id(sd_sound).make_call().set_option("Off").perform();
@@ -1065,6 +1103,21 @@ interval:
           // has plenty of headroom and those don't use Wi-Fi. It still pauses for STREAMS, which share the weak Wi-Fi.
           hatch_card::audio_busy = id(hatch_player).state != media_player::MEDIA_PLAYER_STATE_IDLE;
           if (hatch_card::status_dirty) id(card_sync_status).publish_state(hatch_card::get_status());
+      # What the device is playing, owned here (design review F1): "card|<path>|<start offset s>|<tag>",
+      # "loop|<Sound option>", "stream|<media player state>" or "idle". Published on change only.
+      - lambda: |-
+          std::string np = "idle";
+          auto &p = hatch_sd::player;
+          if (p.playing && p.once) {
+            std::string rel = p.path.rfind("/sdcard/Playtime/", 0) == 0 ? p.path.substr(17) : p.path;
+            char o[16]; snprintf(o, sizeof o, "%.1f", p.start_offset);
+            np = "card|" + rel + "|" + o + "|" + (id(ack_open) && id(ack_path) == rel ? id(ack_tag) : std::string());
+          } else if (p.playing) {
+            np = "loop|" + std::string(id(sd_sound).current_option());
+          } else if (id(hatch_player).state != media_player::MEDIA_PLAYER_STATE_IDLE) {
+            np = std::string("stream|") + media_player::media_player_state_to_string(id(hatch_player).state);
+          }
+          if (np != id(now_playing).state) id(now_playing).publish_state(np);
 
 # Health sensors: baseline for memory and main-loop timing (needed before Bluetooth is added, see
 # docs/issues/bluetooth.md) and for spotting audio starvation.
@@ -1076,6 +1129,18 @@ text_sensor:
     id: card_sync_status
     name: Card Sync Status
     icon: mdi:sd
+    update_interval: never
+  # Answers to Card Play requests, with the request's tag: "playing:<path>#tag", "done:<path>#tag",
+  # "stopped:<path>#tag", "stopped:STOP#tag", "error:<not-found|bad-wav|no-card|bad-request|read>:<path>#tag".
+  - platform: template
+    id: card_ack
+    name: Card Ack
+    icon: mdi:sd
+    update_interval: never
+  - platform: template
+    id: now_playing
+    name: Now Playing
+    icon: mdi:play-box-outline
     update_interval: never
   - platform: debug
     reset_reason:
@@ -1131,6 +1196,18 @@ text:
       - script.execute:
           id: card_play_script
           req: !lambda 'return std::string(x.c_str());'
+  # Ordered round trip for Home Assistant: write any value (e.g. "ping:<tag>") and wait for this entity to report it
+  # back. The native API is one ordered stream, so by then every state the device sent before it has arrived:
+  # "no Card Ack yet, but the echo came back" means the request really did not start.
+  - platform: template
+    id: echo
+    name: Echo
+    icon: mdi:swap-horizontal
+    entity_category: diagnostic
+    mode: text
+    max_length: 40
+    optimistic: true
+    initial_value: ""
   # A short message from HA (mode changes etc.), shown like the other on-screen feedback; long text scrolls once.
   - platform: template
     id: display_message

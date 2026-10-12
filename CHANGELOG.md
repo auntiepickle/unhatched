@@ -6,10 +6,15 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
-Everything below has been on the device as release candidates rc5 to rc22 of `0.1.0-alpha.4` (2026-10-03 to
-2026-10-10).
+Everything below has been on the device as release candidates rc5 to rc23 of `0.1.0-alpha.4` (2026-10-03 to
+2026-10-11).
 
 ### Added
+- **Playback state owned by the device** (rc23, design review F1/D1): `Card Play` accepts a request tag
+  (`path@offset#tag`); the `Card Ack` sensor answers with it (`playing:`, `done:`, `stopped:`,
+  `error:<reason>:`); `Now Playing` reports card, loop, stream or idle; the `Echo` text is an ordered round trip
+  for Home Assistant. Callers can wait for their own answer instead of inferring a start from
+  `SD Sound Playing` after fixed delays.
 - **SD-card library** (`hatch_card.h`): `Card Sync` downloads WAV copies of all show content from Home
   Assistant into `/Playtime/` on the card (CRC-checked, resumable, PSRAM buffers, keeps going during card
   playback, pauses only for streams); `Card Play` plays one file once, with an optional `@offset`.
@@ -45,6 +50,11 @@ Everything below has been on the device as release candidates rc5 to rc22 of `0.
 - OOM abort after Card Sync (rc16), "Parent bus is busy" on card start (rc17), task watchdog from UART
   logging (rc18), card full at 8.2 GB (rc19).
 - A streamed item that stays PLAYING after a reader error now stops itself after 10 s (rc21, backstop; #38).
+- The Playtime control API answers `POST` (on/off, toot, scenes, skip) only from loopback or the hosts in
+  `HATCH_CONTROL_ALLOW`; `GET /status` stays open on the LAN (design review D2). Its process check no longer
+  counts a shell whose command line merely mentions the show.
+- `.gitignore` lines with a trailing comment never matched (git has no inline comments), so
+  `scripts/conductor/config.json` was tracked; the comments are on their own lines now and the file is untracked.
 
 ## [0.1.0-alpha.4] - 2026-10-02
 

@@ -447,7 +447,7 @@ def write_learn_index(jobs):
         e['script'] = ' / '.join(plain(s['text']) for s in it['segments'] if 'text' in s)
         idx.append(e)
     with open(os.path.join(SOUNDS, 'learn', 'index.json'), 'w') as f:
-        json.dump({'base_url': 'http://192.168.1.41:8123/local/hatch/show/', 'items': idx}, f, indent=1, ensure_ascii=False)
+        json.dump({'base_url': HA + '/local/hatch/show/', 'items': idx}, f, indent=1, ensure_ascii=False)
     log(f'wrote learn/index.json ({len(idx)} items)')
 
 

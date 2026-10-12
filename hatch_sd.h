@@ -141,6 +141,9 @@ struct Player {
   // Play-once mode (Playtime from the card, /Playtime/...): no loop, a 30 ms fade-in so the first word of a joke
   // isn't swallowed, the stream path's half-scale gain (so card and stream copies sound the same), optional start offset.
   bool once = false; float fade_s = FADE_S;
+  // For the Card Ack / Now Playing sensors: why the last start failed, whether the last play-once file ran to its
+  // end (as opposed to being stopped or failing), and the offset it started at.
+  const char *error = nullptr; bool finished = false; bool read_error = false; float start_offset = 0.0f;
   // Stock playback gain (notes/stock-audio-analysis.md): the built-in files are peak-normalised to 0 dBFS and
   // the stock firmware plays mono files at 50 % and stereo at 64 %, with extra cuts for the loudest/bassiest
   // tracks, so that all tracks sit at a similar loudness and nothing above about -6 dBFS reaches the amp.
@@ -163,9 +166,10 @@ struct Player {
   // Parse RIFF chunks (handles the JUNK/fact/bext chunks some stock files carry), then start looping.
   bool start(esphome::speaker::Speaker *spk, const std::string &path, bool play_once = false, float offset_s = 0.0f) {
     stop(spk);
-    if (!mount()) return false;
+    error = "bad-wav"; finished = false; read_error = false; start_offset = offset_s > 0 ? offset_s : 0.0f;
+    if (!mount()) { error = "no-card"; return false; }
     f = fopen(path.c_str(), "rb");
-    if (!f) { ESP_LOGE(TAG, "cannot open %s", path.c_str()); return false; }
+    if (!f) { ESP_LOGE(TAG, "cannot open %s", path.c_str()); error = "not-found"; return false; }
     uint8_t h[12];
     if (fread(h, 1, 12, f) != 12 || memcmp(h, "RIFF", 4) != 0 || memcmp(h + 8, "WAVE", 4) != 0) { ESP_LOGE(TAG, "not a WAV: %s", path.c_str()); stop(spk); return false; }
     uint16_t fmt = 0, ch = 0, bits = 0; uint32_t rate = 0; bool got_fmt = false;
@@ -200,6 +204,7 @@ struct Player {
     hatch_level::reset();                                    // new track: empty speaker buffer (light sync)
     once = play_once; fade_s = once ? 0.03f : FADE_S;
     playing = true; this->path = path; rate_ = rate; ch_ = ch; gain = 0.0f; track_gain = once ? 0.5f : stock_gain(path, ch);
+    error = nullptr;
     ESP_LOGI(TAG, "playing %s: %u Hz, %u ch, %ld bytes (%.1f s), %s", path.c_str(), (unsigned) rate, ch, data_len, data_len / (double) (rate * ch * 2), once ? "once" : "looping");
     return true;
   }
@@ -236,11 +241,11 @@ struct Player {
     for (int i = 0; i < 6; i++) {
       if (off >= have && fade_done) { spk->finish(); draining = true; drain_since = esphome::millis(); return; }
       if (off >= have) {
-        if (remaining <= 0 && once) { fade_done = true; continue; }   // end of a play-once file: drain and stop
+        if (remaining <= 0 && once) { fade_done = true; finished = true; continue; }   // end of a play-once file: drain and stop
         if (remaining <= 0) { fseek(f, data_start, SEEK_SET); remaining = data_len; loops++; }
         size_t want = remaining < (long) sizeof(buf) ? (size_t) remaining : sizeof(buf);
         have = fread(buf, 1, want, f); off = 0;
-        if (have == 0) { ESP_LOGE(TAG, "read error, stopping"); stop(spk); return; }
+        if (have == 0) { ESP_LOGE(TAG, "read error, stopping"); stop(spk); read_error = true; return; }
         remaining -= (long) have;
         // Gain ramp (per sample, so there are no steps): towards 1 normally, towards 0 while fading out.
         {

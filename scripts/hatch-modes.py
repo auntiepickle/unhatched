@@ -8,14 +8,23 @@
   POST /prev            -> {"handled": true} if the show is running (restart the song if >5 s in, else the previous one)
   POST /toot            -> {"handled": true} if the show is running: it stops, toots, then carries on;
                            {"handled": false} otherwise, so HA does its own toot
-Run: scripts/hatch-modes.py [--port 8098] [--volume 0.9]. LAN only; no other actions are exposed."""
-import argparse, json, os, subprocess, sys, time
+Run: scripts/hatch-modes.py [--port 8098] [--volume 0.9]. No other actions are exposed.
+Access: GET /status answers anyone on the LAN (read-only; install scripts check it before a firmware update).
+Every POST answers only loopback callers (Home Assistant on the same host, network_mode: host), 403 otherwise.
+HATCH_CONTROL_ALLOW="192.168.1.50,..." adds caller addresses that may control the show too."""
+import argparse, ipaddress, json, os, subprocess, sys, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 HERE = os.path.dirname(os.path.abspath(__file__)); STATE = os.environ.get('HATCH_STATE', '/tmp')   # shared with hatch-show.py
 def sf(name): return os.path.join(STATE, name)
 STOP = sf('hatch-show.STOP'); TOOT = sf('hatch-show.TOOT')
 ap = argparse.ArgumentParser(); ap.add_argument('--port', type=int, default=8098); ap.add_argument('--volume', default='0.9')
 A = ap.parse_args()
+ALLOW = {a.strip() for a in os.environ.get('HATCH_CONTROL_ALLOW', '').split(',') if a.strip()}
+def may_control(addr):
+    try: ip = ipaddress.ip_address(addr)
+    except ValueError: return False
+    if ip.version == 6 and ip.ipv4_mapped: ip = ip.ipv4_mapped
+    return ip.is_loopback or str(ip) in ALLOW
 proc = None
 def running():
     global proc
@@ -24,8 +33,15 @@ def running():
     # whose command line merely mentioned the path, which read as "Playtime on" and paused TTS renders)
     return bool(show_pids())
 def show_pids():
-    out = subprocess.run(['ps', '-eo', 'pid,args'], capture_output=True, text=True).stdout.splitlines()
-    return [int(l.split()[0]) for l in out if 'scripts/hatch-show.py' in l and 'python' in l and str(os.getpid()) != l.split()[0]]
+    # Only a python interpreter whose script argument IS hatch-show.py counts (a shell or editor whose command
+    # line merely mentions the path does not).
+    pids = []
+    for l in subprocess.run(['ps', '-eo', 'pid=,args='], capture_output=True, text=True).stdout.splitlines():
+        a = l.split()
+        if len(a) < 3 or int(a[0]) == os.getpid() or not os.path.basename(a[1]).startswith('python'): continue
+        script = next((x for x in a[2:] if not x.startswith('-')), '')
+        if script.endswith('scripts/hatch-show.py') or script == 'hatch-show.py': pids.append(int(a[0]))
+    return pids
 def start(args=()):
     global proc
     # A show that was just told to stop needs a few seconds to restore the display and disconnect: wait for it,
@@ -61,6 +77,7 @@ class H(BaseHTTPRequestHandler):
             return self.reply(200, r)
         self.reply(404, {'error': 'not found'})
     def do_POST(self):
+        if not may_control(self.client_address[0]): return self.reply(403, {'error': 'control is loopback-only'})
         if self.path == '/playtime/on': start(); return self.reply(200, {'playtime': True})
         if self.path == '/playtime/princess': stop(); open(STOP, 'w').close(); start(('--playlist', 'princess')); return self.reply(200, {'playtime': True, 'playlist': 'princess'})
         if self.path == '/playtime/restart': stop(); open(STOP, 'w').close(); start(); return self.reply(200, {'playtime': True})

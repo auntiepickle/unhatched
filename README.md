@@ -90,7 +90,10 @@ Names as defined in [`hatch-rest.yaml`](hatch-rest.yaml). More detail and exampl
 | Reactive Depth, Reactive Smoothing, Beat Sensitivity, Beat Decay, Ticker Speed | `number` | Effect and ticker tuning. |
 | Card Sync, Card Sync Stop | `button` | Fill `/Playtime/` on the card from Home Assistant's `www/hatch/card/`; stop it. |
 | Card Sync Status | `text_sensor` | `idle`, progress, `done: N/N on card`, or `error ...`. |
-| Card Play | `text` | Write `path.wav[@seconds]` to play one library file once from the card; `STOP` stops it. |
+| Card Play | `text` | Write `path.wav[@seconds][#tag]` to play one library file once from the card; `STOP[#tag]` stops it. The optional tag comes back on `Card Ack`. |
+| Card Ack | `text_sensor` | The answer to `Card Play`, with the request's tag: `playing:<path>#tag`, then `done:`, `stopped:` or `error:<reason>:<path>#tag` (reasons `not-found`, `bad-wav`, `no-card`, `bad-request`, `read`). |
+| Now Playing | `text_sensor` | What the device plays, from the device itself: `card\|<path>\|<start s>\|<tag>`, `loop\|<Sound>`, `stream\|<state>` or `idle`. |
+| Echo | `text` | Ordered round trip: write any value and wait for the entity to report it back. Every state the device sent before it has then arrived, so "echo back, no ack" means a request did not start. |
 | WiFi Signal, Uptime, Heap Free, PSRAM Free, Loop Time, Reset Reason | `sensor` | Health. |
 | LED Power Enable, Amp Enable | `switch` (config) | Low-level power enables. Managed by the firmware; leave them alone. |
 | Restart | `button` | Reboots the device. |
