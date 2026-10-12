@@ -193,9 +193,14 @@ class Show:
         while True:
             await asyncio.sleep(0.2)
             if LOST.is_set(): raise APIConnectionError('Hatch dropped off (power cut or Wi-Fi)')
-            if card: playing = card_playing()
+            # A very short card item (a 0.2 s toot) can go playing -> done before this loop sees "playing" (the device
+            # API coalesces quick updates of one entity): any answer with our tag except error means it started.
+            ended_early = False
+            if card:
+                playing = card_playing(); a = card_ack()
+                ended_early = bool(a) and not started and not a.startswith(('playing:', 'error:'))
             else: s = self.st.get(self.mp.key); playing = s is not None and s.state == MediaPlayerState.PLAYING
-            if playing and not started:
+            if (playing or ended_early) and not started:
                 started, t_start = True, time.time()
                 if not offset and p.startswith('themes/') and (not self.history or self.history[-1] != p): self.history.append(p); self.history = self.history[-50:]; open(HIST, 'w').write('\n'.join(self.history))
                 if getattr(self, 'cond', None) and p.startswith('themes/'):   # room lights follow the song's beat map (Room Theme on)
