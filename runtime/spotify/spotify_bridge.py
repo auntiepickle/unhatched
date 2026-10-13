@@ -22,7 +22,7 @@ PORT = int(E('HATCH_STREAM_PORT', '8097'))
 BLOCK_EXPLICIT = E('HATCH_BLOCK_EXPLICIT', '1') == '1'
 BACKLOG_S = float(E('HATCH_BACKLOG_S', '6'))
 MP3_KBPS = E('HATCH_MP3_KBPS', '128')
-AF = E('HATCH_AF', 'pan=mono|c0=0.5*c0+0.5*c1,highpass=f=150,alimiter=limit=0.89:level=false,aresample=48000')
+AF = E('HATCH_AF', 'pan=mono|c0=0.5*c0+0.5*c1,highpass=f=150,volume=6dB,alimiter=limit=0.89:level=false,aresample=48000')
 LIBRESPOT = E('LIBRESPOT', 'librespot')
 RATE, CH = 44100, 2
 BPS = RATE * CH * 2                      # bytes per second of S16 stereo
@@ -48,7 +48,7 @@ def event_hook():
 
 def librespot_cmd():
     c = [LIBRESPOT, '--name', NAME, '--device-type', 'speaker', '--backend', 'pipe', '--format', 'S16',
-         '--bitrate', E('SPOTIFY_BITRATE', '320'), '--initial-volume', E('SPOTIFY_INITIAL_VOLUME', '60'),
+         '--bitrate', E('SPOTIFY_BITRATE', '320'), '--initial-volume', E('SPOTIFY_INITIAL_VOLUME', '100'), '--volume-ctrl', E('SPOTIFY_VOLUME_CTRL', 'linear'),
          '--enable-volume-normalisation', '--system-cache', os.path.join(STATE, 'system'),
          '--onevent', E('SPOTIFY_ONEVENT') or event_hook()]
     if E('SPOTIFY_CACHE_LIMIT', '20G') == '0': c += ['--disable-audio-cache']

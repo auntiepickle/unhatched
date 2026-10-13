@@ -61,5 +61,6 @@ A webhook automation (id from `secrets.env`, `local_only: true`) receives `{"eve
 - **`track_changed`:** update the now-playing text ("Spotify: name, artists"); if `explicit_blocked`, notify.
 - **`paused`, `stopped`, `end_of_track`, `session_disconnected`:** wait 20 s (an automation in `restart` mode, so
   `playing` cancels it), then stop the Hatch's media player and bring back the remembered `Sound` loop.
-- The Spotify app's volume slider scales the audio in librespot; the Hatch's own volume (set by Home Assistant)
-  stays the ceiling.
+- The Spotify app's volume slider scales the audio in librespot (linear curve, starting at 100 %; librespot's
+  default log curve made 60 % about -24 dB, far too quiet on this speaker). The Hatch's own volume (set by Home
+  Assistant) stays the ceiling. The bridge adds 6 dB before its limiter, so quiet masters stay audible.
