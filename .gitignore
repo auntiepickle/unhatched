@@ -36,3 +36,8 @@ __pycache__/
 dumps/local/
 dumps/sha256sums.txt
 dumps/read-mac.txt
+# Spotify container: webhook id, cached login, audio cache
+runtime/spotify/secrets.env
+runtime/spotify/state/
+runtime/spotify/cache/
+runtime/spotify/docker-compose.yml

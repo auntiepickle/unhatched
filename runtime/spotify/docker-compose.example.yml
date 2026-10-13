@@ -1,0 +1,24 @@
+# Spotify Connect for the Hatch. Host networking: Spotify's discovery (mDNS) must reach the phones on the LAN,
+# and the Hatch fetches the stream from this host.
+services:
+  hatch-spotify:
+    build: .
+    image: hatch-spotify:local
+    container_name: hatch-spotify
+    network_mode: host
+    init: true
+    restart: unless-stopped
+    environment:
+      TZ: Europe/London                       # your time zone
+      SPOTIFY_NAME: Nursery Hatch             # the name in the Spotify app's device list
+      SPOTIFY_CACHE_LIMIT: 20G                # librespot's own (encrypted) playback cache; replays skip the internet
+      HATCH_STREAM_PORT: "8097"               # the Hatch plays http://<this host>:8097/spotify.mp3
+      SPOTIFY_ZEROCONF_PORT: "8093"           # fixed, so a firewall rule can allow it
+      HATCH_BLOCK_EXPLICIT: "1"               # tracks Spotify marks explicit play as silence
+      HATCH_HA_URL: http://127.0.0.1:8123     # Home Assistant, for the event webhook
+    env_file: ./secrets.env                   # HATCH_SPOTIFY_WEBHOOK=<webhook id> (keep out of git)
+    volumes:
+      - ./state:/state                        # credentials (after the first connect), current track
+      - ./cache:/cache                        # audio cache
+    logging:
+      options: {max-size: "5m", max-file: "3"}

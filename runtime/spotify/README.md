@@ -1,0 +1,61 @@
+# Spotify on the Hatch
+
+The Hatch shows up as **Nursery Hatch** in the Spotify app's device list (Spotify Connect). Pick it, play
+anything, and it comes out of the Hatch. Pause or switch away and the Hatch stops.
+
+```
+phone (Spotify app) --Spotify Connect--> librespot --PCM--> spotify_bridge.py --48 kHz mono MP3--> Hatch
+                                             |                                     ^
+                                             +--events--> Home Assistant ----------+ play / stop, guards
+```
+
+- `librespot` 0.8.0 is an open-source Spotify Connect receiver. It needs a **Spotify Premium** account: the
+  first time someone picks the device in the app, the app hands it a login, which it keeps in `state/system`.
+- `spotify_bridge.py` reads librespot's audio at real-time pace and serves `GET /spotify.mp3`: mono, high-passed at
+  150 Hz like the rest of the Hatch's music, limited, resampled to **48 kHz** (44.1 kHz plays at half speed on this
+  hardware), 128 kbps MP3, which is light on a weak Wi-Fi link. A new listener gets the last 6 s first, so the
+  Hatch starts with a full buffer. Gaps are filled with silence, so the connection never starves. `GET /status`
+  reports the track and the player state.
+- `spotify_event.py` is librespot's event hook. It records the current track for the bridge and posts every
+  player event to a Home Assistant webhook.
+- **Kid-safe:** tracks Spotify marks explicit play as silence (`HATCH_BLOCK_EXPLICIT=1`, the default), and Home
+  Assistant can tell the parent. The Spotify account's own explicit-content filter is worth turning on too.
+- **Caching:** librespot keeps its own encrypted playback cache (`SPOTIFY_CACHE_LIMIT`, default 20G), so
+  replays come from local disk instead of the internet. Spotify has no API for downloading tracks to other
+  devices, and this project does not save Spotify audio as files or put it on the SD card. Music you own as files
+  goes on the card through `scripts/prep-audio.sh` and the content pipeline, as before.
+
+## Run
+
+```sh
+cp docker-compose.example.yml docker-compose.yml       # set TZ; ports if 8097/8093 are taken
+echo "HATCH_SPOTIFY_WEBHOOK=$(openssl rand -hex 16)" > secrets.env && chmod 600 secrets.env
+mkdir -p state cache && docker compose up -d --build   # the first build compiles librespot (several minutes)
+curl -s localhost:8097/status
+```
+
+Host networking is required: the Spotify app finds the device with mDNS on the LAN, and the Hatch fetches the
+stream from this host. If the host has a firewall, allow UDP 5353 (mDNS), TCP 8093 (Spotify Connect) and TCP 8097
+(the stream) from the LAN.
+
+## Home Assistant
+
+A webhook automation (id from `secrets.env`, `local_only: true`) receives `{"event": ..., "name", "artists",
+"is_explicit", "explicit_blocked", "position_ms", ...}` and does the playing:
+
+- **`playing`:** if it is night (19:00-06:00), sleep mode is on or Grandparents Mode is on, don't start; notify
+  instead (nothing streams at night). Otherwise, if the Hatch isn't already playing the stream, turn Playtime
+  off, stop any card item (`Card Play` = `STOP`), remember the `Sound` loop that was on, and start the stream:
+  ```yaml
+  action: media_player.play_media
+  target: {entity_id: media_player.nursery_hatch_speaker}
+  data:
+    media_content_id: http://<this host>:8097/spotify.mp3
+    media_content_type: music
+    extra: {bypass_proxy: true}      # the Hatch plays the MP3 itself; HA's proxy would re-encode it to FLAC
+  ```
+- **`track_changed`:** update the now-playing text ("Spotify: name, artists"); if `explicit_blocked`, notify.
+- **`paused`, `stopped`, `end_of_track`, `session_disconnected`:** wait 20 s (an automation in `restart` mode, so
+  `playing` cancels it), then stop the Hatch's media player and bring back the remembered `Sound` loop.
+- The Spotify app's volume slider scales the audio in librespot; the Hatch's own volume (set by Home Assistant)
+  stays the ceiling.

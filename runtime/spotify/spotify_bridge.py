@@ -1,0 +1,162 @@
+#!/usr/bin/env python3
+"""Spotify Connect -> Hatch bridge.
+
+Runs librespot (a Spotify Connect receiver: the Hatch appears in the Spotify app's device list) with its pipe
+backend, reads its 44.1 kHz stereo PCM at real-time pace, and serves it as a 48 kHz mono MP3 stream that the Hatch
+plays (never 44.1 kHz, which this hardware plays at half speed):
+
+  GET /spotify.mp3   the live stream. A new listener first gets the last few seconds (HATCH_BACKLOG_S), so the
+                     Hatch starts with a full buffer on a weak link; gaps (pause, buffering) are sent as silence so
+                     the connection never starves. Home Assistant starts and stops the Hatch (see README).
+  GET /status        JSON: librespot running, listeners, current track, last player event.
+
+Kid-safe: with HATCH_BLOCK_EXPLICIT=1 (default) a track Spotify marks explicit plays as silence.
+librespot keeps its own encrypted audio cache (SPOTIFY_CACHE_LIMIT); this bridge never writes audio to disk."""
+import collections, json, os, queue, subprocess, sys, threading, time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+E = os.environ.get
+NAME = E('SPOTIFY_NAME', 'Nursery Hatch')
+STATE, CACHE = E('SPOTIFY_STATE', '/state'), E('SPOTIFY_CACHE', '/cache')
+PORT = int(E('HATCH_STREAM_PORT', '8097'))
+BLOCK_EXPLICIT = E('HATCH_BLOCK_EXPLICIT', '1') == '1'
+BACKLOG_S = float(E('HATCH_BACKLOG_S', '6'))
+MP3_KBPS = E('HATCH_MP3_KBPS', '128')
+AF = E('HATCH_AF', 'pan=mono|c0=0.5*c0+0.5*c1,highpass=f=150,alimiter=limit=0.89:level=false,aresample=48000')
+LIBRESPOT = E('LIBRESPOT', 'librespot')
+RATE, CH = 44100, 2
+BPS = RATE * CH * 2                      # bytes per second of S16 stereo
+TICK = 0.02
+FRAME = CH * 2
+
+def log(*a): print(time.strftime('%H:%M:%S'), *a, flush=True)
+
+lock = threading.Lock()
+listeners = set()                         # one queue per connected client
+ring = collections.deque()                # recent chunks for a new listener
+ring_bytes = 0
+status = {'librespot': False, 'since': None}
+
+def librespot_cmd():
+    c = [LIBRESPOT, '--name', NAME, '--device-type', 'speaker', '--backend', 'pipe', '--format', 'S16',
+         '--bitrate', E('SPOTIFY_BITRATE', '320'), '--initial-volume', E('SPOTIFY_INITIAL_VOLUME', '60'),
+         '--enable-volume-normalisation', '--system-cache', os.path.join(STATE, 'system'),
+         '--onevent', E('SPOTIFY_ONEVENT', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'spotify_event.py'))]
+    if E('SPOTIFY_CACHE_LIMIT', '20G') == '0': c += ['--disable-audio-cache']
+    else: c += ['--cache', CACHE, '--cache-size-limit', E('SPOTIFY_CACHE_LIMIT', '20G')]
+    if E('SPOTIFY_ZEROCONF_PORT'): c += ['--zeroconf-port', E('SPOTIFY_ZEROCONF_PORT')]
+    return c
+
+_mute = {'mtime': 0, 'explicit': False}
+def muted():
+    """True while the current track is explicit and blocking is on (track.json written by spotify_event.py)."""
+    if not BLOCK_EXPLICIT: return False
+    p = os.path.join(STATE, 'track.json')
+    try:
+        m = os.stat(p).st_mtime
+        if m != _mute['mtime']:
+            _mute['mtime'] = m; was = _mute['explicit']
+            _mute['explicit'] = str(json.load(open(p)).get('is_explicit', '')).lower() == 'true'
+            if _mute['explicit'] != was: log('explicit track: muted' if _mute['explicit'] else 'track not explicit: unmuted')
+    except (OSError, ValueError): pass
+    return _mute['explicit']
+
+def broadcast(chunk):
+    global ring_bytes
+    with lock:
+        ring.append(chunk); ring_bytes += len(chunk)
+        while ring_bytes > BACKLOG_S * BPS: ring_bytes -= len(ring.popleft())
+        for q in list(listeners):
+            try: q.put_nowait(chunk)
+            except queue.Full: listeners.discard(q); q.put(None)   # a listener 10 s behind is gone; end it
+
+def pump():
+    """Run librespot forever; consume its PCM at real-time pace, silence when it has nothing."""
+    os.makedirs(os.path.join(STATE, 'system'), exist_ok=True)
+    while True:
+        log('starting librespot as', repr(NAME))
+        p = subprocess.Popen(librespot_cmd(), stdout=subprocess.PIPE, bufsize=0)
+        fd = p.stdout.fileno(); os.set_blocking(fd, False)
+        try:
+            import fcntl; fcntl.fcntl(fd, 1031, 1 << 20)         # F_SETPIPE_SZ: ~6 s of slack for librespot
+        except (OSError, ImportError): pass
+        status.update(librespot=True, since=time.time())
+        buf = bytearray(); t0 = time.monotonic(); sent = 0
+        while p.poll() is None:
+            time.sleep(TICK)
+            due = (int((time.monotonic() - t0) * BPS) // FRAME) * FRAME - sent
+            if due <= 0: continue
+            if due > BPS:                                         # we were starved of CPU: resync, don't burst
+                t0 = time.monotonic(); sent = 0; continue
+            try:
+                while len(buf) < due:
+                    b = os.read(fd, max(due - len(buf), 4096))
+                    if not b: break
+                    buf += b
+            except BlockingIOError: pass
+            take = min(len(buf) // FRAME * FRAME, due)            # whole frames only, or the channels swap
+            out = bytes(buf[:take]); del buf[:take]
+            if take < due: out += bytes(due - take)               # paused / buffering: silence
+            if muted(): out = bytes(len(out))
+            broadcast(out); sent += due
+        status.update(librespot=False); log('librespot exited with', p.returncode, '- restarting in 3 s'); time.sleep(3)
+
+def encoder():
+    return subprocess.Popen(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-f', 's16le', '-ar', str(RATE), '-ac', str(CH),
+                             '-i', 'pipe:0', '-af', AF, '-ar', '48000', '-ac', '1', '-c:a', 'libmp3lame', '-b:a', MP3_KBPS + 'k',
+                             '-write_xing', '0', '-id3v2_version', '0', '-f', 'mp3', 'pipe:1'],
+                            stdin=subprocess.PIPE, stdout=subprocess.PIPE, bufsize=0)
+
+def read_json(name):
+    try: return json.load(open(os.path.join(STATE, name)))
+    except (OSError, ValueError): return None
+
+class H(BaseHTTPRequestHandler):
+    protocol_version = 'HTTP/1.0'
+    def do_HEAD(self):
+        if self.path.split('?')[0] != '/spotify.mp3': self.send_error(404); return
+        self.send_response(200); self.send_header('Content-Type', 'audio/mpeg'); self.send_header('Cache-Control', 'no-cache'); self.end_headers()
+    def do_GET(self):
+        path = self.path.split('?')[0]
+        if path == '/status':
+            with lock: n = len(listeners)
+            b = json.dumps({'librespot': status['librespot'], 'listeners': n, 'name': NAME,
+                            'track': read_json('track.json'), 'player': read_json('player.json'),
+                            'explicit_muted': BLOCK_EXPLICIT and _mute['explicit']}).encode()
+            self.send_response(200); self.send_header('Content-Type', 'application/json'); self.send_header('Content-Length', str(len(b)))
+            self.end_headers(); self.wfile.write(b); return
+        if path != '/spotify.mp3': self.send_error(404); return
+        q = queue.Queue(maxsize=int(10 / TICK))
+        with lock: backlog = list(ring); listeners.add(q)
+        ff = encoder(); log('listener', self.client_address[0], 'connected')
+        def feed():
+            try:
+                for c in backlog: ff.stdin.write(c)
+                while True:
+                    c = q.get()
+                    if c is None: break
+                    ff.stdin.write(c)
+            except (BrokenPipeError, ValueError, OSError): pass
+            finally:
+                try: ff.stdin.close()
+                except OSError: pass
+        threading.Thread(target=feed, daemon=True).start()
+        try:
+            self.send_response(200); self.send_header('Content-Type', 'audio/mpeg'); self.send_header('Cache-Control', 'no-cache')
+            self.end_headers()
+            while True:
+                d = ff.stdout.read(4096)
+                if not d: break
+                self.wfile.write(d)
+        except (BrokenPipeError, ConnectionResetError, OSError): pass
+        finally:
+            with lock: listeners.discard(q)
+            try: q.put_nowait(None)
+            except queue.Full: pass
+            ff.kill(); ff.wait(); log('listener', self.client_address[0], 'gone')
+    def log_message(self, fmt, *a): pass
+
+if __name__ == '__main__':
+    threading.Thread(target=pump, daemon=True).start()
+    log(f'stream on :{PORT}/spotify.mp3, status on :{PORT}/status')
+    ThreadingHTTPServer(('0.0.0.0', PORT), H).serve_forever()
