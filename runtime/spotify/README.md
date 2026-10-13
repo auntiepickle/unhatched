@@ -7,7 +7,18 @@ anything, and it comes out of the Hatch. Pause or switch away and the Hatch stop
 phone (Spotify app) --Spotify Connect--> librespot --PCM--> spotify_bridge.py --48 kHz mono MP3--> Hatch
                                              |                                     ^
                                              +--events--> Home Assistant ----------+ play / stop, guards
+                                                     or   hatch_direct.py  --------+ (no Home Assistant)
 ```
+
+Two ways to run it:
+
+- **With Home Assistant** (`HATCH_SPOTIFY_WEBHOOK` set): an HA automation starts and stops the Hatch and applies
+  the household's guards (sleep mode, quiet hours, a parent's override). See "Home Assistant" below.
+- **Without Home Assistant** (`HATCH_HOST` and `HATCH_API_KEY` set, no webhook): the bridge drives the Hatch itself
+  over ESPHome's native API (`hatch_direct.py`). Pick "Nursery Hatch" in the Spotify app and play: the Hatch stops
+  any card item, remembers its sound loop and plays the stream; the app's slider sets the Hatch volume; pausing keeps
+  it on Spotify; when the album or queue ends, or you switch the app to another device, the Hatch stops and its
+  sound loop comes back. `HATCH_QUIET_HOURS="19-6"` refuses to start a stream in those hours.
 
 - `librespot` 0.8.0 is an open-source Spotify Connect receiver. It needs a **Spotify Premium** account: the
   first time someone picks the device in the app, the app hands it a login, which it keeps in `state/system`.
@@ -31,8 +42,11 @@ phone (Spotify app) --Spotify Connect--> librespot --PCM--> spotify_bridge.py --
 ## Run
 
 ```sh
-cp docker-compose.example.yml docker-compose.yml       # set TZ; ports if 8097/8093 are taken
+cp docker-compose.example.yml docker-compose.yml       # set TZ, SPOTIFY_ZEROCONF_INTERFACE; ports if 8097/8093 are taken
+# with Home Assistant:
 echo "HATCH_SPOTIFY_WEBHOOK=$(openssl rand -hex 16)" > secrets.env && chmod 600 secrets.env
+# or without it (the Hatch's address and the api_encryption_key from your secrets.yaml):
+printf 'HATCH_HOST=192.168.1.20\nHATCH_API_KEY=<api_encryption_key>\n' > secrets.env && chmod 600 secrets.env
 mkdir -p state cache && docker compose up -d --build   # the first build compiles librespot (several minutes)
 curl -s localhost:8097/status
 ```

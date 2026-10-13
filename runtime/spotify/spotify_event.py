@@ -22,6 +22,13 @@ try:
     if ev == 'volume_changed' and E.get('VOLUME', '').isdigit(): put('volume.json', {'volume': int(E['VOLUME']), 'ts': time.time()})
 except OSError:
     pass
+# The bridge itself (direct mode drives the Hatch from these; it ignores them otherwise).
+try:
+    req = urllib.request.Request(f"http://127.0.0.1:{E.get('HATCH_STREAM_PORT', '8097')}/event", data=json.dumps(info).encode(),
+                                 headers={'Content-Type': 'application/json'}, method='POST')
+    urllib.request.urlopen(req, timeout=2).read()
+except Exception:
+    pass
 hook, ha = E.get('HATCH_SPOTIFY_WEBHOOK'), E.get('HATCH_HA_URL', 'http://127.0.0.1:8123').rstrip('/')
 if hook and ev in ('playing', 'paused', 'stopped', 'track_changed', 'session_connected', 'session_disconnected',
                    'session_client_changed', 'end_of_track', 'unavailable', 'volume_changed'):

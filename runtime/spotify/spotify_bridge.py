@@ -8,7 +8,13 @@ plays (never 44.1 kHz, which this hardware plays at half speed):
   GET /spotify.mp3   the live stream. A new listener first gets the last few seconds (HATCH_BACKLOG_S), so the
                      Hatch starts with a full buffer on a weak link; gaps (pause, buffering) are sent as silence so
                      the connection never starves. Home Assistant starts and stops the Hatch (see README).
-  GET /status        JSON: librespot running, listeners, current track, last player event.
+  GET /status        JSON: librespot running, listeners, current track, last player event, control mode.
+  POST /event        from spotify_event.py (localhost only): drives the Hatch in direct mode.
+
+Who starts and stops the Hatch:
+  Home Assistant (HATCH_SPOTIFY_WEBHOOK set): an HA automation, with the household's guards (homeassistant/).
+  Direct (HATCH_HOST + HATCH_API_KEY set, no webhook, or HATCH_CONTROL=direct): this bridge, over ESPHome's API,
+  for setups without Home Assistant (hatch_direct.py). HATCH_CONTROL=none: nothing; start the stream yourself.
 
 Volume: the Spotify app's slider drives the Hatch's own volume (Home Assistant sets it from librespot's
 volume_changed events). With HATCH_SYNC_VOLUME=1 (default) librespot outputs float samples and the bridge undoes its
@@ -153,6 +159,18 @@ def encoder():
                              '-write_xing', '0', '-id3v2_version', '0', '-f', 'mp3', 'pipe:1'],
                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, bufsize=0)
 
+CONTROL = E('HATCH_CONTROL') or ('ha' if E('HATCH_SPOTIFY_WEBHOOK') else 'direct' if E('HATCH_HOST') and E('HATCH_API_KEY') else 'none')
+direct = None
+def stream_url():
+    if E('HATCH_STREAM_URL'): return E('HATCH_STREAM_URL')
+    host = (E('SPOTIFY_ZEROCONF_INTERFACE') or '').split(',')[0].strip()
+    if not host:
+        import socket
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try: s.connect((E('HATCH_HOST') or '192.0.2.1', 9)); host = s.getsockname()[0]   # the address the Hatch reaches us on
+        finally: s.close()
+    return f'http://{host}:{PORT}/spotify.mp3'
+
 def read_json(name):
     try: return json.load(open(os.path.join(STATE, name)))
     except (OSError, ValueError): return None
@@ -166,7 +184,7 @@ class H(BaseHTTPRequestHandler):
         path = self.path.split('?')[0]
         if path == '/status':
             with lock: n = len(listeners)
-            b = json.dumps({'librespot': status['librespot'], 'listeners': n, 'name': NAME,
+            b = json.dumps({'librespot': status['librespot'], 'listeners': n, 'name': NAME, 'control': CONTROL,
                             'track': read_json('track.json'), 'player': read_json('player.json'),
                             'explicit_muted': BLOCK_EXPLICIT and _mute['explicit']}).encode()
             self.send_response(200); self.send_header('Content-Type', 'application/json'); self.send_header('Content-Length', str(len(b)))
@@ -200,9 +218,18 @@ class H(BaseHTTPRequestHandler):
             try: q.put_nowait(None)
             except queue.Full: pass
             ff.kill(); ff.wait(); log('listener', self.client_address[0], 'gone')
+    def do_POST(self):
+        if self.path != '/event' or not self.client_address[0].startswith('127.'): self.send_error(404); return
+        try: ev = json.loads(self.rfile.read(min(int(self.headers.get('Content-Length', 0)), 65536))).get('event', '')
+        except (ValueError, AttributeError): ev = ''
+        self.send_response(204); self.end_headers()
+        if direct and ev: direct.event(ev)
     def log_message(self, fmt, *a): pass
 
 if __name__ == '__main__':
     threading.Thread(target=pump, daemon=True).start()
-    log(f'stream on :{PORT}/spotify.mp3, status on :{PORT}/status')
+    log(f'stream on :{PORT}/spotify.mp3, status on :{PORT}/status, Hatch control: {CONTROL}')
+    if CONTROL == 'direct':
+        import hatch_direct
+        direct = hatch_direct.Direct(stream_url(), STATE); log('direct mode: the Hatch at', E('HATCH_HOST'), 'plays', direct.url)
     ThreadingHTTPServer(('0.0.0.0', PORT), H).serve_forever()

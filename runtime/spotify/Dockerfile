@@ -7,10 +7,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends pkg-config cmak
 RUN cargo install librespot --version 0.8.0 --locked --no-default-features \
       --features "rustls-tls-webpki-roots with-libmdns"
 
-FROM debian:bookworm-slim
-RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg python3 ca-certificates \
+FROM python:3.14-slim
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg ca-certificates \
     && rm -rf /var/lib/apt/lists/*
+# aioesphomeapi: direct mode (driving the Hatch without Home Assistant); same pin as the show container
+RUN pip install --no-cache-dir aioesphomeapi==45.7.0
 COPY --from=build /usr/local/cargo/bin/librespot /usr/local/bin/librespot
-COPY --chmod=755 spotify_bridge.py spotify_event.py /app/
+COPY --chmod=755 spotify_bridge.py spotify_event.py hatch_direct.py /app/
 USER 1000:1000
-ENTRYPOINT ["python3", "-u", "/app/spotify_bridge.py"]
+ENTRYPOINT ["python", "-u", "/app/spotify_bridge.py"]
