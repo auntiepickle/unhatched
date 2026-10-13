@@ -3,8 +3,8 @@
 Enabled when HATCH_HOST and HATCH_API_KEY are set (and HATCH_CONTROL is not 'ha'). It does what the Home Assistant
 automation does in an HA setup:
   playing          start the Hatch on the stream (unless quiet hours), after stopping a card item and remembering
-                   the Sound loop; set the Hatch volume from Spotify's slider
-  volume_changed   Hatch volume = Spotify volume
+                   the Sound loop; the Hatch keeps its own volume
+  volume_changed   Hatch volume = Spotify volume (slider moves after the start; one-way without Home Assistant)
   paused           nothing (the stream carries silence; queued content just continues)
   end_of_track     if nothing new starts within 15 s, the album/queue is over: stop, bring the Sound loop back
   session_disconnected / stopped
@@ -31,7 +31,7 @@ class Direct:
         self.quiet = E('HATCH_QUIET_HOURS', '')
         self.loop = asyncio.new_event_loop()
         self.c = None; self.E = {}; self.mp = None; self.st = {}
-        self.ours = False; self.restore = None; self.end_task = None
+        self.ours = False; self.restore = None; self.end_task = None; self.started = 0.0
         threading.Thread(target=self.loop.run_forever, daemon=True, name='hatch-direct').start()
 
     def event(self, ev):                       # called from the HTTP thread
@@ -77,11 +77,11 @@ class Direct:
         self.restore = snd if snd and snd != 'Off' else None
         if self.state('SD Sound Playing') and 'Card Play' in self.E:
             self.c.text_command(self.E['Card Play'].key, 'STOP'); await asyncio.sleep(0.3)
-        v = self.spotify_volume()
-        if v is not None: self.c.media_player_command(self.mp.key, volume=round(v, 2))
+        # The Hatch keeps its own volume at the start: librespot reports its starting volume on every connect, which
+        # would otherwise override a quiet evening level. Slider moves after this set the Hatch volume.
         self.c.media_player_command(self.mp.key, media_url=self.url)
-        self.ours = True
-        log('Hatch -> Spotify stream', f'(volume {v:.2f})' if v is not None else '', f'(will restore {self.restore})' if self.restore else '')
+        self.ours = True; self.started = time.time()
+        log('Hatch -> Spotify stream', f'(will restore {self.restore})' if self.restore else '')
 
     async def stop(self, why):
         if self.end_task: self.end_task.cancel(); self.end_task = None
@@ -106,7 +106,7 @@ class Direct:
             if ev in ('playing', 'started', 'track_changed'):
                 if self.end_task: self.end_task.cancel(); self.end_task = None
             if ev in ('playing', 'started'): await self.start()
-            elif ev == 'volume_changed' and self.ours:
+            elif ev == 'volume_changed' and self.ours and time.time() - self.started > 3:
                 v = self.spotify_volume()
                 if v is not None and await self.connect(): self.c.media_player_command(self.mp.key, volume=round(v, 2))
             elif ev == 'end_of_track' and self.ours:
