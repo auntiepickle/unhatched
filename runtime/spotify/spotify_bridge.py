@@ -10,9 +10,13 @@ plays (never 44.1 kHz, which this hardware plays at half speed):
                      the connection never starves. Home Assistant starts and stops the Hatch (see README).
   GET /status        JSON: librespot running, listeners, current track, last player event.
 
+Volume: the Spotify app's slider drives the Hatch's own volume (Home Assistant sets it from librespot's
+volume_changed events). With HATCH_SYNC_VOLUME=1 (default) librespot outputs float samples and the bridge undoes its
+software volume, so the slider is applied once, on the Hatch, with no loss of resolution.
+
 Kid-safe: with HATCH_BLOCK_EXPLICIT=1 (default) a track Spotify marks explicit plays as silence.
 librespot keeps its own encrypted audio cache (SPOTIFY_CACHE_LIMIT); this bridge never writes audio to disk."""
-import collections, json, os, queue, subprocess, sys, threading, time
+import array, collections, json, os, queue, subprocess, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 E = os.environ.get
@@ -24,10 +28,12 @@ BACKLOG_S = float(E('HATCH_BACKLOG_S', '6'))
 MP3_KBPS = E('HATCH_MP3_KBPS', '128')
 AF = E('HATCH_AF', 'pan=mono|c0=0.5*c0+0.5*c1,highpass=f=150,volume=6dB,alimiter=limit=0.89:level=false,aresample=48000')
 LIBRESPOT = E('LIBRESPOT', 'librespot')
+SYNC_VOLUME = E('HATCH_SYNC_VOLUME', '1') == '1'
 RATE, CH = 44100, 2
-BPS = RATE * CH * 2                      # bytes per second of S16 stereo
+SAMPLE = 4 if SYNC_VOLUME else 2         # F32 (volume undone here) or S16
+BPS = RATE * CH * SAMPLE                 # bytes per second
 TICK = 0.02
-FRAME = CH * 2
+FRAME = CH * SAMPLE
 
 def log(*a): print(time.strftime('%H:%M:%S'), *a, flush=True)
 
@@ -47,7 +53,7 @@ def event_hook():
     return dst
 
 def librespot_cmd():
-    c = [LIBRESPOT, '--name', NAME, '--device-type', 'speaker', '--backend', 'pipe', '--format', 'S16',
+    c = [LIBRESPOT, '--name', NAME, '--device-type', 'speaker', '--backend', 'pipe', '--format', 'F32' if SYNC_VOLUME else 'S16',
          '--bitrate', E('SPOTIFY_BITRATE', '320'), '--initial-volume', E('SPOTIFY_INITIAL_VOLUME', '100'), '--volume-ctrl', E('SPOTIFY_VOLUME_CTRL', 'linear'),
          '--enable-volume-normalisation', '--system-cache', os.path.join(STATE, 'system'),
          '--onevent', E('SPOTIFY_ONEVENT') or event_hook()]
@@ -77,6 +83,27 @@ def muted():
     except (OSError, ValueError): pass
     return _mute['explicit']
 
+_vol = {'mtime': 0, 'gain': 1.0}
+def unvolume_gain():
+    """1 / librespot's linear software volume (volume.json, written by spotify_event.py); 0 = muted."""
+    p = os.path.join(STATE, 'volume.json')
+    try:
+        m = os.stat(p).st_mtime
+        if m != _vol['mtime']:
+            _vol['mtime'] = m; v = int(json.load(open(p)).get('volume', 65535))
+            _vol['gain'] = 0.0 if v <= 0 else min(65535 / v, 1000.0)
+            log('spotify volume %d%%: bridge gain x%.2f' % (round(v * 100 / 65535), _vol['gain']))
+    except (OSError, ValueError, TypeError): pass
+    return _vol['gain']
+
+def unvolume(out):
+    if not SYNC_VOLUME: return out
+    g = unvolume_gain()
+    if g == 1.0: return out
+    if g == 0.0: return bytes(len(out))
+    a = array.array('f'); a.frombytes(out)
+    return array.array('f', [x * g for x in a]).tobytes()
+
 def broadcast(chunk):
     global ring_bytes
     with lock:
@@ -93,9 +120,12 @@ def pump():
         log('starting librespot as', repr(NAME))
         p = subprocess.Popen(librespot_cmd(), stdout=subprocess.PIPE, bufsize=0)
         fd = p.stdout.fileno(); os.set_blocking(fd, False)
-        try:
-            import fcntl; fcntl.fcntl(fd, 1031, 1 << 20)         # F_SETPIPE_SZ: ~6 s of slack for librespot
-        except (OSError, ImportError): pass
+        # Pipe slack: with the volume undone here the pipe stays at its default ~0.2 s, so a slider move and the
+        # matching gain change line up; without it, ~6 s of slack for librespot.
+        if not SYNC_VOLUME:
+            try:
+                import fcntl; fcntl.fcntl(fd, 1031, 1 << 20)     # F_SETPIPE_SZ
+            except (OSError, ImportError): pass
         status.update(librespot=True, since=time.time())
         buf = bytearray(); t0 = time.monotonic(); sent = 0
         while p.poll() is None:
@@ -111,14 +141,14 @@ def pump():
                     buf += b
             except BlockingIOError: pass
             take = min(len(buf) // FRAME * FRAME, due)            # whole frames only, or the channels swap
-            out = bytes(buf[:take]); del buf[:take]
+            out = unvolume(bytes(buf[:take])); del buf[:take]
             if take < due: out += bytes(due - take)               # paused / buffering: silence
             if muted(): out = bytes(len(out))
             broadcast(out); sent += due
         status.update(librespot=False); log('librespot exited with', p.returncode, '- restarting in 3 s'); time.sleep(3)
 
 def encoder():
-    return subprocess.Popen(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-f', 's16le', '-ar', str(RATE), '-ac', str(CH),
+    return subprocess.Popen(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-f', 'f32le' if SYNC_VOLUME else 's16le', '-ar', str(RATE), '-ac', str(CH),
                              '-i', 'pipe:0', '-af', AF, '-ar', '48000', '-ac', '1', '-c:a', 'libmp3lame', '-b:a', MP3_KBPS + 'k',
                              '-write_xing', '0', '-id3v2_version', '0', '-f', 'mp3', 'pipe:1'],
                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, bufsize=0)
