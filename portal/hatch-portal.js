@@ -25,9 +25,13 @@
  *     use role="alert". Phone width: 40 px touch targets, song grid never overflows, toast clears the preview player.
  *   - Removed dead code (unused song/light matching, cues.json fetch, input_select song helper); README lost the stale
  *     media_base_url section.
+ * 2.4.0
+ *   - Library: a Spotify category when HA lists Spotify playlists (sensor.hatch_spotify_playlists, playlists whose name
+ *     starts with "Hatch"). ▶ picks one in input_select.nursery_hatch_spotify_pick; HA's automation applies the night,
+ *     sleep and Grandparents guards and starts it on the Hatch through Spotify Connect.
  */
 
-const VERSION = '2.3.0';
+const VERSION = '2.4.0';
 
 // ---------- defaults: every value here can be overridden from panel_custom `config:` (see README "Configuration") ----------
 const DEFAULTS = {
@@ -51,6 +55,8 @@ const DEFAULTS = {
     portalSet: 'script.hatch_portal_set',                   // data: {path, field, value}; answers {ok, message}
     portalReset: 'script.hatch_portal_reset',               // data: {path}; answers {ok, message}
     overridesSensor: 'sensor.hatch_overrides',              // optional: HA mirrors overrides.json here (attribute "items")
+    spotifyPlaylists: 'sensor.hatch_spotify_playlists',     // v2.4: attribute playlists [{name, uri, tracks}] (runtime/spotify)
+    spotifyPick: 'input_select.nursery_hatch_spotify_pick', // v2.4: selecting a playlist name starts it on the Hatch
   },
   scenes: [                                                 // HA scripts shown as big buttons on the Now tab
     { entity: 'script.hatch_scene_cleanup', label: 'Clean Up', icon: 'sparkle' },
@@ -121,6 +127,7 @@ const CATS = [
   { id: 'chipmunks', label: 'Chipmunks' },
   { id: 'extras', label: 'More', subs: [['silly', 'Silly lines'], ['tags', 'Song tags'], ['dubs', 'Dubs'], ['scenes', 'Scene clips']] },
   { id: 'toots', label: 'Toots' },
+  { id: 'spotify', label: 'Spotify' },                     // v2.4: shown only when HA lists Spotify playlists
 ];
 const SUB_LABEL = { 'kk-duet': 'Two voices', 'kk-call': 'Call & answer', princess: 'Princess', riddles: 'Riddle',
   letter: 'Letter', blend: 'Word', rhyme: 'Rhyme', silly: 'Silly', tags: 'Song tag', dubs: 'Dub', scenes: 'Scene', other: '' };
@@ -832,6 +839,7 @@ class HatchPortal extends HTMLElement {
     // Now playing
     this._bind(['speaker', 'sdPlaying', 'sound', 'cardPlay', 'nowPlaying'], () => this._renderNow());
     this._bind(['speaker', 'sdPlaying', 'sound', 'cardPlay', 'nowPlaying'], () => this._syncHatchButtons());
+    if (this._has('spotifyPlaylists')) this._bind('spotifyPlaylists', () => { if (this._lib) this._renderLibrary(); });
     if (this._has('speaker')) this._bind('speaker', () => {
       const s = this._st('speaker'), el = this.$('vol');
       const v = s?.attributes.volume_level;
@@ -1242,8 +1250,12 @@ class HatchPortal extends HTMLElement {
     const words = q.split(/\s+/).filter(Boolean);
     const match = (it) => words.every((w) => it.search.includes(w));
     const pool = lib.items.filter(match);
-    const count = (c) => (c === 'all' ? pool.length : pool.filter((i) => i.cat === c).length);
-    cats.innerHTML = CATS.map((c) => `<button class="chip${c.id === this._cat ? ' sel' : ''}" aria-pressed="${c.id === this._cat}" data-act="cat" data-v="${c.id}">${c.label}<span class="n">${count(c.id)}</span></button>`).join('');
+    const lists = this._spotifyLists();
+    const count = (c) => (c === 'spotify' ? lists.filter((p) => words.every((w) => p.name.toLowerCase().includes(w))).length
+      : c === 'all' ? pool.length : pool.filter((i) => i.cat === c).length);
+    const CS = CATS.filter((c) => c.id !== 'spotify' || this._has('spotifyPlaylists'));
+    if (!CS.some((c) => c.id === this._cat)) this._cat = 'all';
+    cats.innerHTML = CS.map((c) => `<button class="chip${c.id === this._cat ? ' sel' : ''}" aria-pressed="${c.id === this._cat}" data-act="cat" data-v="${c.id}">${c.label}<span class="n">${count(c.id)}</span></button>`).join('');
     const cat = CATS.find((c) => c.id === this._cat) || CATS[0];
     subs.hidden = !cat.subs;
     if (cat.subs) subs.innerHTML = [[null, 'All'], ...cat.subs].map(([v, l]) => `<button class="chip${v === this._sub ? ' sel' : ''}" aria-pressed="${v === this._sub}" data-act="sub" data-v="${v ?? ''}">${l}</button>`).join('');
@@ -1253,6 +1265,15 @@ class HatchPortal extends HTMLElement {
     const night = !!this._night;
     const g = night ? ' disabled' : '';
     let h = '';
+    if (cat.id === 'spotify') {
+      const shown = lists.filter((p) => words.every((w) => p.name.toLowerCase().includes(w)));
+      h += `<div class="legend"><span>${svg('play')}Play on Hatch through Spotify</span></div>`;
+      h += shown.length ? `<div class="list">${shown.map((p) => `<div class="item">
+        <button class="hb" data-act="spotify-play" data-v="${esc(p.name)}" data-guard="audio"${g} aria-label="Play ${esc(p.name)} on the Hatch" title="Play on the Hatch">${svg('play')}</button>
+        <div class="meta"><div class="t">${esc(p.name)}</div><div class="s">${p.tracks ? `${+p.tracks} tracks` : ''}</div></div></div>`).join('')}</div>`
+        : `<div class="empty">${lists.length ? 'Nothing matches.' : 'No Spotify playlists yet. In the Spotify app, make a playlist whose name starts with “Hatch”; it shows up here within a few minutes.'}</div>`;
+      out.innerHTML = h; return;
+    }
     if (lib.errors?.length) h += `<div class="note row2"><span class="grow">Not available: ${lib.errors.map(esc).join(', ')}. Ask HA to mirror it under ${esc(this._cfg.base)}/.</span><button class="btn small" data-act="lib-reload">Reload</button></div>`;
     if (cat.id === 'toots' && this._has('toot')) h += `<div class="card" style="padding:12px"><div class="row2"><div class="grow muted">Toot! stops what's playing, toots, then carries on.</div><button class="btn primary" data-act="toot" data-guard="audio"${g}>${svg('cloud')}Toot!</button></div></div>`;
     const songs = items.filter((i) => i.cat === 'songs'), rest = items.filter((i) => i.cat !== 'songs');
@@ -1275,6 +1296,12 @@ class HatchPortal extends HTMLElement {
     if (!songs.length && !rest.length) h += `<div class="empty">${lib.items.length ? 'Nothing matches.' : `The library is empty.${lib.errors?.length ? '' : ' <button class="btn small" data-act="lib-reload">Reload</button>'}`}</div>`;
     out.innerHTML = h;
     this._syncHatchButtons();
+  }
+
+  // v2.4: Spotify playlists HA lists for the Hatch ([{name, uri, tracks}]; empty when the helper is missing).
+  _spotifyLists() {
+    const p = this._st('spotifyPlaylists')?.attributes?.playlists;
+    return Array.isArray(p) ? p.filter((x) => x && typeof x.name === 'string' && x.name) : [];
   }
 
   // --- v2.2.2 library row buttons: main = play on the Hatch (stop while that item plays there), small = phone preview ---
@@ -1461,6 +1488,12 @@ class HatchPortal extends HTMLElement {
       case 'card-sync': if (!this._guardBlocked()) this._call('button', 'press', { entity_id: this._ids.cardSync }, 'Card sync started').catch(() => {}); break;
       case 'card-sync-stop': this._call('button', 'press', { entity_id: this._ids.cardSyncStop }, 'Stopping card sync').catch(() => {}); break;
       case 'cat': this._cat = el.dataset.v; this._sub = null; this._renderLibrary(); break;
+      case 'spotify-play':
+        if (this._guardBlocked()) break;
+        if (!this._has('spotifyPick')) { this._toast(`${this._helpers.spotifyPick} not found`, true); break; }
+        this._call('input_select', 'select_option', { entity_id: this._ids.spotifyPick, option: el.dataset.v },
+          `Starting ${el.dataset.v} on the Hatch (Spotify)`).catch(() => {});
+        break;
       case 'sub': this._sub = el.dataset.v || null; this._renderLibrary(); break;
       case 'lib-reload': this._reloadLibrary(); break;
       case 'preview': this._preview(+el.dataset.i); break;

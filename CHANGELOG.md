@@ -28,6 +28,13 @@ Everything below has been on the device as release candidates rc5 to rc23 of `0.
 - Playtime show: previous/next track, princess playlist, resume after a power cut or move, reload between
   items, card-first with a round-trip freshness check before any stream fallback (never at night).
 - Hatch Studio 2.2.2 (`portal/`): card-first play on the Hatch, phone preview, overrides editor.
+- **Spotify on the Hatch** (`runtime/spotify/`): a Spotify Connect receiver ("Nursery Hatch" in the Spotify app)
+  and a bridge that serves it to the Hatch as a 48 kHz mono stream. With Home Assistant, an automation starts and
+  stops the Hatch under the household guards, the app's volume and the Hatch's volume stay in sync both ways, a
+  pause keeps the Hatch on Spotify and the end of an album ends story time; without Home Assistant, the bridge drives
+  the Hatch itself over ESPHome's API. Explicit tracks play as silence.
+- Hatch Studio 2.4.0: a Spotify category in the library lists the "Hatch…" playlists Home Assistant finds and plays
+  them on the Hatch.
 - Hatch Studio 2.3.0: configurable through the panel `config` (entity prefix, content path, helper and script
   ids, scenes, night entities, scene hours, toots), so it installs on another Home Assistant without editing
   the file; slimmer Now tab (display controls live on the Display tab); dead code removed; keyboard focus,

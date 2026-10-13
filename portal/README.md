@@ -1,7 +1,7 @@
 # Hatch Studio (Home Assistant panel)
 
 A sidebar page in Home Assistant for managing a Hatch Rest 2nd gen running ESPHome (by default the node
-`nursery-hatch`). It's a single file, `hatch-portal.js`, version **2.3.0**. There is no build step and nothing is
+`nursery-hatch`). It's a single file, `hatch-portal.js`, version **2.4.0**. There is no build step and nothing is
 loaded from the internet. It is a plain Web Component (`<hatch-portal>`) that uses HA's `panel_custom` interface
 (`hass`, `narrow`, `route`, `panel`) and your HA theme colours, so it works in light and dark themes. It's
 designed for a phone (360 px and up).
@@ -82,7 +82,7 @@ panel_custom:
     sidebar_title: Hatch
     sidebar_icon: mdi:weather-night
     url_path: hatch
-    module_url: /local/hatch/portal/hatch-portal.js?v=2.3.0
+    module_url: /local/hatch/portal/hatch-portal.js?v=2.4.0
 ```
 
 ### Cache-busting
@@ -104,7 +104,7 @@ panel_custom:
     sidebar_title: Hatch
     sidebar_icon: mdi:weather-night
     url_path: hatch
-    module_url: /local/hatch/portal/hatch-portal.js?v=2.3.0
+    module_url: /local/hatch/portal/hatch-portal.js?v=2.4.0
     config:
       prefix: nursery_hatch_          # ESPHome object_id prefix (see the entity table)
       base: /local/hatch              # same-origin root of themes/, show/, sfx/, card/, overrides.json
@@ -182,6 +182,8 @@ waits for them.
 | `sleep` | `input_boolean.nursery_sleep_mode` | read only | Night mode (via `night_entities`) |
 | `nowPlaying` | `input_text.nursery_hatch_now_playing` | read only: `"<file>|<start ts>"` | Which library item shows ■; Now title fallback |
 | `overridesSensor` | `sensor.hatch_overrides` | read only: attribute `items` | Overrides source when present |
+| `spotifyPlaylists` | `sensor.hatch_spotify_playlists` | read only: attribute `playlists` = `[{name, uri, tracks}]` | Library → Spotify (2.4) |
+| `spotifyPick` | `input_select.nursery_hatch_spotify_pick` | `input_select.select_option` with a playlist name | ▶ on a Spotify playlist (2.4); HA applies the guards |
 | scenes | `script.hatch_scene_cleanup`, `script.hatch_scene_dressed` | `{}` | Scene buttons |
 
 If `script.hatch_stop` is missing, Stop falls back to three calls: `media_player.media_stop`, Sound = Off and
