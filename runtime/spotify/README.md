@@ -20,6 +20,9 @@ phone (Spotify app) --Spotify Connect--> librespot --PCM--> spotify_bridge.py --
   player event to a Home Assistant webhook.
 - **Kid-safe:** tracks Spotify marks explicit play as silence (`HATCH_BLOCK_EXPLICIT=1`, the default), and Home
   Assistant can tell the parent. The Spotify account's own explicit-content filter is worth turning on too.
+- **Album end = story end:** librespot runs with autoplay off (`SPOTIFY_AUTOPLAY`), so playback stops when the
+  album or queue ends; Home Assistant then stops the Hatch's stream and brings back the sound loop. A pause keeps
+  the Hatch on Spotify.
 - **Caching:** librespot keeps its own encrypted playback cache (`SPOTIFY_CACHE_LIMIT`, default 20G), so
   replays come from local disk instead of the internet. Spotify has no API for downloading tracks to other
   devices, and this project does not save Spotify audio as files or put it on the SD card. Music you own as files

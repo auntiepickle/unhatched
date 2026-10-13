@@ -53,6 +53,9 @@ def librespot_cmd():
          '--onevent', E('SPOTIFY_ONEVENT') or event_hook()]
     if E('SPOTIFY_CACHE_LIMIT', '20G') == '0': c += ['--disable-audio-cache']
     else: c += ['--cache', CACHE, '--cache-size-limit', E('SPOTIFY_CACHE_LIMIT', '20G')]
+    # Autoplay off: when an album or queue ends, playback ends (Home Assistant ends story time on that), instead of
+    # Spotify carrying on with "similar" content. SPOTIFY_AUTOPLAY=client follows the app's own setting.
+    if E('SPOTIFY_AUTOPLAY', 'off') in ('on', 'off'): c += ['--autoplay', E('SPOTIFY_AUTOPLAY', 'off')]
     if E('SPOTIFY_ZEROCONF_PORT'): c += ['--zeroconf-port', E('SPOTIFY_ZEROCONF_PORT')]
     # Advertise only the LAN address: with host networking, librespot may otherwise announce a Docker bridge
     # address (e.g. 192.168.16.1) that phones cannot reach.
