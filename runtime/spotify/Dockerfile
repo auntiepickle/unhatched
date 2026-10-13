@@ -11,6 +11,6 @@ FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg python3 ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=build /usr/local/cargo/bin/librespot /usr/local/bin/librespot
-COPY spotify_bridge.py spotify_event.py /app/
+COPY --chmod=755 spotify_bridge.py spotify_event.py /app/
 USER 1000:1000
 ENTRYPOINT ["python3", "-u", "/app/spotify_bridge.py"]

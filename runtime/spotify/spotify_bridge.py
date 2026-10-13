@@ -37,11 +37,20 @@ ring = collections.deque()                # recent chunks for a new listener
 ring_bytes = 0
 status = {'librespot': False, 'since': None}
 
+def event_hook():
+    """librespot runs --onevent directly, so the hook must be executable: keep an executable copy in the state dir
+    (the image's copy may lack the exec bit, and the container runs as an unprivileged user)."""
+    import shutil
+    src = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'spotify_event.py')
+    dst = os.path.join(STATE, 'spotify_event.py')
+    shutil.copyfile(src, dst); os.chmod(dst, 0o755)
+    return dst
+
 def librespot_cmd():
     c = [LIBRESPOT, '--name', NAME, '--device-type', 'speaker', '--backend', 'pipe', '--format', 'S16',
          '--bitrate', E('SPOTIFY_BITRATE', '320'), '--initial-volume', E('SPOTIFY_INITIAL_VOLUME', '60'),
          '--enable-volume-normalisation', '--system-cache', os.path.join(STATE, 'system'),
-         '--onevent', E('SPOTIFY_ONEVENT', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'spotify_event.py'))]
+         '--onevent', E('SPOTIFY_ONEVENT') or event_hook()]
     if E('SPOTIFY_CACHE_LIMIT', '20G') == '0': c += ['--disable-audio-cache']
     else: c += ['--cache', CACHE, '--cache-size-limit', E('SPOTIFY_CACHE_LIMIT', '20G')]
     if E('SPOTIFY_ZEROCONF_PORT'): c += ['--zeroconf-port', E('SPOTIFY_ZEROCONF_PORT')]
