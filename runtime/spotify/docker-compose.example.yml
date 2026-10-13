@@ -14,6 +14,7 @@ services:
       SPOTIFY_CACHE_LIMIT: 20G                # librespot's own (encrypted) playback cache; replays skip the internet
       HATCH_STREAM_PORT: "8097"               # the Hatch plays http://<this host>:8097/spotify.mp3
       SPOTIFY_ZEROCONF_PORT: "8093"           # fixed, so a firewall rule can allow it
+      SPOTIFY_ZEROCONF_INTERFACE: 192.168.1.10   # this host's LAN IP: advertise only that, not Docker's bridges
       HATCH_BLOCK_EXPLICIT: "1"               # tracks Spotify marks explicit play as silence
       HATCH_HA_URL: http://127.0.0.1:8123     # Home Assistant, for the event webhook
     env_file: ./secrets.env                   # HATCH_SPOTIFY_WEBHOOK=<webhook id> (keep out of git)

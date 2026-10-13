@@ -45,6 +45,10 @@ def librespot_cmd():
     if E('SPOTIFY_CACHE_LIMIT', '20G') == '0': c += ['--disable-audio-cache']
     else: c += ['--cache', CACHE, '--cache-size-limit', E('SPOTIFY_CACHE_LIMIT', '20G')]
     if E('SPOTIFY_ZEROCONF_PORT'): c += ['--zeroconf-port', E('SPOTIFY_ZEROCONF_PORT')]
+    # Advertise only the LAN address: with host networking, librespot may otherwise announce a Docker bridge
+    # address (e.g. 192.168.16.1) that phones cannot reach.
+    if E('SPOTIFY_ZEROCONF_INTERFACE'): c += ['--zeroconf-interface', E('SPOTIFY_ZEROCONF_INTERFACE')]
+    c += E('SPOTIFY_EXTRA_ARGS', '').split()
     return c
 
 _mute = {'mtime': 0, 'explicit': False}

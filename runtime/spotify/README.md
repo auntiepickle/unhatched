@@ -34,6 +34,10 @@ mkdir -p state cache && docker compose up -d --build   # the first build compile
 curl -s localhost:8097/status
 ```
 
+Set `SPOTIFY_ZEROCONF_INTERFACE` to the host's LAN address. Without it librespot can advertise a Docker
+bridge address that phones cannot reach, and the device shows up but fails to connect. Check with
+`avahi-browse -rpt _spotify-connect._tcp` from another machine.
+
 Host networking is required: the Spotify app finds the device with mDNS on the LAN, and the Hatch fetches the
 stream from this host. If the host has a firewall, allow UDP 5353 (mDNS), TCP 8093 (Spotify Connect) and TCP 8097
 (the stream) from the LAN.
