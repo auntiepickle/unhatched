@@ -8,7 +8,9 @@ plays (never 44.1 kHz, which this hardware plays at half speed):
   GET /spotify.mp3   the live stream. A new listener first gets the last few seconds (HATCH_BACKLOG_S), so the
                      Hatch starts with a full buffer on a weak link; gaps (pause, buffering) are sent as silence so
                      the connection never starves. Home Assistant starts and stops the Hatch (see README).
-  GET /status        JSON: librespot running, listeners, current track, last player event, control mode.
+  GET /status        JSON: librespot running, listeners, current track, last player event, control mode, and
+                     lag_s: how far the furthest-behind listener trails librespot (its starting backlog plus what is
+                     queued for it), so a controller can let the Hatch finish a story's last seconds before stopping it.
   POST /event        from spotify_event.py (localhost only): drives the Hatch in direct mode.
 
 Who starts and stops the Hatch:
@@ -48,6 +50,7 @@ def log(*a): print(time.strftime('%H:%M:%S'), *a, flush=True)
 
 lock = threading.Lock()
 listeners = set()                         # one queue per connected client
+lag_base = {}                             # queue -> seconds of backlog it started with
 ring = collections.deque()                # recent chunks for a new listener
 ring_bytes = 0
 status = {'librespot': False, 'since': None}
@@ -120,7 +123,7 @@ def broadcast(chunk):
         while ring_bytes > BACKLOG_S * BPS: ring_bytes -= len(ring.popleft())
         for q in list(listeners):
             try: q.put_nowait(chunk)
-            except queue.Full: listeners.discard(q); end_listener(q)   # LISTENER_SLACK_S behind: gone
+            except queue.Full: listeners.discard(q); lag_base.pop(q, None); end_listener(q)   # LISTENER_SLACK_S behind: gone
 
 def end_listener(q):
     """Tell a listener's feeder to finish, without ever blocking: this runs under `lock`, and a blocking put on a
@@ -194,15 +197,18 @@ class H(BaseHTTPRequestHandler):
     def do_GET(self):
         path = self.path.split('?')[0]
         if path == '/status':
-            with lock: n = len(listeners)
+            with lock:
+                n = len(listeners)
+                lags = [lag_base.get(q, 0.0) + q.qsize() * TICK for q in listeners]
             b = json.dumps({'librespot': status['librespot'], 'listeners': n, 'name': NAME, 'control': CONTROL,
+                            'lag_s': round(max(lags), 1) if lags else 0.0,
                             'track': read_json('track.json'), 'player': read_json('player.json'),
                             'explicit_muted': BLOCK_EXPLICIT and _mute['explicit']}).encode()
             self.send_response(200); self.send_header('Content-Type', 'application/json'); self.send_header('Content-Length', str(len(b)))
             self.end_headers(); self.wfile.write(b); return
         if path != '/spotify.mp3': self.send_error(404); return
         q = queue.Queue(maxsize=int(LISTENER_SLACK_S / TICK))
-        with lock: backlog = list(ring); listeners.add(q)
+        with lock: backlog = list(ring); listeners.add(q); lag_base[q] = sum(map(len, backlog)) / BPS
         ff = encoder(); log('listener', self.client_address[0], 'connected')
         def feed():
             try:
@@ -225,7 +231,7 @@ class H(BaseHTTPRequestHandler):
                 self.wfile.write(d)
         except (BrokenPipeError, ConnectionResetError, OSError): pass
         finally:
-            with lock: listeners.discard(q)
+            with lock: listeners.discard(q); lag_base.pop(q, None)
             try: q.put_nowait(None)
             except queue.Full: pass
             ff.kill(); ff.wait(); log('listener', self.client_address[0], 'gone')
