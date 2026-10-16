@@ -39,6 +39,9 @@ RATE, CH = 44100, 2
 SAMPLE = 4 if SYNC_VOLUME else 2         # F32 (volume undone here) or S16
 BPS = RATE * CH * SAMPLE                 # bytes per second
 TICK = 0.02
+# How far a listener may fall behind before it is dropped. A Hatch on weak Wi-Fi can stall for many seconds; while it
+# does, its audio queues here and goes out in a burst when the link recovers, refilling the Hatch's buffer.
+LISTENER_SLACK_S = float(E('HATCH_LISTENER_SLACK_S', '60'))
 FRAME = CH * SAMPLE
 
 def log(*a): print(time.strftime('%H:%M:%S'), *a, flush=True)
@@ -117,7 +120,15 @@ def broadcast(chunk):
         while ring_bytes > BACKLOG_S * BPS: ring_bytes -= len(ring.popleft())
         for q in list(listeners):
             try: q.put_nowait(chunk)
-            except queue.Full: listeners.discard(q); q.put(None)   # a listener 10 s behind is gone; end it
+            except queue.Full: listeners.discard(q); end_listener(q)   # LISTENER_SLACK_S behind: gone
+
+def end_listener(q):
+    """Tell a listener's feeder to finish, without ever blocking: this runs under `lock`, and a blocking put on a
+    full queue froze the whole bridge (every stream and /status) until the socket broke (2026-10-15, ~25 s)."""
+    try: q.get_nowait()
+    except queue.Empty: pass
+    try: q.put_nowait(None)
+    except queue.Full: pass
 
 def pump():
     """Run librespot forever; consume its PCM at real-time pace, silence when it has nothing."""
@@ -190,7 +201,7 @@ class H(BaseHTTPRequestHandler):
             self.send_response(200); self.send_header('Content-Type', 'application/json'); self.send_header('Content-Length', str(len(b)))
             self.end_headers(); self.wfile.write(b); return
         if path != '/spotify.mp3': self.send_error(404); return
-        q = queue.Queue(maxsize=int(10 / TICK))
+        q = queue.Queue(maxsize=int(LISTENER_SLACK_S / TICK))
         with lock: backlog = list(ring); listeners.add(q)
         ff = encoder(); log('listener', self.client_address[0], 'connected')
         def feed():
