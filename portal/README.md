@@ -1,7 +1,7 @@
 # Hatch Studio (Home Assistant panel)
 
 A sidebar page in Home Assistant for managing a Hatch Rest 2nd gen running ESPHome (by default the node
-`nursery-hatch`). It's a single file, `hatch-portal.js`, version **2.4.0**. There is no build step and nothing is
+`nursery-hatch`). It's a single file, `hatch-portal.js`, version **2.4.1**. There is no build step and nothing is
 loaded from the internet. It is a plain Web Component (`<hatch-portal>`) that uses HA's `panel_custom` interface
 (`hass`, `narrow`, `route`, `panel`) and your HA theme colours, so it works in light and dark themes. It's
 designed for a phone (360 px and up).
@@ -82,7 +82,7 @@ panel_custom:
     sidebar_title: Hatch
     sidebar_icon: mdi:weather-night
     url_path: hatch
-    module_url: /local/hatch/portal/hatch-portal.js?v=2.4.0
+    module_url: /local/hatch/portal/hatch-portal.js?v=2.4.1
 ```
 
 ### Cache-busting
@@ -104,7 +104,7 @@ panel_custom:
     sidebar_title: Hatch
     sidebar_icon: mdi:weather-night
     url_path: hatch
-    module_url: /local/hatch/portal/hatch-portal.js?v=2.4.0
+    module_url: /local/hatch/portal/hatch-portal.js?v=2.4.1
     config:
       prefix: nursery_hatch_          # ESPHome object_id prefix (see the entity table)
       base: /local/hatch              # same-origin root of themes/, show/, sfx/, card/, overrides.json

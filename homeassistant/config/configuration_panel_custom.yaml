@@ -4,7 +4,7 @@ panel_custom:
     sidebar_title: Hatch
     sidebar_icon: mdi:weather-night
     url_path: hatch
-    module_url: /local/hatch/portal/hatch-portal.js?v=2.4.0   # bump with VERSION on every deploy; panel_custom needs an HA restart
+    module_url: /local/hatch/portal/hatch-portal.js?v=2.4.1   # bump with VERSION on every deploy; panel_custom needs an HA restart
     # Optional (2.3.0+): all keys have defaults that match this repository's entity names. See portal/README.md.
     # config:
     #   prefix: nursery_hatch_        # <domain>.<prefix><suffix> of your ESPHome entities

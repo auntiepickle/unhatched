@@ -29,9 +29,14 @@
  *   - Library: a Spotify category when HA lists Spotify playlists (sensor.hatch_spotify_playlists, playlists whose name
  *     starts with "Hatch"). ▶ picks one in input_select.nursery_hatch_spotify_pick; HA's automation applies the night,
  *     sleep and Grandparents guards and starts it on the Hatch through Spotify Connect.
+ * 2.4.1
+ *   - "Now playing" and the library's playing state come from the Hatch's own Now Playing sensor (firmware rc23+:
+ *     "card|<path>|<offset>|<tag>", "loop|<sound>", "stream|<state>", "idle") when it exists. card_play requests now
+ *     carry "#tag" (rc23), which 2.4.0 didn't strip, so card items no longer showed as playing. Spotify streams show
+ *     HA's "Spotify: <track>" text.
  */
 
-const VERSION = '2.4.0';
+const VERSION = '2.4.1';
 
 // ---------- defaults: every value here can be overridden from panel_custom `config:` (see README "Configuration") ----------
 const DEFAULTS = {
@@ -80,6 +85,7 @@ const ENTITIES = {
   displayMessage: ['text', 'display_message'],
   displayArt: ['text', 'display_art'],
   cardPlay: ['text', 'card_play'],
+  hatchNow: [['sensor', 'text_sensor'], 'now_playing'],   // firmware rc23+: what the Hatch itself is playing
   beatSensitivity: ['number', 'beat_sensitivity'],
   beatDecay: ['number', 'beat_decay'],
   reactiveDepth: ['number', 'reactive_depth'],
@@ -175,8 +181,20 @@ const toCardPath = (p) => p.replace(/\.(flac|mp3|wav)$/i, '.wav');
 const rgb255 = (rgb) => rgb.map((v) => Math.round(clamp(v, 0, 1) * 255));   // manifest 0..1 -> HA 0..255
 const rgbCss = (rgb) => `rgb(${rgb255(rgb).join(',')})`;
 const swatchCss = (p) => (p.white ? WARM_SWATCH : rgbCss(p.rgb));           // palette entry -> CSS background
-// text.card_play holds the last card request "<path>[@<pos>]" or STOP; '' when nothing (or unavailable).
-const cardPathOf = (cp) => (usable(cp) && cp.state && cp.state !== 'STOP' ? cp.state.split('@')[0] : '');
+// text.card_play holds the last card request "<path>[@<pos>][#tag]" or "STOP[#tag]"; '' when nothing (or unavailable).
+const cardPathOf = (cp) => {
+  const v = usable(cp) && cp.state ? cp.state.split('#')[0].split('@')[0] : '';
+  return v && v !== 'STOP' ? v : '';
+};
+// The Hatch's own Now Playing sensor (rc23+): {kind: card|loop|stream|idle, path, sound, state}; null if absent.
+const deviceNow = (st) => {
+  if (!usable(st) || !st.state || st.state === 'unknown') return null;
+  const [kind, a = '', b = ''] = st.state.split('|');
+  if (kind === 'card') return { kind, path: a, offset: +b || 0 };
+  if (kind === 'loop') return { kind, sound: a };
+  if (kind === 'stream') return { kind, state: a.toLowerCase() };
+  return kind === 'idle' ? { kind } : null;
+};
 const setSel = (el, on) => { el.classList.toggle('sel', !!on); el.setAttribute('aria-pressed', String(!!on)); };
 // Effective song look / show membership after overrides.json.
 const isWhite = (c) => !!c && !Array.isArray(c) && c.white === true;
@@ -837,8 +855,8 @@ class HatchPortal extends HTMLElement {
     });
 
     // Now playing
-    this._bind(['speaker', 'sdPlaying', 'sound', 'cardPlay', 'nowPlaying'], () => this._renderNow());
-    this._bind(['speaker', 'sdPlaying', 'sound', 'cardPlay', 'nowPlaying'], () => this._syncHatchButtons());
+    this._bind(['speaker', 'sdPlaying', 'sound', 'cardPlay', 'nowPlaying', 'hatchNow'], () => this._renderNow());
+    this._bind(['speaker', 'sdPlaying', 'sound', 'cardPlay', 'nowPlaying', 'hatchNow'], () => this._syncHatchButtons());
     if (this._has('spotifyPlaylists')) this._bind('spotifyPlaylists', () => { if (this._lib) this._renderLibrary(); });
     if (this._has('speaker')) this._bind('speaker', () => {
       const s = this._st('speaker'), el = this.$('vol');
@@ -962,10 +980,25 @@ class HatchPortal extends HTMLElement {
     const np = this._st('nowPlaying');
     return usable(np) && np.state ? np.state.split('|')[0] : '';
   }
+  _spotifyNow() {       // HA writes "Spotify: <track>, <artists>" to now_playing while Spotify plays on the Hatch
+    const f = this._nowPlayingFile();
+    return f.startsWith('Spotify:') ? f.slice(8).trim() : '';
+  }
 
   _renderNow() {
     const mp = this._st('speaker'), sd = this._st('sdPlaying'), snd = this._st('sound'), cp = this._st('cardPlay');
+    const dev = deviceNow(this._st('hatchNow'));
     let t = 'Quiet', s = '';
+    if (dev && !(mp && !usable(mp))) {      // the device's own account wins (rc23+)
+      if (dev.kind === 'card') { t = this._titleForPath(dev.path) || 'Card library'; s = 'Playing from the card'; }
+      else if (dev.kind === 'loop') { t = dev.sound; s = 'Night sound, looping from the card'; }
+      else if (dev.kind === 'stream') {
+        const sp = this._spotifyNow();
+        t = sp || mp?.attributes?.media_title || this._titleForPath(this._nowPlayingFile()) || 'Audio from Home Assistant';
+        s = sp ? 'Spotify on the Hatch' : 'Streaming to the Hatch';
+      } else { s = 'Nothing playing'; }
+      this.$('now-t').textContent = t; this.$('now-s').textContent = s; return;
+    }
     const streaming = mp && (STREAMING.includes(mp.state) || mp.state === 'on');
     if (streaming) {
       const recent = this._lastSent && Date.now() - this._lastSent.at < 20 * 60 * 1000;
@@ -1319,6 +1352,12 @@ class HatchPortal extends HTMLElement {
   // "<file>|ts" (themes/x.flac, stories/..., or hatch_play_item's card path / stream file); card_play holds the last card
   // request and only counts while the card plays and no loop sound is selected (it keeps its value after the end).
   _hatchNow() {
+    const dev = deviceNow(this._st('hatchNow'));
+    if (dev) {                                   // rc23+: the device says exactly what plays
+      if (dev.kind === 'card') return new Set([dev.path]);
+      if (dev.kind === 'stream') { const f = this._nowPlayingFile(); return new Set(f && !f.startsWith('Spotify:') ? [f] : []); }
+      return null;
+    }
     const sd = isOn(this._st('sdPlaying')), mp = this._st('speaker');
     const streaming = !!mp && STREAMING.includes(mp.state);
     if (!sd && !streaming) return null;
