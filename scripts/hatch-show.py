@@ -276,7 +276,8 @@ class Show:
             if not started and time.time() - t0 > 15:          # stop the half-started stream so it can't collide with the next one
                 stop_it()
                 await asyncio.sleep(0.8); log('did not start'); return 'skip'
-            if os.path.exists(STOP): log('STOP file'); return 'stop'
+            if os.path.exists(STOP):                   # Playtime off: the item it started stops with it (2026-10-17:
+                log('STOP file'); stop_it(); await asyncio.sleep(0.3); return 'stop'   # Mulan played on after Stop)
             if started and time.time() - t0 > dur(p) - offset + 30:   # watchdog: the item should have ended by now
                 log('stuck past its length; stopping it and moving on')
                 stop_it()
