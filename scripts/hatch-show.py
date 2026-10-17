@@ -404,6 +404,8 @@ class Show:
             if saved['Reactive Smoothing'] is not None: self.c.number_command(self.E['Reactive Smoothing'].key, saved['Reactive Smoothing'])
             # Always end with no effect: a Beat/Audio Reactive left running would flash with the night sound.
             self.c.light_command(self.E['Light'].key, effect='None')
+            try: os.remove(NOW)                   # nothing of the show is current any more (/status reports null)
+            except OSError: pass
             await asyncio.sleep(0.5)
 
 async def main():

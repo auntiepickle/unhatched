@@ -70,9 +70,11 @@ class H(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == '/status':
             r = {'playtime': running(), 'song': None, 'item': None}
-            try:
+            try:   # the show writes NOW at every item start and removes it on exit, so while it runs NOW is current
                 now = json.load(open(sf('hatch-show.NOW')))
-                if r['playtime'] and time.time() - now.get('ts', 0) < 600: r['song'], r['item'] = now.get('song'), now.get('item')
+                if r['playtime']:
+                    r['song'], r['item'] = now.get('song'), now.get('item')
+                    r['item_age_s'] = round(time.time() - now.get('ts', time.time()))
             except (OSError, ValueError): pass
             return self.reply(200, r)
         self.reply(404, {'error': 'not found'})
