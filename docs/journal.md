@@ -121,3 +121,24 @@ It is a historical record, not documentation: for the current state read the [RE
   GPL-3.0-or-later, no device identifiers, HA configuration exported to `homeassistant/`, HACS plan.
 - 2026-10-10 14:47: rc22 flashed (rc21's #38 backstop + Home Assistant URLs from the `ha_url` secret). OTA in 9 s, clean
   reboot, idle. The two Moana tags re-rendered with original lines. Hatch Studio 2.3.0 queued for deploy at the next quiet moment.
+- 2026-10-11: Design review decisions D1-D4 accepted. rc23 flashed 20:48 (device-owned playback state: `Now Playing`,
+  `Card Ack` with request tags, `Echo`); Water restored after. The show follows `Card Ack`. Playtime control endpoints
+  moved to loopback; `.gitignore` inline-comment bug found (the conductor config had been tracked) and fixed.
+- 2026-10-12: Spotify on the Hatch, built and deployed the same evening: librespot "Nursery Hatch" + bridge
+  (`runtime/spotify/`), HA webhook automation, "Spotify at night" switch. Three fixes in the first hour: the receiver
+  advertised a Docker address, the event hook was not executable, and the default log volume curve was ~-24 dB.
+  Album end = story over; a pause never stops the Hatch (household decision); the app's slider drives the Hatch volume.
+- 2026-10-13: Direct mode (the bridge drives the Hatch without HA). HA's Spotify integration re-authenticated: HA starts
+  albums on the Hatch without a phone; two-way volume sync with the Hatch as the source of truth at session start;
+  "Hatch…" playlists as bedtime-story collections; Hatch Studio 2.4.0 (Spotify category) live.
+- 2026-10-15: A Wi-Fi stall exposed a blocking call under the bridge's lock: the whole bridge froze ~25 s, twice, and
+  ended a story. Fixed (non-blocking drop, 60 s slack, `lag_s` in `/status`), deployed on direct approval; HA added a
+  stream watchdog and a tail wait so a story's last seconds aren't cut.
+- 2026-10-16: Playlist changes (Peppa Pig) refresh the story picker within 3 minutes, deferred while a story runs;
+  stories start by track id, not position. Shuffle switch for stories (random picks, last 10 avoided).
+- 2026-10-17: "Playtime stopped but the song kept playing": the show returned on STOP without stopping the card item it
+  had started. Fixed, with `/status` now reporting the current item for the whole run. Hatch Studio 2.4.1 (now-playing
+  from the device's `Now Playing`; 2.4.0 didn't strip the rc23 `#tag`). HA audited the Nursery dashboard: Stop ends
+  everything, Playtime off has a card-STOP backstop, tiles relabelled. Shuffle stays random even after a pick (#39).
+- 2026-10-18: Handoff. Monitor and status helpers moved into `scripts/`; the monitor runs as a user service. Three
+  deploys (show files, Hatch Studio 2.4.1) still await approval on the HA host. Open work listed in HANDOFF.md.

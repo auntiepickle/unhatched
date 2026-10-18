@@ -125,3 +125,28 @@ Other build settings to re-check after an upgrade, because they work around ESPH
 - [notes/README.md](../notes/README.md): index of the reverse-engineering notes
 - [journal.md](journal.md): chronological log
 - [../HANDOFF.md](../HANDOFF.md): maintainer notes
+
+## Watching the device
+
+`scripts/hatch-status.py` prints a read-only snapshot (firmware build, media state, light, `Now Playing`, `Card Ack`,
+health sensors); `--idle` exits 0 only when nothing plays (use it as a gate before an OTA), `--logs 20` streams the
+device log for 20 s, `--echo` times an `Echo` round trip. `scripts/hatch-monitor.py` logs every watched state change,
+reboot, reconnect and warning, one line per event, and reconnects by itself. Run it as a user service:
+
+```ini
+# ~/.config/systemd/user/hatch-monitor.service
+[Unit]
+Description=Hatch Rest read-only monitor
+After=network-online.target
+[Service]
+ExecStart=/usr/bin/python3 -u %h/projects/hatch-rest-hack/scripts/hatch-monitor.py
+WorkingDirectory=%h/projects/hatch-rest-hack
+StandardOutput=append:%h/.local/share/hatch-monitor/monitor.log
+Restart=always
+RestartSec=10
+[Install]
+WantedBy=default.target
+```
+
+`systemctl --user enable --now hatch-monitor`. Both scripts read the API key from `secrets.yaml` and never print it;
+`HATCH_HOST` overrides the device address. The log is the first place to look when something happened overnight.

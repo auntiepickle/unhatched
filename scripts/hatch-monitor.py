@@ -1,0 +1,38 @@
+#!/usr/bin/env python3
+"""Read-only monitor of the Hatch over the ESPHome native API: logs state changes, warnings/errors, reboots and
+reconnects, one line per event, to stdout. Reads the API key from secrets.yaml (never prints it).
+Run it as a user service (see docs/development.md); HATCH_HOST overrides the address."""
+import asyncio, os, re, time
+from aioesphomeapi import APIClient
+HOST = os.environ.get('HATCH_HOST', '192.168.1.4')
+key = re.search(r'^api_encryption_key:\s*"?([^"\n]+)"?', open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'secrets.yaml')).read(), re.M).group(1)
+def p(*a): print(time.strftime('%F %T'), *a, flush=True)
+UP = [None, 0.0]                                    # last uptime reading, wall time
+WATCH = ('Card Sync Status', 'SD Sound Playing', 'Sound', 'Reset Reason', 'Card Play', 'Card Ack', 'Now Playing', 'Display')
+async def once():
+    c = APIClient(HOST, 6053, None, noise_psk=key); await c.connect(login=True); p('connected')
+    ents, _ = await c.list_entities_services(); names = {e.key: e.name for e in ents}; last = {}
+    def on(s):
+        n = names.get(s.key, '?'); v = getattr(s, 'state', None)
+        if 'MediaPlayer' in type(s).__name__: v = (s.state.name, round(getattr(s, 'volume', 0) or 0, 2)); n = 'media'
+        elif n == 'Uptime':                          # compare across reconnects too (a power-up drops the API)
+            now = time.time()
+            if UP[0] is not None and v + 120 < UP[0] + (now - UP[1]): p('REBOOTED / POWERED UP (uptime %.0f s)' % v)
+            UP[0], UP[1] = v, now; return
+        elif n == 'Loop Time':
+            if v and v > 200: p('loop stall', v, 'ms')
+            return
+        elif n not in WATCH: return
+        if last.get(n) != v: p(n, '=', v); last[n] = v
+    c.subscribe_states(on)
+    def lg(m):
+        t = re.sub(r'\x1b\[[0-9;]*m', '', m.message.decode(errors='ignore'))
+        if t.startswith(('[W]', '[E]')) or 'hatch_card' in t or 'hatch_sd' in t: p('log', t[:220])
+    c.subscribe_logs(lg, log_level=4)
+    while c._connection and c._connection.is_connected: await asyncio.sleep(2)
+    raise ConnectionError('dropped')
+async def main():
+    while True:
+        try: await once()
+        except Exception as e: p('disconnected:', repr(e)[:120]); await asyncio.sleep(5)
+asyncio.run(main())

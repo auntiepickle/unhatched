@@ -35,6 +35,12 @@ Everything below has been on the device as release candidates rc5 to rc23 of `0.
   the Hatch itself over ESPHome's API. Explicit tracks play as silence.
 - Hatch Studio 2.4.0: a Spotify category in the library lists the "Hatch…" playlists Home Assistant finds and plays
   them on the Hatch.
+- Hatch Studio 2.4.1: now-playing and the library's playing state come from the device's own `Now Playing` sensor
+  (rc23+); `card_play` values with a `#tag` are recognised.
+- Spotify bridge: direct mode (`HATCH_HOST` + `HATCH_API_KEY`) drives the Hatch over ESPHome's API without Home
+  Assistant; `/status` reports `lag_s` so a controller can let the last seconds of a story play out.
+- `scripts/hatch-status.py` (read-only snapshot, `--idle`, `--logs`, `--echo`) and `scripts/hatch-monitor.py`
+  (a user service logging every state change, reboot and warning).
 - Hatch Studio 2.3.0: configurable through the panel `config` (entity prefix, content path, helper and script
   ids, scenes, night entities, scene hours, toots), so it installs on another Home Assistant without editing
   the file; slimmer Now tab (display controls live on the Display tab); dead code removed; keyboard focus,
@@ -54,6 +60,11 @@ Everything below has been on the device as release candidates rc5 to rc23 of `0.
 - Playtime show voices: Chatterbox for the storyteller and the kid, Kokoro for phonics.
 
 ### Fixed
+- Playtime show: switching Playtime off now stops the card item it had started (it played on before);
+  `/status` reports the current item for as long as the show runs, and null once it exits.
+- Spotify bridge: dropping a stalled listener no longer blocks under the lock (the whole bridge froze ~25 s and ended
+  a story); listeners may lag up to 60 s and catch up. The receiver advertises only the LAN address; the event hook
+  runs from an executable copy; volume is linear at 100 % with librespot's softvol undone (was ~-24 dB).
 - OOM abort after Card Sync (rc16), "Parent bus is busy" on card start (rc17), task watchdog from UART
   logging (rc18), card full at 8.2 GB (rc19).
 - A streamed item that stays PLAYING after a reader error now stops itself after 10 s (rc21, backstop; #38).
