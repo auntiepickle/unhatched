@@ -110,7 +110,7 @@ class TestOBK(unittest.TestCase):
             self.assertRaises(ValueError, C.check_obk, bad)
 
     def test_url(self):
-        self.assertEqual(C.obk_url('192.168.1.135', 'stopAllScripts'), 'http://192.168.1.135/cm?cmnd=stopAllScripts')
+        self.assertEqual(C.obk_url('192.0.2.35', 'stopAllScripts'), 'http://192.0.2.35/cm?cmnd=stopAllScripts')
         self.assertIn('backlog%20SetChannelFloat%201%201.00%3B%20', C.obk_url('h', C.obk_frame((1, 1, 1))))
 
     def test_floors_and_cap(self):

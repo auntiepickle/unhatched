@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Mirror the Playtime show's audio from the laptop (http://192.0.2.46:8099/show_manifest.json: files[] = {path, bytes,
-sha256}) into HA's www/hatch/show/<path> so the Hatch streams it from precious, not the laptop (2026-10-03: the laptop's own
+sha256}) into HA's www/hatch/show/<path> so the Hatch streams it from the HA host, not the laptop (2026-10-03: the laptop's own
 traffic made songs stutter). Skips files whose sha256 already matches, downloads the rest throttled (~2 MB/s, Playtime may
 be streaming), verifies sha256, writes atomically, removes files no longer in the manifest. themes/ and sfx/ have their
 own syncs (hatch_themes_sync.py, hatch_sfx_sync.py). usage: hatch_show_sync.py [--rate MBps]"""
 import hashlib, json, os, re, sys, time, urllib.request
 
 # 2026-10-05 the parent: "we dont want the laptop streaming stuff by default" - unless --http, every request for the laptop's old
-# server (http://192.0.2.46:8099/<path>) is read from the same <path> in the SMB staging folder on precious
+# server (http://192.0.2.46:8099/<path>) is read from the same <path> in the SMB staging folder on the HA host
 # (/path/to/hatch-card, share //nas/share/hatch-card; --from-dir DIR overrides). HA API calls are untouched.
 _CUTTER = 'http://192.0.2.46:8099/'
 HTTP = '--http' in sys.argv

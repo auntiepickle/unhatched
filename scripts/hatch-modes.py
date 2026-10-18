@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tiny control service (hatch-show container on precious) so Home Assistant can switch Playtime on and off.
+"""Tiny control service (hatch-show container on the HA host) so Home Assistant can switch Playtime on and off.
   GET  /status          -> {"playtime": true|false, "song": "<file>"|null (last song file), "item": "<path>"|null}
   POST /playtime/on     -> starts scripts/hatch-show.py (the Playtime show) if it isn't running
   POST /playtime/restart -> stop + start (picks up a new show version)

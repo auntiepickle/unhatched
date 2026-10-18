@@ -2,7 +2,7 @@
 """Mirror the Hatch SD-card library (WAV copies of all Playtime audio + stories; the card player only plays WAV) into HA's
 www/hatch/card/<path below card/>, served at /local/hatch/card/... for the Hatch to copy onto its card while idle.
 
-Source (2026-10-05, the parent: "we dont want the laptop streaming stuff by default"): the SMB staging folder on precious,
+Source (2026-10-05, the parent: "we dont want the laptop streaming stuff by default"): the SMB staging folder on the HA host,
 /path/to/hatch-card (share //nas/share/hatch-card, group smbadmin), laid out like the laptop's old :8099:
   card_manifest.json   files[] = {path: "card/...", bytes, sha256}
   card/...             the files

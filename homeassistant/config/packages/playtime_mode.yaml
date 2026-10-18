@@ -1,5 +1,5 @@
 # Playtime Mode (the parent 2026-10-02): the daytime Hatch show (random theme songs, jokes, phonics, bunny display) that
-# runs in the hatch-show container on precious (~/server/compose/hatch-show); HA switches it via its control service on 127.0.0.1:8098.
+# runs in the hatch-show container on the HA host (~/server/compose/hatch-show); HA switches it via its control service on 127.0.0.1:8098.
 # Safety: never on while Grandparents Mode or nursery sleep mode is on; Grandparents Mode, sleep mode and the
 # bedtime routine all switch it off first. The toggle is kept honest by a 30 s status poll (the show also ends
 # by itself on Stop, a card sound, or any other playback). Calls go out only when the wanted state differs

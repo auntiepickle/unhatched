@@ -167,8 +167,9 @@ the colour with no transition: an ESPHome RGB fade between those two colours wou
 and does nothing.
 
 ## Going live: what has to be true
-1. `config.json` holds the parent-supplied devices (already filled in): flood_1 192.168.1.153 / d0:73:d5:5b:37:89,
-   flood_2 192.168.1.155 / d0:73:d5:5b:32:39, bathroom flood 192.168.1.44 / d0:73:d5:5b:37:27, galaxy 192.168.1.135.
+1. `config.json` holds your devices (copy `config.example.json` and fill in your own addresses and serials; the
+   example uses flood_1 192.168.0.11 / d0:73:d5:00:00:01, flood_2 192.168.0.12 / d0:73:d5:00:00:02, bathroom flood
+   192.168.0.13 / d0:73:d5:00:00:03, galaxy 192.168.0.20).
    Which nursery flood is physically "left" is a guess: swap the two entries if the rotation feels backwards.
 2. `secrets.yaml` has `ha_conductor_webhook_id` (present).
 3. `--live` (or `Conductor(live=True)`) refuses without an explicit `--config`/`config_path`, valid IPs and serials,

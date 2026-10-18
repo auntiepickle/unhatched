@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The Hatch "show": an endless random mix of songs with a joke and a silly line or phonics bit between them.
-Runs in the hatch-show container on precious; plays from the Hatch's SD card, else streams from HA's /local/hatch/.
+Runs in the hatch-show container on the HA host; plays from the Hatch's SD card, else streams from HA's /local/hatch/.
 
   scripts/hatch-show.py [--volume 0.9] [--preview 6]   start (--preview: first N s of each item, for testing) (Ctrl-C, or `touch $HATCH_STATE/hatch-show.STOP` (default /tmp), to end)
 
@@ -15,7 +15,7 @@ Runs in the hatch-show container on precious; plays from the Hatch's SD card, el
 import argparse, asyncio, glob, json, os, random, re, subprocess, sys, time, urllib.request
 from aioesphomeapi import APIClient, APIConnectionError, MediaPlayerCommand, MediaPlayerState
 REPO = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); SND = os.path.join(REPO, 'extracted', 'sounds')
-WWW = os.environ.get('HATCH_WWW')   # precious: HA's www/hatch tree (themes/, sfx/, card/ at the top, the rest under show/)
+WWW = os.environ.get('HATCH_WWW')   # the HA host: HA's www/hatch tree (themes/, sfx/, card/ at the top, the rest under show/)
 STATE = os.environ.get('HATCH_STATE', '/tmp')   # flag / NOW / RESUME / HISTORY files (shared with hatch-modes.py)
 def _ha_url():   # HATCH_HA_URL, else ha_url in secrets.yaml, else Home Assistant's default host name
     u = os.environ.get('HATCH_HA_URL')
