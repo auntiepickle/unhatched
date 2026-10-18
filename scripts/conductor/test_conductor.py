@@ -54,10 +54,10 @@ class TestPackets(unittest.TestCase):
     def test_waveform_optional_layout(self):
         c = C.hsbk(200, 0.5, 0.6)
         pkt = C.set_waveform_optional_packet(c, 300, cycles=1.0, skew_ratio=0.5, waveform='TRIANGLE',
-                                             source=7, target='d0:73:d5:5b:37:89', seq=3)
+                                             source=7, target='d0:73:d5:00:00:09', seq=3)
         self.assertEqual(len(pkt), 36 + 25)
         self.assertEqual(struct.unpack('<H', pkt[32:34])[0], 119)
-        self.assertEqual(pkt[8:16], bytes.fromhex('d073d55b37890000'))
+        self.assertEqual(pkt[8:16], bytes.fromhex('d073d50000090000'))
         f = struct.unpack('<BBHHHHIfhBBBBB', pkt[36:])
         self.assertEqual(f, (0, 1, *c, 300, 1.0, 0, 3, 1, 1, 1, 0))
 
