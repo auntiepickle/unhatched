@@ -139,9 +139,10 @@ It is a historical record, not documentation: for the current state read the [RE
 - 2026-10-17: "Playtime stopped but the song kept playing": the show returned on STOP without stopping the card item it
   had started. Fixed, with `/status` now reporting the current item for the whole run. Hatch Studio 2.4.1 (now-playing
   from the device's `Now Playing`; 2.4.0 didn't strip the rc23 `#tag`). HA audited the Nursery dashboard: Stop ends
-  everything, Playtime off has a card-STOP backstop, tiles relabelled. Shuffle stays random even after a pick (#39).
+  everything, Playtime off has a card-STOP backstop, tiles relabelled. Shuffle: first ruled "stays random even after a pick", reversed the next day (#39).
 - 2026-10-18: Handoff. Monitor and status helpers moved into `scripts/`; the monitor runs as a user service. Evening: the
   show files and Hatch Studio 2.4.1 deployed on the HA host with the maintainer's approval; nine live dashboard-hook
   tests at low volume all passed (Playtime on/off, Prev/Next, Toot during the show, Stop, theme song, card story,
-  Spotify story). Open work listed in HANDOFF.md. A pre-push identifier
+  Spotify story). Shuffle decision reversed: Play always starts with the picked story, Shuffle only picks what follows
+  (#39, live after tonight's run). Open work listed in HANDOFF.md. A pre-push identifier
   scan found the server name, the share name and LAN addresses in older journal and issue entries; replaced.
