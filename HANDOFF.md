@@ -6,25 +6,21 @@ and [docs/](docs/); the history is in [docs/journal.md](docs/journal.md); open w
 
 ## Open work (2026-10-18), in order
 
-1. **Three deploys wait for the maintainer's approval on the Home Assistant host** (the session that runs it
-   refuses relayed go-aheads, by design): `scripts/hatch-show.py` + `scripts/hatch-modes.py` (Playtime off now
-   stops the song it started; `/status` reports the current item for as long as the show runs) and Hatch Studio
-   2.4.1 (`portal/`, now-playing from the device's own `Now Playing` sensor; 2.4.0 did not strip the rc23 `#tag`).
-   The show files need a container restart with Playtime off; the panel needs `?v=2.4.1` and an HA restart.
-2. **Live test of the Nursery dashboard hooks** at low volume (Stop ends everything; Playtime off; Prev/Next/Toot
-   with and without the show). The HA-side fixes are live; the test waits for the household's OK.
-3. **Issue #38** (a stream stuck PLAYING after a reader error): rc22's backstop is on the device; still *watching*.
-4. **Decisions owed by the household:** #36 Room Theme evening cutoff; #14 feed/diaper buttons and the red projector;
+1. **Verify tonight's real Bedtime and Wake routines** in the monitor log and HA's traces. Everything deployed
+   on 2026-10-18 (show files, Hatch Studio 2.4.1) passed nine live dashboard-hook tests the same evening, but the
+   routines themselves were not exercised, and Hatch Studio 2.4.1 has not been opened in a browser yet.
+2. **Issue #38** (a stream stuck PLAYING after a reader error): rc22's backstop is on the device; still *watching*.
+3. **Decisions owed by the household:** #36 Room Theme evening cutoff; #14 feed/diaper buttons and the red projector;
    #10 should `Sound = Off` stop a stream; #9 heartbeat inaudible at night; #11 amp pops.
-5. **Spotify follow-ups:** a toot during a Spotify story is a no-op (#40); direct mode (no Home Assistant) is tested
+4. **Spotify follow-ups:** a toot during a Spotify story is a no-op (#40); direct mode (no Home Assistant) is tested
    only against a simulated Hatch (#41); librespot may restore a saved volume below 100 % without an event (#41).
-6. **Publish:** the single-commit `publish` branch mirrors `master` and is ready for the first push to a private
+5. **Publish:** the single-commit `publish` branch mirrors `master` and is ready for the first push to a private
    GitHub repository (not created yet). Before a release: the HA side re-runs its scrubbed export into
    `homeassistant/`, then `CHANGELOG.md` gets a version.
-7. **Pre-1.0 (design review D5/D6):** promote the root headers to `components/`, file the speaker patch upstream,
+6. **Pre-1.0 (design review D5/D6):** promote the root headers to `components/`, file the speaker patch upstream,
    one content manifest. **HACS** ([docs/hacs-plan.md](docs/hacs-plan.md)): step 3, the integration skeleton, only
    when asked.
-8. Smaller: #34 clock-friendly mode names, #33 song-start glitch, show decision-function tests (review F7).
+7. Smaller: #34 clock-friendly mode names, #33 song-start glitch, show decision-function tests (review F7).
 
 ## Current state (2026-10-18)
 
@@ -45,7 +41,7 @@ and [docs/](docs/); the history is in [docs/journal.md](docs/journal.md); open w
   exception to card-only. Without Home Assistant the bridge drives the Hatch itself (direct mode).
 - **Home Assistant owns the behaviour:** bedtime and nap routines, story and song pickers (with Shuffle), the
   toot button (card-only, interrupts and resumes), Grandparents Mode, Room Theme, the content mirror, the Spotify
-  automations and the Hatch Studio panel (2.4.0 live, 2.4.1 pending). A scrubbed export is in
+  automations and the Hatch Studio panel (2.4.1 live since 2026-10-18). A scrubbed export is in
   [homeassistant/](homeassistant/); it lags the live configuration and is regenerated before a release.
 - **The Playtime show** (`scripts/hatch-show.py`) runs in a container next to Home Assistant ([runtime/](runtime/));
   `scripts/hatch-modes.py` is its `:8098` control API (control endpoints answer loopback only; `/status` is open
