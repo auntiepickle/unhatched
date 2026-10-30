@@ -71,7 +71,7 @@ not supported.
 
 ## Home Assistant entities
 
-Names as defined in [`hatch-rest.yaml`](hatch-rest.yaml). More detail and example automations:
+Names as defined in [`unhatched.yaml`](unhatched.yaml). More detail and example automations:
 [docs/home-assistant.md](docs/home-assistant.md).
 
 | Entity | Type | What it does |
@@ -116,7 +116,7 @@ Read it completely before you pick up the soldering iron.
 **Steps**
 
 1. **Configure.** Copy `secrets.yaml.example` to `secrets.yaml` and fill it in. Set your time zone in the
-   `time:` section of `hatch-rest.yaml`.
+   `time:` section of `unhatched.yaml` (override it in your own config).
 2. **Wire.** Solder GND, TXD0, RXD0 and IO0 to the module ([solder map](docs/wrover-solder-map.html)).
    Power the device from its own supply and hold IO0 low while applying power to enter download mode.
 3. **Backup and eFuse gate.** Run `VERIFY=1 scripts/backup-and-gate.sh /dev/ttyUSB0`. It checks the eFuses
@@ -194,7 +194,8 @@ More: [docs/audio.md](docs/audio.md), [docs/home-assistant.md](docs/home-assista
 
 | Path | Content |
 |---|---|
-| `hatch-rest.yaml` | The full ESPHome configuration |
+| `unhatched.yaml` | The device package: the full firmware without credentials. Include it from your own config |
+| `hatch-rest.yaml` | The maintainer's unit: the device package plus name and secrets; copy it for yours |
 | `hatch-rest-minimal.yaml` | Boot + Wi-Fi + light only, used for the first serial flash |
 | `hatch-rest-ble.yaml` | Experimental: the full config plus a passive Bluetooth proxy |
 | `homeassistant/` | Scrubbed export of the Home Assistant configuration (packages, scripts, dashboard views) |

@@ -19,7 +19,7 @@ A flash backup contains your Wi-Fi password and the device's private key.
 
 - Keep changes small and say how you tested them on hardware. The checklist is in
   [docs/development.md](docs/development.md#what-to-test-after-a-change).
-- Run `esphome config` and `esphome compile` on both `hatch-rest.yaml` and `hatch-rest-minimal.yaml`.
+- Run `esphome config` and `esphome compile` on `unhatched.yaml`, `hatch-rest.yaml` and `hatch-rest-minimal.yaml`.
 - Do not raise the LED `max_power` limits, do not write outside `/Playtime/` on the SD card from the firmware, and do not
   enable `use_apll`.
 - Changes under `components/speaker/` must stay minimal and marked `HATCH PATCH`; that code is ESPHome's

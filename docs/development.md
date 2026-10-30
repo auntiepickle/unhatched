@@ -10,7 +10,8 @@
 
 | File | Role |
 |---|---|
-| `hatch-rest.yaml` | Full configuration |
+| `unhatched.yaml` | The device package: full firmware, no credentials (validates on its own) |
+| `hatch-rest.yaml` | One unit: the package plus name, Wi-Fi, API key and OTA password from `secrets.yaml` |
 | `hatch-rest-minimal.yaml` | Boot, Wi-Fi, API, OTA, light. First serial flash and a safe fallback image |
 | `components/hatch_rest/hatch_sd.h` | SD mount and WAV loop player |
 | `components/hatch_rest/hatch_card.h` | The `/Playtime/` library: Card Sync downloader and play-once |
@@ -102,7 +103,7 @@ Some scripts still contain addresses and names from the original bench setup.
 ## Tags and versions
 
 - Releases follow semantic versioning with pre-release suffixes: `v0.1.0-alpha.1`. The version is also set
-  in `esphome: project:` in `hatch-rest.yaml` and listed in [CHANGELOG.md](../CHANGELOG.md).
+  in `esphome: project:` in `unhatched.yaml` and listed in [CHANGELOG.md](../CHANGELOG.md).
 - `known-good-*` tags mark states that ran on the device during bring-up and can be used as rollback
   points: `known-good-controls`, `known-good-sd`, `known-good-sd2`, `known-good-48k`, `known-good-clock`.
 

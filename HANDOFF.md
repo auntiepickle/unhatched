@@ -61,6 +61,9 @@ Issue numbers refer to [docs/ISSUES.md](docs/ISSUES.md).
      image per release and a GitHub Pages site with an ESP Web Tools "Install" button (Chrome or Edge, Web Serial,
      through the same four UART wires). The generic image has no secrets: Wi-Fi through the fallback access point
      and captive portal or Improv Serial, then Home Assistant discovers it.
+   - *Done 10-30:* the config is split into `unhatched.yaml` (the device package, no credentials, validates on its
+     own) and `hatch-rest.yaml` (this unit's name and secrets, OTA password via `!extend`); the resolved config is
+     unchanged. A generic web-install image and ESPHome Builder adoption both start from `unhatched.yaml`.
    - *Customising:* `project:` and `dashboard_import:` so ESPHome Builder can adopt it and build the user's own copy
      (with their API key) from `github://<owner>/<repo>/hatch-rest.yaml@<tag>`. Needs item 2 first.
    - *Updates:* `update:` and `ota:` on the `http_request` platform, pointed at the release manifest, so the device
