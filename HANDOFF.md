@@ -6,6 +6,9 @@ and [docs/](docs/); the history is in [docs/journal.md](docs/journal.md); open w
 
 ## Road to the first public release (planned 2026-10-30)
 
+**Name: Unhatched** (decided 2026-10-30): the GitHub repository is `unhatched`; the Home Assistant integration
+keeps the domain `hatch_rest`, shown as "Unhatched" in HACS.
+
 The device works and the household is happy with it. The goal now is a repository that another owner of an
 HBREST2 can follow from a closed unit to a working nursery, published on GitHub. Three tracks, device first.
 Issue numbers refer to [docs/ISSUES.md](docs/ISSUES.md).
@@ -24,7 +27,10 @@ Issue numbers refer to [docs/ISSUES.md](docs/ISSUES.md).
 4. **Decisions owed by the household:** #36 Room Theme evening cutoff; #14 feed/diaper buttons and the red
    projector; #10 should `Sound = Off` stop a stream; #9 heartbeat inaudible at night.
 5. **Spotify:** a toot during a Spotify story is a no-op (#40); direct mode is untested on hardware (#41).
-6. **Release soak:** one week of nightly use on the release candidate with no hangs and no unexplained resets.
+6. **Release test:** [docs/release-test-plan.md](docs/release-test-plan.md), run on the release candidate:
+   every feature, the install and update paths, a stream-drop test for #38, and a seven-night soak. The Home
+   Assistant side runs its sections and reports results. Nothing goes public until every blocker passes and
+   the maintainer signs off on the results.
 
 ### B. Repository clean-up
 
@@ -74,6 +80,7 @@ Issue numbers refer to [docs/ISSUES.md](docs/ISSUES.md).
    so the integration is tested by hand until then. Creating the repository and every push need the
    maintainer's go-ahead.
 3. An identifier scan before every push: names, addresses, MACs, serials, host and share names.
+4. Public only after the release test passes and the maintainer approves it.
 
 ## Current state (2026-10-18)
 

@@ -85,7 +85,7 @@ stop the show mid-item, and the conductor's light timing would share HA's event 
 - **Layout.** Everything the integration needs lives in `custom_components/hatch_rest/` at the repository root.
   Only one integration per repository. Other folders (firmware, docs, scripts) are not restricted, so this
   repository can carry the integration next to the firmware.
-- **`hacs.json`** at the root. Only `name` is required. Useful optional keys: `homeassistant` (minimum version),
+- **`hacs.json`** at the root. Only `name` is required (ours: "Unhatched"). Useful optional keys: `homeassistant` (minimum version),
   `hacs`, `hide_default_branch`, `zip_release` with `filename`, `persistent_directory` (kept across upgrades,
   integrations only), `country`. `render_readme` is no longer documented.
 - **`manifest.json`** must have at least `domain`, `documentation`, `issue_tracker`, `codeowners`, `name` and

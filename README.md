@@ -1,4 +1,6 @@
-# ESPHome for the Hatch Rest (2nd gen)
+# Unhatched
+
+**ESPHome firmware and Home Assistant setup for the Hatch Rest (2nd gen).**
 
 Local-only firmware for the **Hatch Rest 2nd gen** night light / sound machine (model HBREST2, ESP32-WROVER-E).
 It replaces the stock cloud firmware with [ESPHome](https://esphome.io), so the light, the clock, the buttons,
@@ -15,7 +17,8 @@ device's own microSD card keep playing with no cloud and no Wi-Fi.
 second unit. See [Known issues](#known-issues).
 
 > [!WARNING]
-> - This project is **not affiliated with, endorsed by or supported by Hatch**.
+> - This project is **not affiliated with, endorsed by or supported by Hatch**. "Hatch" and "Hatch Rest" are
+>   their owner's trademarks and are used here only to name the device this firmware runs on.
 > - You have to **open the device and solder four wires** to the ESP32 module. That voids the warranty and
 >   can permanently break the device.
 > - Flashing **erases the stock firmware and the device's cloud identity**. The only way back is the full
