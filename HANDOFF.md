@@ -64,6 +64,11 @@ Issue numbers refer to [docs/ISSUES.md](docs/ISSUES.md).
    - *Done 10-30:* the config is split into `unhatched.yaml` (the device package, no credentials, validates on its
      own) and `hatch-rest.yaml` (this unit's name and secrets, OTA password via `!extend`); the resolved config is
      unchanged. A generic web-install image and ESPHome Builder adoption both start from `unhatched.yaml`.
+   - *Generic image: built 10-30 on the port branch* (`unhatched.factory.yaml`): no credentials, MAC-suffixed name,
+     Wi-Fi from the fallback hotspot or Improv Serial on its own UART (the logger's serial output stays off).
+     **Decision for the maintainer:** like other ready-made ESPHome images it has no API key and no OTA password
+     until the user adopts it in ESPHome Builder, so anyone on that network could talk to it or reflash it.
+     Remaining: the release workflow and install page (project template), which need the public repository.
    - *Customising:* `project:` and `dashboard_import:` so ESPHome Builder can adopt it and build the user's own copy
      (with their API key) from `github://<owner>/<repo>/hatch-rest.yaml@<tag>`. Needs item 2 first.
    - *Updates:* `update:` and `ota:` on the `http_request` platform, pointed at the release manifest, so the device
