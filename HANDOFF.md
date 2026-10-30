@@ -38,16 +38,20 @@ Issue numbers refer to [docs/ISSUES.md](docs/ISSUES.md).
 2. **Components (D5):** move `hatch_sd.h`, `hatch_card.h`, `hatch_osd.h` and `display_art.h` into
    `components/`, so a user's YAML pulls everything with one `external_components` git source instead of copying
    files.
-3. **Speaker fork:** keep `components/speaker` with upstream attribution and a list of what changed; offer the
+3. **Current ESPHome:** the firmware is pinned to ESPHome 2026.7.4 because of the patched speaker component, while
+   new users (and the Home Assistant side's builder, 2026.10.1 since 10-30) run current versions. Port the patch to
+   the current release and re-run the release test on it; until then, never update the Hatch from an ESPHome
+   builder that is not 2026.7.4.
+4. **Speaker fork:** keep `components/speaker` with upstream attribution and a list of what changed; offer the
    general fixes (pipeline backstop, finishing state) upstream.
-4. **Home Assistant:** until the integration exists, `homeassistant/` is one household's configuration.
+5. **Home Assistant:** until the integration exists, `homeassistant/` is one household's configuration.
    Re-export it, separate the core packages (sleep guard, songs, stories, toot, panel, Playtime) from household
    extras (Room Theme and the conductor, Grandparents Mode, YouTube), and add a start-here README with the
    minimum set.
-5. **HACS integration** (asked for on 10-23): step 4 of [docs/hacs-plan.md](docs/hacs-plan.md), the skeleton in
+6. **HACS integration** (asked for on 10-23): step 4 of [docs/hacs-plan.md](docs/hacs-plan.md), the skeleton in
    `custom_components/hatch_rest/` with `hacs.json` at the root, so this repository installs through HACS as a
    custom repository. The Home Assistant side adds it to its instance once there is a URL and a tag.
-6. **A self-install path**, in this order:
+7. **A self-install path**, in this order:
    - *Backup and eFuse gate:* `scripts/backup-and-gate.sh` stays mandatory; a browser install erases the flash.
    - *Firmware, first install:* a GitHub Actions build on the ESPHome project template
      (`esphome/esphome-project-template`, reusable workflows from `esphome/workflows`) produces a generic factory
@@ -64,12 +68,12 @@ Issue numbers refer to [docs/ISSUES.md](docs/ISSUES.md).
      [docs/development.md](docs/development.md).
    - Open question: API encryption on a generic image (no key can be baked in; the docs say a key "may be set at
      runtime" and that Home Assistant support for setting it is still to come).
-7. **History:** keep `notes/` and [docs/journal.md](docs/journal.md), since they explain why things are the way
+8. **History:** keep `notes/` and [docs/journal.md](docs/journal.md), since they explain why things are the way
    they are, trimmed of session chatter.
-8. **CI:** a GitHub Actions workflow running `esphome config` on the three YAML files with
+9. **CI:** a GitHub Actions workflow running `esphome config` on the three YAML files with
    `secrets.yaml.example`, the conductor tests and a compile check of the scripts; later hassfest and the HACS
    action.
-9. **Version 0.1.0:** a release section in `CHANGELOG.md`, a tag and a GitHub release. Users build their own
+10. **Version 0.1.0:** a release section in `CHANGELOG.md`, a tag and a GitHub release. Users build their own
    images, because a build embeds Wi-Fi secrets.
 
 ### C. Publishing
