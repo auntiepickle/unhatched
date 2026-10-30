@@ -129,6 +129,14 @@ Other build settings to re-check after an upgrade, because they work around ESPH
 - [journal.md](journal.md): chronological log
 - [../HANDOFF.md](../HANDOFF.md): maintainer notes
 
+## Tests
+
+- Conductor: `python3 scripts/conductor/test_conductor.py` (four tests need the local `extracted/` content and skip
+  without it).
+- Integration: in a virtual environment with `pip install pytest-homeassistant-custom-component`, run
+  `python -m pytest` from the repository root (`pytest.ini` points at `tests/`).
+- CI runs both, validates the three YAML files, builds the firmware and runs hassfest and the HACS check.
+
 ## Watching the device
 
 `scripts/hatch-status.py` prints a read-only snapshot (firmware build, media state, light, `Now Playing`, `Card Ack`,

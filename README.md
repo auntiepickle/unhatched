@@ -201,7 +201,10 @@ More: [docs/audio.md](docs/audio.md), [docs/home-assistant.md](docs/home-assista
 | `components/hatch_rest/` | Board support loaded by the full config: microSD WAV loop player (`hatch_sd.h`), card library sync and play-once (`hatch_card.h`), display overlays (`hatch_osd.h`), clock art (`display_art.h`) |
 | `components/speaker/` | Patched copy of ESPHome's `speaker` component (GPLv3) |
 | `secrets.yaml.example` | Template for your `secrets.yaml` |
-| `portal/` | Hatch Studio, a Home Assistant panel for the library, looks and modes ([README](portal/README.md)) |
+| `custom_components/hatch_rest/`, `hacs.json` | The Unhatched Home Assistant integration (preview): device picker, Playback sensor, `stop` service, and Hatch Studio served from `www/` |
+| `portal/` | Hatch Studio documentation ([README](portal/README.md)); the panel file lives in the integration's `www/` |
+| `tests/`, `pytest.ini` | Integration tests (Home Assistant's custom-integration test harness) |
+| `.github/workflows/ci.yml` | CI: configuration validation, Python and shell checks, tests, firmware build, hassfest, HACS |
 | `runtime/` | Container that runs the Playtime show next to Home Assistant |
 | `scripts/` | Backup and eFuse gate, audio preparation, API helper, SD-card tools; the Playtime show (`hatch-show.py`), content build (`show/`) and room-light conductor (`conductor/`) |
 | `docs/` | [Hardware](docs/hardware.md), [flashing](docs/flashing.md), [audio](docs/audio.md), [Home Assistant](docs/home-assistant.md), [development](docs/development.md), [journal](docs/journal.md) |

@@ -2,7 +2,7 @@
 
 Status: proposal (2026-10-10), revised 2026-10-11 after the [design review](design-review-2026-10-10.md)
 (decisions D3 and D4 accepted: the firmware's own playback state comes first, and the config flow picks a device).
-Nothing in the integration is built yet.
+Step 4, the integration skeleton, was built on 2026-10-30 (`custom_components/hatch_rest/`, tests in `tests/`).
 
 ## Why
 

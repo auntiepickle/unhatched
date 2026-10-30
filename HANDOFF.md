@@ -48,9 +48,12 @@ Issue numbers refer to [docs/ISSUES.md](docs/ISSUES.md).
    Re-export it, separate the core packages (sleep guard, songs, stories, toot, panel, Playtime) from household
    extras (Room Theme and the conductor, Grandparents Mode, YouTube), and add a start-here README with the
    minimum set.
-6. **HACS integration** (asked for on 10-23): step 4 of [docs/hacs-plan.md](docs/hacs-plan.md), the skeleton in
-   `custom_components/hatch_rest/` with `hacs.json` at the root, so this repository installs through HACS as a
-   custom repository. The Home Assistant side adds it to its instance once there is a URL and a tag.
+6. **HACS integration: skeleton built 10-30** (step 4 of [docs/hacs-plan.md](docs/hacs-plan.md)):
+   `custom_components/hatch_rest/` with `hacs.json` at the root. Config flow picks the ESPHome device (checks for the
+   firmware's Now Playing and Card Play), a Playback sensor parsed from `Now Playing`, a `hatch_rest.stop` service,
+   and Hatch Studio served from `www/` at `/unhatched` (optional, so the household's `/hatch` panel stays). Nine
+   tests pass against Home Assistant 2026.10.4 (`~/.cache` venv locally, CI on push). Not yet tried on the live
+   instance: the Home Assistant side can copy the folder by hand while the repository is private. Next: step 5.
 7. **A self-install path**, in this order:
    - *Backup and eFuse gate:* `scripts/backup-and-gate.sh` stays mandatory; a browser install erases the flash.
    - *Firmware, first install:* a GitHub Actions build on the ESPHome project template
@@ -204,7 +207,8 @@ Issue numbers refer to [docs/ISSUES.md](docs/ISSUES.md).
 | Show runtime container | `runtime/` |
 | Spotify Connect receiver and bridge | `runtime/spotify/` |
 | Device snapshot and monitor | `scripts/hatch-status.py`, `scripts/hatch-monitor.py` |
-| Hatch Studio panel | `portal/` |
+| Hatch Studio panel | `custom_components/hatch_rest/www/hatch-portal.js` (docs in `portal/`) |
+| Home Assistant integration | `custom_components/hatch_rest/`, `hacs.json`, tests in `tests/` |
 | Home Assistant configuration (scrubbed export) | `homeassistant/` |
 | Non-secret dumps from the original unit | `dumps/` (your own unit's go to the ignored `dumps/local/`) |
 | Local only, ignored by git | `backups/`, `firmware/`, `analysis/`, `extracted/`, `logs/`, `builds/`, `.esphome/`, `secrets.yaml` |

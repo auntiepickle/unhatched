@@ -10,6 +10,11 @@ Everything below has been on the device as release candidates rc5 to rc23 of `0.
 2026-10-11).
 
 ### Added
+- **Unhatched Home Assistant integration (preview)** (`custom_components/hatch_rest/`, `hacs.json`): pick the
+  ESPHome device in a config flow, a Playback sensor from the firmware's own `Now Playing`, a `stop` service,
+  and Hatch Studio served and registered by the integration. Tests in `tests/`.
+- CI (`.github/workflows/ci.yml`): configuration validation, Python and shell checks, conductor and integration
+  tests, a firmware build, hassfest and the HACS check.
 - **Playback state owned by the device** (rc23, design review F1/D1): `Card Play` accepts a request tag
   (`path@offset#tag`); the `Card Ack` sensor answers with it (`playing:`, `done:`, `stopped:`,
   `error:<reason>:`); `Now Playing` reports card, loop, stream or idle; the `Echo` text is an ordered round trip
@@ -51,6 +56,12 @@ Everything below has been on the device as release candidates rc5 to rc23 of `0.
 - LICENSE: GPL-3.0-or-later.
 
 ### Changed
+- The project is named **Unhatched**.
+- The root headers are now the header-only `components/hatch_rest/` component, loaded with `hatch_rest:`
+  (design review D5). The build is unchanged.
+- Hatch Studio's file moved to `custom_components/hatch_rest/www/hatch-portal.js`.
+- `hatch-status.py` and `hatch-monitor.py` accept a list of addresses in `HATCH_HOST`; the monitor prints the reset
+  reason only when it changes.
 - Night guard (rc15): with `Clock Display` off, Beat and Audio Reactive hold the light steady.
 - Speaker media player buffer 2.5 MB; I2S speaker buffer 3 s (rc17).
 - Serial logging off (`baud_rate: 0`, rc18): UART logging during connection errors tripped the task watchdog.

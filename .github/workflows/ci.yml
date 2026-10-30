@@ -32,7 +32,7 @@ jobs:
             echo "::group::$y"; esphome config "$y" > /dev/null; echo "::endgroup::"
           done
       - name: Python compiles
-        run: python -m compileall -q components homeassistant runtime scripts
+        run: python -m compileall -q components custom_components homeassistant runtime scripts tests
       - name: Shell syntax
         run: for f in scripts/*.sh scripts/archive/*.sh; do bash -n "$f"; done
       - name: Conductor tests (content-dependent tests skip without extracted/)
@@ -64,3 +64,30 @@ jobs:
         run: esphome compile hatch-rest.yaml
       - name: Image size
         run: ls -l .esphome/build/*/build/firmware.ota.bin .esphome/build/*/build/firmware.factory.bin
+
+  integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"   # matches the Home Assistant release the tests resolve to
+      - name: Install the Home Assistant test harness
+        run: pip install pytest-homeassistant-custom-component
+      - name: Integration tests
+        run: python -m pytest -q
+
+  hassfest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: home-assistant/actions/hassfest@master
+
+  hacs:
+    runs-on: ubuntu-latest
+    # HACS only accepts public repositories; advisory until the repository is public.
+    continue-on-error: true
+    steps:
+      - uses: hacs/action@main
+        with:
+          category: integration

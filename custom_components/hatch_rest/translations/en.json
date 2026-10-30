@@ -1,0 +1,45 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Pick your Hatch Rest",
+        "description": "Choose the ESPHome device that runs the Unhatched firmware (0.1.0-alpha.4 rc23 or later).",
+        "data": {
+          "device_id": "Device",
+          "panel": "Show Hatch Studio in the sidebar"
+        }
+      }
+    },
+    "error": {
+      "not_a_hatch": "This device doesn't have the firmware's Now Playing and Card Play entities. Is it running Unhatched rc23 or later?"
+    },
+    "abort": {
+      "already_configured": "This Hatch is already set up."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "playback": {
+        "name": "Playback",
+        "state": {
+          "idle": "Idle",
+          "card": "Card",
+          "loop": "Sound loop",
+          "stream": "Stream"
+        }
+      }
+    }
+  },
+  "services": {
+    "stop": {
+      "name": "Stop",
+      "description": "Stop what the Hatch is playing: the card item and any stream.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Hatch",
+          "description": "Only this Hatch. Leave empty for all."
+        }
+      }
+    }
+  }
+}
