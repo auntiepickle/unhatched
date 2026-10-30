@@ -42,8 +42,8 @@ Issue numbers refer to [docs/ISSUES.md](docs/ISSUES.md).
    new users (and the Home Assistant side's builder, 2026.10.1 since 10-30) run current versions. Port the patch to
    the current release and re-run the release test on it; until then, never update the Hatch from an ESPHome
    builder that is not 2026.7.4.
-4. **Speaker fork:** keep `components/speaker` with upstream attribution and a list of what changed; offer the
-   general fixes (pipeline backstop, finishing state) upstream.
+4. **Speaker fork: documented 10-30.** `components/speaker/README.md` lists every patch, why, and which are
+   general enough for an upstream pull request (shared-speaker state, stale stop, the error backstop).
 5. **Home Assistant:** until the integration exists, `homeassistant/` is one household's configuration.
    Re-export it, separate the core packages (sleep guard, songs, stories, toot, panel, Playtime) from household
    extras (Room Theme and the conductor, Grandparents Mode, YouTube), and add a start-here README with the
