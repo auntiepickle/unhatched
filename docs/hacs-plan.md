@@ -73,11 +73,29 @@ stop the show mid-item, and the conductor's light timing would share HA's event 
    then a request for inclusion in the HACS default list. A brands PR for the icon is optional.
 9. **Later:** the show inside the integration, behind an option.
 
-## HACS requirements, for reference
+## HACS requirements (checked against the HACS and Home Assistant docs, 2026-10-30)
 
-- Public GitHub repository, `hacs.json` at the root (`name`, `render_readme`, `homeassistant` minimum).
-- `custom_components/<domain>/manifest.json` with `domain`, `name`, `version`, `documentation`,
-  `issue_tracker`, `codeowners`, `iot_class`, `config_flow: true`.
-- Releases or tags; HACS installs the latest release.
-- For the default list: the repository passes HACS's validation action and hassfest, has a README and an
-  issue tracker.
+- **HACS becomes the Marketplace.** From Home Assistant 2026.11, HACS ships inside Home Assistant as the
+  Marketplace integration (Settings > Marketplace), with "the same catalog, the same repositories, and the same
+  hacs.json". Existing custom repositories carry over. The docs read so far do not say how a user adds a new
+  custom repository in the Marketplace; check before writing the install instructions.
+- **Public GitHub only.** "Only public repositories on GitHub will work with HACS." A private review phase
+  cannot be tested through HACS; test by copying `custom_components/hatch_rest/` by hand until the repository
+  is public.
+- **Layout.** Everything the integration needs lives in `custom_components/hatch_rest/` at the repository root.
+  Only one integration per repository. Other folders (firmware, docs, scripts) are not restricted, so this
+  repository can carry the integration next to the firmware.
+- **`hacs.json`** at the root. Only `name` is required. Useful optional keys: `homeassistant` (minimum version),
+  `hacs`, `hide_default_branch`, `zip_release` with `filename`, `persistent_directory` (kept across upgrades,
+  integrations only), `country`. `render_readme` is no longer documented.
+- **`manifest.json`** must have at least `domain`, `documentation`, `issue_tracker`, `codeowners`, `name` and
+  `version` (plus `config_flow`, `iot_class` and `requirements` as Home Assistant needs). New and optional for
+  custom integrations: `categories`; the HACS action warns when it is missing and fails on an unknown one.
+- **Brand images** go in `custom_components/hatch_rest/brand/` (`icon.png`, `logo.png`, with `dark_` and `@2x`
+  variants), supported since Home Assistant 2026.3; no brands-repository PR. HACS requires at least `icon.png`.
+- **Versions.** HACS uses the tag of the latest GitHub **release**; tags alone are not enough. Without releases
+  it installs the default branch. It offers the five latest releases plus the default branch.
+- **Default list** (optional, takes months): public, not archived, description, topics, issues enabled, an
+  OSI licence GitHub can identify, at least one full release, the HACS action and hassfest passing with no
+  ignores, a PR to `hacs/default` from a personal account.
+- To confirm: the exact "open in HACS / Marketplace" My Home Assistant link format.

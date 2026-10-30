@@ -12,12 +12,13 @@ Issue numbers refer to [docs/ISSUES.md](docs/ISSUES.md).
 
 ### A. Device kinks
 
-1. **#38, a stream hangs after a reader error.** Release blocker. It came back on 10-25 and 10-26 with Spotify
-   streaming at night, and the rc22 backstop never fired. Confirm the cause from Home Assistant's traces, then
-   add a firmware stall timeout that a new request cannot reset, and soak it.
-2. **Power losses.** The monitor logged a power-on reset 29 times between 10-18 and 10-30, a few of them late
-   at night. A power-on reset means the power was really cut, not a crash. Confirm whether these were unplugs;
-   if not, suspect the adapter or the jack.
+1. **#38, stream reader errors.** Back to *watching*. On 10-25 and 10-26 the Hatch reconnected after Wi-Fi stalls
+   and kept reading the Spotify stream; the long silences were Home Assistant script bugs, since fixed. Still
+   unknown: whether the audio was audible after the reconnects. If a silent-but-reading case is confirmed, the fix
+   is a firmware stall timeout.
+2. **Reconnects, not reboots.** The device has been up since 10-17. The monitor reprinted the old reset reason on
+   every API reconnect, which read like power cuts; fixed on 10-30 (it now prints the reset reason only when it
+   changes, and its uptime check is what reports a real reboot).
 3. **Polish:** #11 amp pops (ear test at the device), #33 song-start glitch, #17 effect lost when the light
    turns on from off, #4 44.1 kHz plays at half speed (fix, or document as a limitation), #8 loop time.
 4. **Decisions owed by the household:** #36 Room Theme evening cutoff; #14 feed/diaper buttons and the red
@@ -40,10 +41,23 @@ Issue numbers refer to [docs/ISSUES.md](docs/ISSUES.md).
 5. **HACS integration** (asked for on 10-23): step 4 of [docs/hacs-plan.md](docs/hacs-plan.md), the skeleton in
    `custom_components/hatch_rest/` with `hacs.json` at the root, so this repository installs through HACS as a
    custom repository. The Home Assistant side adds it to its instance once there is a URL and a tag.
-6. **Docs for a stranger:** the README as one path in order (hardware, backup, flash, Home Assistant, card
-   content, then the optional show and Spotify); required versus optional; known issues; tested hardware (one
-   unit); volume and night safety. At release, fold this file into `CONTRIBUTING.md` and
-   [docs/development.md](docs/development.md).
+6. **A self-install path**, in this order:
+   - *Backup and eFuse gate:* `scripts/backup-and-gate.sh` stays mandatory; a browser install erases the flash.
+   - *Firmware, first install:* a GitHub Actions build on the ESPHome project template
+     (`esphome/esphome-project-template`, reusable workflows from `esphome/workflows`) produces a generic factory
+     image per release and a GitHub Pages site with an ESP Web Tools "Install" button (Chrome or Edge, Web Serial,
+     through the same four UART wires). The generic image has no secrets: Wi-Fi through the fallback access point
+     and captive portal or Improv Serial, then Home Assistant discovers it.
+   - *Customising:* `project:` and `dashboard_import:` so ESPHome Builder can adopt it and build the user's own copy
+     (with their API key) from `github://<owner>/<repo>/hatch-rest.yaml@<tag>`. Needs item 2 first.
+   - *Updates:* `update:` and `ota:` on the `http_request` platform, pointed at the release manifest, so the device
+     offers new versions without a laptop.
+   - *Home Assistant:* the integration through HACS (the Marketplace from 2026.11), then the card content.
+   - *Docs:* the README as one path in that order; required versus optional; known issues; tested hardware
+     (one unit); volume and night safety. At release, fold this file into `CONTRIBUTING.md` and
+     [docs/development.md](docs/development.md).
+   - Open question: API encryption on a generic image (no key can be baked in; the docs say a key "may be set at
+     runtime" and that Home Assistant support for setting it is still to come).
 7. **History:** keep `notes/` and [docs/journal.md](docs/journal.md), since they explain why things are the way
    they are, trimmed of session chatter.
 8. **CI:** a GitHub Actions workflow running `esphome config` on the three YAML files with
@@ -56,7 +70,8 @@ Issue numbers refer to [docs/ISSUES.md](docs/ISSUES.md).
 
 1. A fresh single-commit history (the `publish` branch, rebuilt from `master` after every commit), committed
    with the GitHub account's no-reply identity.
-2. A private repository first, reviewed on GitHub, then made public. Creating it and every push need the
+2. A private repository first, reviewed on GitHub, then made public. HACS works only with public repositories,
+   so the integration is tested by hand until then. Creating the repository and every push need the
    maintainer's go-ahead.
 3. An identifier scan before every push: names, addresses, MACs, serials, host and share names.
 

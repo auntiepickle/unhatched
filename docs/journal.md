@@ -148,6 +148,7 @@ It is a historical record, not documentation: for the current state read the [RE
   scan found the server name, the share name and LAN addresses in older journal and issue entries; replaced.
 - 2026-10-30: Release planning. The device has run nightly without changes since 10-18; the household is happy with
   it. Road to the first public release written into HANDOFF.md (device kinks, repository clean-up, publishing).
-  Issue #38 is back (10-25, 10-26: a stream stuck after a reader error, the rc22 backstop never fired) and is now the
-  release blocker. The monitor counted 29 power-on resets since 10-18; to be confirmed as unplugs. The maintainer's
-  name was replaced in the tracked files.
+  The maintainer's name was replaced in the tracked files. Two first readings were wrong and corrected the same day
+  from HA's records: the "29 power-on resets" were API reconnects (uptime continuous since 10-17; the monitor
+  reprinted the old reset reason on reconnect, now fixed), and the 10-25/10-26 "#38 hangs" were Wi-Fi stalls after
+  which the Hatch kept reading the stream, with the silences caused by HA script bugs (fixed). #38 back to watching.

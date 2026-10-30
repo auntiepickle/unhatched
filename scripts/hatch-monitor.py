@@ -8,6 +8,7 @@ HOST = os.environ.get('HATCH_HOST', '192.168.1.4')
 key = re.search(r'^api_encryption_key:\s*"?([^"\n]+)"?', open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'secrets.yaml')).read(), re.M).group(1)
 def p(*a): print(time.strftime('%F %T'), *a, flush=True)
 UP = [None, 0.0]                                    # last uptime reading, wall time
+RR = [None]                                         # last Reset Reason, kept across reconnects
 WATCH = ('Card Sync Status', 'SD Sound Playing', 'Sound', 'Reset Reason', 'Card Play', 'Card Ack', 'Now Playing', 'Display')
 async def once():
     c = APIClient(HOST, 6053, None, noise_psk=key); await c.connect(login=True); p('connected')
@@ -21,6 +22,9 @@ async def once():
             UP[0], UP[1] = v, now; return
         elif n == 'Loop Time':
             if v and v > 200: p('loop stall', v, 'ms')
+            return
+        elif n == 'Reset Reason':                    # re-sent on every reconnect: only a change means a new boot reason
+            if v != RR[0]: p(n, '=', v); RR[0] = v
             return
         elif n not in WATCH: return
         if last.get(n) != v: p(n, '=', v); last[n] = v
