@@ -18,6 +18,7 @@
 #include "esp_http_client.h"
 #include "esp_rom_crc.h"
 #include "esp_heap_caps.h"
+#include "hatch_sd.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "esphome/core/log.h"

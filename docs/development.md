@@ -12,9 +12,12 @@
 |---|---|
 | `hatch-rest.yaml` | Full configuration |
 | `hatch-rest-minimal.yaml` | Boot, Wi-Fi, API, OTA, light. First serial flash and a safe fallback image |
-| `hatch_sd.h` | SD mount and WAV loop player, pulled in with `esphome: includes:` |
-| `hatch_card.h` | The `/Playtime/` library: Card Sync downloader and play-once |
-| `hatch_osd.h`, `display_art.h` | Display overlays, the talking face, clock art frames |
+| `components/hatch_rest/hatch_sd.h` | SD mount and WAV loop player |
+| `components/hatch_rest/hatch_card.h` | The `/Playtime/` library: Card Sync downloader and play-once |
+| `components/hatch_rest/hatch_osd.h`, `display_art.h` | Display overlays, the talking face, clock art frames |
+
+The four headers form the header-only `hatch_rest` component, loaded with a top-level `hatch_rest:` key; ESPHome
+includes every header of a loaded component in the generated main file, so the lambdas use them directly.
 | `hatch-rest-ble.yaml` | The full config plus a passive BLE proxy (experimental) |
 | `components/speaker/` | Patched ESPHome `speaker` component, loaded with `external_components` |
 | `components/hatch_led/` | The RGBW light output with the stock duty mapping |

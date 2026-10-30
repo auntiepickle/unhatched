@@ -35,9 +35,9 @@ Issue numbers refer to [docs/ISSUES.md](docs/ISSUES.md).
 ### B. Repository clean-up
 
 1. **Done 10-30:** the maintainer's name is out of the tracked files.
-2. **Components (D5):** move `hatch_sd.h`, `hatch_card.h`, `hatch_osd.h` and `display_art.h` into
-   `components/`, so a user's YAML pulls everything with one `external_components` git source instead of copying
-   files.
+2. **Components (D5): done 10-30.** The four headers are the header-only `components/hatch_rest/` component,
+   loaded with `hatch_rest:`; the build is unchanged (same image size, same functions). Next: a git source for
+   `external_components` so a user's YAML pulls everything from the repository.
 3. **Current ESPHome:** the firmware is pinned to ESPHome 2026.7.4 because of the patched speaker component, while
    new users (and the Home Assistant side's builder, 2026.10.1 since 10-30) run current versions. Port the patch to
    the current release and re-run the release test on it; until then, never update the Hatch from an ESPHome
@@ -194,7 +194,7 @@ Issue numbers refer to [docs/ISSUES.md](docs/ISSUES.md).
 
 | What | Where |
 |---|---|
-| Firmware configuration | `hatch-rest.yaml`, `hatch-rest-minimal.yaml`, `hatch-rest-ble.yaml`, `hatch_sd.h`, `hatch_card.h`, `hatch_osd.h`, `display_art.h`, `components/` |
+| Firmware configuration | `hatch-rest.yaml`, `hatch-rest-minimal.yaml`, `hatch-rest-ble.yaml`, `components/` (`hatch_rest/` board support, `hatch_led/`, the patched `speaker/`) |
 | User documentation | `README.md`, `docs/` |
 | Flash and upgrade procedures | `docs/flashing.md`, `docs/development.md` |
 | Chronological log (append new entries) | `docs/journal.md` |

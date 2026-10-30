@@ -1,6 +1,6 @@
 # Display art
 
-Clock art animations for the 4-digit segment display, defined in [`display_art.h`](../display_art.h)
+Clock art animations for the 4-digit segment display, defined in [`display_art.h`](../components/hatch_rest/display_art.h)
 (14 animations, 175 frames in all). Every animation loops forever. Animations marked
 **on beat** advance one frame per detected music beat and fall back to their own frame timing when
 no beats come in.

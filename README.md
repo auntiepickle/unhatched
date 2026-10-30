@@ -198,8 +198,7 @@ More: [docs/audio.md](docs/audio.md), [docs/home-assistant.md](docs/home-assista
 | `hatch-rest-minimal.yaml` | Boot + Wi-Fi + light only, used for the first serial flash |
 | `hatch-rest-ble.yaml` | Experimental: the full config plus a passive Bluetooth proxy |
 | `homeassistant/` | Scrubbed export of the Home Assistant configuration (packages, scripts, dashboard views) |
-| `hatch_sd.h` | microSD mount and WAV loop player, included by the full config |
-| `hatch_card.h`, `hatch_osd.h`, `display_art.h` | Card library sync and play-once, display overlays, clock art; included by the full config |
+| `components/hatch_rest/` | Board support loaded by the full config: microSD WAV loop player (`hatch_sd.h`), card library sync and play-once (`hatch_card.h`), display overlays (`hatch_osd.h`), clock art (`display_art.h`) |
 | `components/speaker/` | Patched copy of ESPHome's `speaker` component (GPLv3) |
 | `secrets.yaml.example` | Template for your `secrets.yaml` |
 | `portal/` | Hatch Studio, a Home Assistant panel for the library, looks and modes ([README](portal/README.md)) |

@@ -20,8 +20,8 @@ There are two sources and one speaker, so only one source plays at a time.
 
 ## Card playback
 
-The stock sound loops are plain PCM WAV files on the device's microSD card. `hatch_sd.h` (an ESPHome
-`includes:` file) plays them without any network:
+The stock sound loops are plain PCM WAV files on the device's microSD card. `hatch_sd.h` (in the
+`hatch_rest` component) plays them without any network:
 
 - The card is powered through expander OUT1 at boot, mounted one second later with ESP-IDF's SDMMC driver
   (slot 1, 1-bit, 20 MHz) at `/sdcard`. A failed mount never formats the card. The firmware writes only inside

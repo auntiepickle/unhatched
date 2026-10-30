@@ -152,3 +152,7 @@ It is a historical record, not documentation: for the current state read the [RE
   from HA's records: the "29 power-on resets" were API reconnects (uptime continuous since 10-17; the monitor
   reprinted the old reset reason on reconnect, now fixed), and the 10-25/10-26 "#38 hangs" were Wi-Fi stalls after
   which the Hatch kept reading the stream, with the silences caused by HA script bugs (fixed). #38 back to watching.
+- 2026-10-30 (evening): Name chosen: Unhatched. Private GitHub repository created from the clean snapshot. Release
+  test plan written (docs/release-test-plan.md). Root headers moved into the header-only `components/hatch_rest/`
+  component (design review D5); the build is unchanged (same image size, same 91 functions). Scripts accept a list
+  of addresses for off-site use through a VPN.

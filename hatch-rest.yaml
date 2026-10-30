@@ -41,11 +41,6 @@ esphome:
   project:
     name: hatch-rest-hack.hatch-rest-2nd-gen
     version: "0.1.0-alpha.4"
-  includes:
-    - hatch_sd.h                  # SD-card WAV loop player (stock tracks live on the card)
-    - display_art.h               # clock-art animations for the Display select (docs/display-art.md)
-    - hatch_osd.h                 # on-screen feedback for every change (docs/ISSUES.md #25)
-    - hatch_card.h                # Card Sync: Playtime library onto the SD card (docs/issues/sd-library.md)
   on_boot:
     - priority: -100
       then:
@@ -718,7 +713,10 @@ external_components:
   - source:
       type: local
       path: components
-    components: [speaker, hatch_led]
+    components: [speaker, hatch_led, hatch_rest]
+
+# Board support (components/hatch_rest/): SD-card loop player, Card Sync, on-screen overlays, display art.
+hatch_rest:
 # Pin notes for hardware this config does not drive (status indicator LEDs, Rest+ gauge, GPIO36 button,
 # two-pipeline audio) are in notes/gpio-map.md, notes/ls-ledc-group.md and docs/hardware.md.
 
