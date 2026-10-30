@@ -150,3 +150,8 @@ WantedBy=default.target
 
 `systemctl --user enable --now hatch-monitor`. Both scripts read the API key from `secrets.yaml` and never print it;
 `HATCH_HOST` overrides the device address. The log is the first place to look when something happened overnight.
+
+Both scripts take `HATCH_HOST`, which may be a comma-separated list, for example the LAN address and then the
+address a VPN maps it to. They use the first address that completes the encrypted API handshake, so another
+device at the same address on a different network is never mistaken for the Hatch. For the service, put the
+list in a drop-in (`systemctl --user edit hatch-monitor`, `Environment=HATCH_HOST=...`).

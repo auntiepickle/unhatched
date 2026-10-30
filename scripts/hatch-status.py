@@ -4,19 +4,26 @@
   hatch-status.py --idle     prints IDLE, or BUSY <why> (card playing, stream, unreachable); exit 1 when busy
   hatch-status.py --logs N   stream the device log for N seconds
   hatch-status.py --echo     Echo round trip: how long until a state written to the Echo entity comes back
-Reads the API key from secrets.yaml (never prints it). HATCH_HOST overrides the address."""
+Reads the API key from secrets.yaml (never prints it). HATCH_HOST overrides the address; a comma-separated list is tried in order (the first that completes the
+encrypted handshake wins)."""
 import asyncio, os, re, sys, time
 from aioesphomeapi import APIClient, MediaPlayerState
-HOST = os.environ.get('HATCH_HOST', '192.168.1.4')
+HOSTS = [h.strip() for h in os.environ.get('HATCH_HOST', '192.168.1.4').split(',') if h.strip()]
 KEY = re.search(r'^api_encryption_key:\s*"?([^"\n]+)"?', open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'secrets.yaml')).read(), re.M).group(1)
 SHOW = ('Sound', 'SD Sound Playing', 'Card Play', 'Card Ack', 'Now Playing', 'Echo', 'Display', 'Clock Display', 'Amp Enable',
         'Uptime', 'Reset Reason', 'WiFi Signal', 'Loop Time', 'Heap Free', 'PSRAM Free', 'Card Sync Status')
 async def main():
     a = sys.argv[1:]
-    c = APIClient(HOST, 6053, None, noise_psk=KEY)
-    try: await asyncio.wait_for(c.connect(login=True), 20)
-    except Exception as e:
-        print('BUSY unreachable %s' % type(e).__name__ if '--idle' in a else 'unreachable: %r' % e); sys.exit(1)
+    c = err = None
+    for h in HOSTS:
+        c = APIClient(h, 6053, None, noise_psk=KEY)
+        try: await asyncio.wait_for(c.connect(login=True), 20); err = None; break
+        except Exception as e:
+            err = e
+            try: await c.disconnect()
+            except Exception: pass
+    if err is not None:
+        print('BUSY unreachable %s' % type(err).__name__ if '--idle' in a else 'unreachable: %r' % err); sys.exit(1)
     try:
         ents, _ = await c.list_entities_services(); E = {e.name: e for e in ents}; st = {}
         mp = next((e for e in ents if type(e).__name__ == 'MediaPlayerInfo'), None)
