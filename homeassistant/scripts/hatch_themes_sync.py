@@ -6,7 +6,7 @@ scripts); otherwise it waits (checks every 30 s, up to 2 h). Downloads are throt
 import hashlib, json, os, subprocess, sys, time, urllib.request
 
 # 2026-10-05 the parent: "we dont want the laptop streaming stuff by default" - unless --http, every request for the laptop's old
-# server (http://192.0.2.46:8099/<path>) is read from the same <path> in the SMB staging folder on precious
+# server (http://192.0.2.46:8099/<path>) is read from the same <path> in the SMB staging folder on the Home Assistant host
 # (/path/to/hatch-card, share //nas/share/hatch-card; --from-dir DIR overrides). HA API calls are untouched.
 _CUTTER = 'http://192.0.2.46:8099/'
 HTTP = '--http' in sys.argv
