@@ -135,6 +135,10 @@ Read it completely before you pick up the soldering iron.
    ```
 6. **Add to Home Assistant.** The ESPHome integration discovers the device; enter the
    `api_encryption_key` from your `secrets.yaml` when asked.
+7. **Optional: the Unhatched integration (preview).** Copy `custom_components/hatch_rest/` into your Home
+   Assistant's `custom_components/`, restart, and add **Unhatched** under Settings > Devices & services. Pick the
+   Hatch; you get a Playback sensor, a `hatch_rest.stop` action and Hatch Studio in the sidebar. HACS
+   installation comes with the first public release.
 
 ## Using it
 
