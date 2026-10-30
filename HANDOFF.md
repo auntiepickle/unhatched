@@ -74,8 +74,10 @@ Issue numbers refer to [docs/ISSUES.md](docs/ISSUES.md).
 
 ### C. Publishing
 
-1. A fresh single-commit history (the `publish` branch, rebuilt from `master` after every commit), committed
-   with the GitHub account's no-reply identity.
+1. **Private repository created 2026-10-30:** <https://github.com/auntiepickle/unhatched>; its `main` is the local
+   `publish` branch (remote `github`). `publish` holds clean snapshots of `master`, committed with the GitHub
+   account's no-reply identity: each new snapshot is `git commit-tree 'master^{tree}' -p publish`, so a push
+   (`git push github publish:main`) fast-forwards and never needs force. `master` is never pushed.
 2. A private repository first, reviewed on GitHub, then made public. HACS works only with public repositories,
    so the integration is tested by hand until then. Creating the repository and every push need the
    maintainer's go-ahead.
