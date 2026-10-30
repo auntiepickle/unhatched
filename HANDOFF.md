@@ -70,9 +70,9 @@ Issue numbers refer to [docs/ISSUES.md](docs/ISSUES.md).
      runtime" and that Home Assistant support for setting it is still to come).
 8. **History:** keep `notes/` and [docs/journal.md](docs/journal.md), since they explain why things are the way
    they are, trimmed of session chatter.
-9. **CI:** a GitHub Actions workflow running `esphome config` on the three YAML files with
-   `secrets.yaml.example`, the conductor tests and a compile check of the scripts; later hassfest and the HACS
-   action.
+9. **CI: written 10-30, runs after the next push.** `.github/workflows/ci.yml`: validates the three YAML files with
+   throwaway secrets, compiles every Python file, checks shell syntax and runs the conductor tests (content tests
+   skip without `extracted/`), then compiles the full firmware on pushes. Later: hassfest and the HACS action.
 10. **Version 0.1.0:** a release section in `CHANGELOG.md`, a tag and a GitHub release. Users build their own
    images, because a build embeds Wi-Fi secrets.
 
