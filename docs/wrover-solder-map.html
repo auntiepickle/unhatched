@@ -1,0 +1,190 @@
+<title>Hatch WROVER Solder Map</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: one technical drawing as the page's centre, a wiring table and a check list beneath it. */
+:root {
+  --bg:#f2f5f3; --surface:#ffffff; --fg:#15201b; --muted:#5a6a63; --line:#cdd7d2;
+  --board:#1d5a44; --board-ink:#d9efe5; --ant:#2a7359; --shield:#c3cbc7; --shield-ink:#33403a; --pad:#b98e2e;
+  --tx:#c2410c; --rx:#1d4ed8; --io0:#7e22ce; --gnd:#0f172a; --warn:#b42318;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg:#101614; --surface:#18211e; --fg:#e6eeea; --muted:#9aaba3; --line:#2c3a35;
+  --board:#1a4a39; --board-ink:#cfe9de; --ant:#256a52; --shield:#7c8782; --shield-ink:#0f1614; --pad:#d2a94a;
+  --tx:#fb923c; --rx:#7fb0ff; --io0:#c895ff; --gnd:#e5e9ee; --warn:#ff8a7a; color-scheme:dark } }
+:root[data-theme="dark"] {
+  --bg:#101614; --surface:#18211e; --fg:#e6eeea; --muted:#9aaba3; --line:#2c3a35;
+  --board:#1a4a39; --board-ink:#cfe9de; --ant:#256a52; --shield:#7c8782; --shield-ink:#0f1614; --pad:#d2a94a;
+  --tx:#fb923c; --rx:#7fb0ff; --io0:#c895ff; --gnd:#e5e9ee; --warn:#ff8a7a; color-scheme:dark }
+body { background:var(--bg); color:var(--fg); font-family:var(--sans); font-size:15px; line-height:1.5; }
+.wrap { max-width:960px; margin:0 auto; padding-inline:20px; padding-block:28px 48px; display:flex; flex-direction:column; gap:28px; }
+h1 { font-size:1.7rem; font-weight:600; margin:0; letter-spacing:-0.01em; text-wrap:balance; }
+h2 { font-size:1.05rem; font-weight:600; margin:0 0 10px; }
+p { margin:0; max-width:68ch; }
+.lede { color:var(--muted); margin-top:6px; }
+.figure { background:var(--surface); border:1px solid var(--line); border-radius:8px; overflow-x:auto; }
+.figure svg { display:block; min-width:780px; width:100%; height:auto; }
+.figcap { color:var(--muted); font-size:.85rem; padding:10px 14px; border-top:1px solid var(--line); }
+svg text { font-family:var(--mono); font-size:11.5px; fill:var(--fg); }
+.board { fill:var(--board); } .ant { fill:var(--ant); } .trace { fill:none; stroke:var(--pad); stroke-width:5; stroke-linejoin:round; }
+.shield { fill:var(--shield); } svg text.onshield { fill:var(--shield-ink); font-family:var(--sans); font-size:12px; } svg text.onshield.big { font-size:15px; font-weight:600; }
+svg text.onboard { fill:var(--board-ink); font-family:var(--sans); font-size:10.5px; letter-spacing:.06em; }
+.dot1 { fill:var(--board-ink); }
+.pad { fill:var(--pad); }
+.pad.w-tx { fill:var(--tx); } .pad.w-rx { fill:var(--rx); } .pad.w-io0 { fill:var(--io0); } .pad.w-gnd { fill:var(--gnd); }
+.ring { fill:none; stroke-width:2.5; } .ring.w-tx { stroke:var(--tx); } .ring.w-rx { stroke:var(--rx); } .ring.w-io0 { stroke:var(--io0); } .ring.w-gnd { stroke:var(--gnd); }
+svg text.lab .fn { fill:var(--muted); font-family:var(--sans); } svg text.lab .nm { font-weight:600; }
+svg text.lab.mut, svg text.lab.mut tspan { fill:var(--muted); font-weight:400; }
+svg text.hot .fn, svg text.hot .nm, svg text.hot .no { font-weight:600; font-size:12.5px; }
+svg text.hot.w-tx tspan { fill:var(--tx); } svg text.hot.w-rx tspan { fill:var(--rx); } svg text.hot.w-io0 tspan { fill:var(--io0); } svg text.hot.w-gnd tspan { fill:var(--gnd); }
+svg text.cap { fill:var(--muted); font-family:var(--sans); font-size:10.5px; font-style:italic; }
+.tablewrap { overflow-x:auto; border:1px solid var(--line); border-radius:8px; background:var(--surface); }
+table { border-collapse:collapse; width:100%; min-width:620px; font-size:.92rem; }
+th,td { text-align:left; padding:10px 14px; border-bottom:1px solid var(--line); vertical-align:top; }
+tr:last-child td { border-bottom:0; }
+th { font-size:.72rem; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); font-weight:600; }
+td.pin { font-family:var(--mono); font-weight:600; white-space:nowrap; }
+.sw { display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:8px; vertical-align:-1px; }
+.cols { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:24px; }
+.cols > div { min-width:0; }
+ul { margin:0; padding-left:1.15em; display:flex; flex-direction:column; gap:7px; }
+li { max-width:60ch; }
+.dont li::marker { color:var(--warn); }
+code { font-family:var(--mono); font-size:.9em; }
+.foot { color:var(--muted); font-size:.82rem; border-top:1px solid var(--line); padding-top:14px; }
+</style>
+<div class="wrap">
+<header>
+  <h1>Hatch WROVER solder map</h1>
+  <p class="lede"><strong>Corrected 1 Oct:</strong> the WROVER-E has 19 pads on each long side and no bottom row. An earlier version of this page drew a bottom row and put IO0 on the wrong pad. ESP32-WROVER-E, seen from the top with the antenna end up. Four connections are needed for serial flashing; every other pin is labelled with what it does on the Hatch Rest 2nd gen so you can cross-check the board.</p>
+</header>
+<section>
+  <div class="figure"><svg viewBox="0 0 880 580" role="img" aria-labelledby="dt dd" xmlns="http://www.w3.org/2000/svg"><title id="dt">ESP32-WROVER-E top view with the four solder points</title><desc id="dd">Antenna at the top. 19 pads per side and no bottom row. Pins 1 to 19 run down the left side; pins 38 down to 20 run down the right side. Highlighted: pin 35 TXD0, pin 34 RXD0, pin 25 IO0 and pin 38 ground.</desc>
+<rect class="board" x="270" y="34" width="288" height="502" rx="4"/>
+<rect class="ant" x="270" y="34" width="288" height="100" rx="4"/>
+<polyline class="trace" points="296,56 296,104 324,104 324,56 352,56 352,104 380,104 380,56 408,56 408,104 436,104 436,56 464,56 464,104 492,104 492,56 520,56 520,104"/>
+<text class="onboard" x="414.0" y="126" text-anchor="middle">ANTENNA END (bare trace, no metal)</text>
+<rect class="shield" x="292" y="142" width="244" height="382" rx="6"/>
+<text class="onshield big" x="414.0" y="314" text-anchor="middle">metal shield can</text>
+<text class="onshield" x="414.0" y="336" text-anchor="middle">ESP32-WROVER-E, top view</text>
+<text class="onshield" x="414.0" y="358" text-anchor="middle">19 pads per side, no bottom row</text>
+<rect class="pad w-gnd" x="265" y="146.0" width="17" height="12" rx="2"/>
+<text class="lab w-gnd" x="256" y="156.0" text-anchor="end"><tspan class="fn">Ground</tspan><tspan class="nm" dx="10">GND</tspan><tspan class="no" dx="8">1</tspan></text>
+<rect class="pad" x="265" y="166.3" width="17" height="12" rx="2"/>
+<text class="lab" x="256" y="176.3" text-anchor="end"><tspan class="fn">3.3 V supply</tspan><tspan class="nm" dx="10">3V3</tspan><tspan class="no" dx="8">2</tspan></text>
+<rect class="pad" x="265" y="186.6" width="17" height="12" rx="2"/>
+<text class="lab mut" x="256" y="196.6" text-anchor="end"><tspan class="fn">Reset (not needed)</tspan><tspan class="nm" dx="10">EN</tspan><tspan class="no" dx="8">3</tspan></text>
+<rect class="pad" x="265" y="207.0" width="17" height="12" rx="2"/>
+<text class="lab" x="256" y="217.0" text-anchor="end"><tspan class="fn">Connect button</tspan><tspan class="nm" dx="10">IO36</tspan><tspan class="no" dx="8">4</tspan></text>
+<rect class="pad" x="265" y="227.3" width="17" height="12" rx="2"/>
+<text class="lab mut" x="256" y="237.3" text-anchor="end"><tspan class="fn">unused on Rest</tspan><tspan class="nm" dx="10">IO39</tspan><tspan class="no" dx="8">5</tspan></text>
+<rect class="pad" x="265" y="247.6" width="17" height="12" rx="2"/>
+<text class="lab" x="256" y="257.6" text-anchor="end"><tspan class="fn">Expander interrupt</tspan><tspan class="nm" dx="10">IO34</tspan><tspan class="no" dx="8">6</tspan></text>
+<rect class="pad" x="265" y="267.9" width="17" height="12" rx="2"/>
+<text class="lab" x="256" y="277.9" text-anchor="end"><tspan class="fn">Hardware-ID sense</tspan><tspan class="nm" dx="10">IO35</tspan><tspan class="no" dx="8">7</tspan></text>
+<rect class="pad" x="265" y="288.2" width="17" height="12" rx="2"/>
+<text class="lab" x="256" y="298.2" text-anchor="end"><tspan class="fn">Lock indicator LED</tspan><tspan class="nm" dx="10">IO32</tspan><tspan class="no" dx="8">8</tspan></text>
+<rect class="pad" x="265" y="308.6" width="17" height="12" rx="2"/>
+<text class="lab" x="256" y="318.6" text-anchor="end"><tspan class="fn">Touch ring input</tspan><tspan class="nm" dx="10">IO33</tspan><tspan class="no" dx="8">9</tspan></text>
+<rect class="pad" x="265" y="328.9" width="17" height="12" rx="2"/>
+<text class="lab" x="256" y="338.9" text-anchor="end"><tspan class="fn">Audio word select</tspan><tspan class="nm" dx="10">IO25</tspan><tspan class="no" dx="8">10</tspan></text>
+<rect class="pad" x="265" y="349.2" width="17" height="12" rx="2"/>
+<text class="lab" x="256" y="359.2" text-anchor="end"><tspan class="fn">Audio bit clock</tspan><tspan class="nm" dx="10">IO26</tspan><tspan class="no" dx="8">11</tspan></text>
+<rect class="pad" x="265" y="369.5" width="17" height="12" rx="2"/>
+<text class="lab" x="256" y="379.5" text-anchor="end"><tspan class="fn">Clock display TX</tspan><tspan class="nm" dx="10">IO27</tspan><tspan class="no" dx="8">12</tspan></text>
+<rect class="pad" x="265" y="389.8" width="17" height="12" rx="2"/>
+<text class="lab" x="256" y="399.8" text-anchor="end"><tspan class="fn">SD card CLK</tspan><tspan class="nm" dx="10">IO14</tspan><tspan class="no" dx="8">13</tspan></text>
+<rect class="pad" x="265" y="410.2" width="17" height="12" rx="2"/>
+<text class="lab mut" x="256" y="420.2" text-anchor="end"><tspan class="fn">unused</tspan><tspan class="nm" dx="10">IO12</tspan><tspan class="no" dx="8">14</tspan></text>
+<rect class="pad w-gnd" x="265" y="430.5" width="17" height="12" rx="2"/>
+<text class="lab w-gnd" x="256" y="440.5" text-anchor="end"><tspan class="fn">Ground</tspan><tspan class="nm" dx="10">GND</tspan><tspan class="no" dx="8">15</tspan></text>
+<rect class="pad" x="265" y="450.8" width="17" height="12" rx="2"/>
+<text class="lab" x="256" y="460.8" text-anchor="end"><tspan class="fn">Wi-Fi indicator LED</tspan><tspan class="nm" dx="10">IO13</tspan><tspan class="no" dx="8">16</tspan></text>
+<rect class="pad" x="265" y="471.1" width="17" height="12" rx="2"/>
+<text class="lab mut" x="256" y="481.1" text-anchor="end"><tspan class="fn"></tspan><tspan class="nm" dx="10">NC</tspan><tspan class="no" dx="8">17</tspan></text>
+<rect class="pad" x="265" y="491.4" width="17" height="12" rx="2"/>
+<text class="lab mut" x="256" y="501.4" text-anchor="end"><tspan class="fn"></tspan><tspan class="nm" dx="10">NC</tspan><tspan class="no" dx="8">18</tspan></text>
+<rect class="pad" x="265" y="511.8" width="17" height="12" rx="2"/>
+<text class="lab mut" x="256" y="521.8" text-anchor="end"><tspan class="fn"></tspan><tspan class="nm" dx="10">NC</tspan><tspan class="no" dx="8">19</tspan></text>
+<rect class="pad w-gnd" x="546" y="146.0" width="17" height="12" rx="2"/>
+<circle class="ring w-gnd" cx="554.5" cy="152.0" r="11"/>
+<text class="lab w-gnd hot" x="576" y="156.0"><tspan class="no">38</tspan><tspan class="nm" dx="8">GND</tspan><tspan class="fn" dx="10">SOLDER · ground (or shield can)</tspan></text>
+<rect class="pad" x="546" y="166.3" width="17" height="12" rx="2"/>
+<text class="lab" x="576" y="176.3"><tspan class="no">37</tspan><tspan class="nm" dx="8">IO23</tspan><tspan class="fn" dx="10">Indicator reference</tspan></text>
+<rect class="pad" x="546" y="186.6" width="17" height="12" rx="2"/>
+<text class="lab" x="576" y="196.6"><tspan class="no">36</tspan><tspan class="nm" dx="8">IO22</tspan><tspan class="fn" dx="10">I2C clock</tspan></text>
+<rect class="pad w-tx" x="546" y="207.0" width="17" height="12" rx="2"/>
+<circle class="ring w-tx" cx="554.5" cy="213.0" r="11"/>
+<text class="lab w-tx hot" x="576" y="217.0"><tspan class="no">35</tspan><tspan class="nm" dx="8">TXD0</tspan><tspan class="fn" dx="10">SOLDER · to adapter RX</tspan></text>
+<rect class="pad w-rx" x="546" y="227.3" width="17" height="12" rx="2"/>
+<circle class="ring w-rx" cx="554.5" cy="233.3" r="11"/>
+<text class="lab w-rx hot" x="576" y="237.3"><tspan class="no">34</tspan><tspan class="nm" dx="8">RXD0</tspan><tspan class="fn" dx="10">SOLDER · to adapter TX</tspan></text>
+<rect class="pad" x="546" y="247.6" width="17" height="12" rx="2"/>
+<text class="lab" x="576" y="257.6"><tspan class="no">33</tspan><tspan class="nm" dx="8">IO21</tspan><tspan class="fn" dx="10">Audio data out</tspan></text>
+<rect class="pad" x="546" y="267.9" width="17" height="12" rx="2"/>
+<text class="lab mut" x="576" y="277.9"><tspan class="no">32</tspan><tspan class="nm" dx="8">NC</tspan><tspan class="fn" dx="10"></tspan></text>
+<rect class="pad" x="546" y="288.2" width="17" height="12" rx="2"/>
+<text class="lab" x="576" y="298.2"><tspan class="no">31</tspan><tspan class="nm" dx="8">IO19</tspan><tspan class="fn" dx="10">Blue LED</tspan></text>
+<rect class="pad" x="546" y="308.6" width="17" height="12" rx="2"/>
+<text class="lab" x="576" y="318.6"><tspan class="no">30</tspan><tspan class="nm" dx="8">IO18</tspan><tspan class="fn" dx="10">Green LED</tspan></text>
+<rect class="pad" x="546" y="328.9" width="17" height="12" rx="2"/>
+<text class="lab" x="576" y="338.9"><tspan class="no">29</tspan><tspan class="nm" dx="8">IO5</tspan><tspan class="fn" dx="10">Red LED</tspan></text>
+<rect class="pad" x="546" y="349.2" width="17" height="12" rx="2"/>
+<text class="lab mut" x="576" y="359.2"><tspan class="no">28</tspan><tspan class="nm" dx="8">NC</tspan><tspan class="fn" dx="10"></tspan></text>
+<rect class="pad" x="546" y="369.5" width="17" height="12" rx="2"/>
+<text class="lab mut" x="576" y="379.5"><tspan class="no">27</tspan><tspan class="nm" dx="8">NC</tspan><tspan class="fn" dx="10"></tspan></text>
+<rect class="pad" x="546" y="389.8" width="17" height="12" rx="2"/>
+<text class="lab" x="576" y="399.8"><tspan class="no">26</tspan><tspan class="nm" dx="8">IO4</tspan><tspan class="fn" dx="10">White LED</tspan></text>
+<rect class="pad w-io0" x="546" y="410.2" width="17" height="12" rx="2"/>
+<circle class="ring w-io0" cx="554.5" cy="416.2" r="11"/>
+<text class="lab w-io0 hot" x="576" y="420.2"><tspan class="no">25</tspan><tspan class="nm" dx="8">IO0</tspan><tspan class="fn" dx="10">SOLDER · hold to GND at power-up</tspan></text>
+<rect class="pad" x="546" y="430.5" width="17" height="12" rx="2"/>
+<text class="lab" x="576" y="440.5"><tspan class="no">24</tspan><tspan class="nm" dx="8">IO2</tspan><tspan class="fn" dx="10">SD card D0</tspan></text>
+<rect class="pad" x="546" y="450.8" width="17" height="12" rx="2"/>
+<text class="lab" x="576" y="460.8"><tspan class="no">23</tspan><tspan class="nm" dx="8">IO15</tspan><tspan class="fn" dx="10">SD card CMD</tspan></text>
+<rect class="pad" x="546" y="471.1" width="17" height="12" rx="2"/>
+<text class="lab mut" x="576" y="481.1"><tspan class="no">22</tspan><tspan class="nm" dx="8">NC</tspan><tspan class="fn" dx="10"></tspan></text>
+<rect class="pad" x="546" y="491.4" width="17" height="12" rx="2"/>
+<text class="lab mut" x="576" y="501.4"><tspan class="no">21</tspan><tspan class="nm" dx="8">NC</tspan><tspan class="fn" dx="10"></tspan></text>
+<rect class="pad" x="546" y="511.8" width="17" height="12" rx="2"/>
+<text class="lab mut" x="576" y="521.8"><tspan class="no">20</tspan><tspan class="nm" dx="8">NC</tspan><tspan class="fn" dx="10">not connected (do not use)</tspan></text>
+<text class="cap" x="256" y="130" text-anchor="end">left side: 1 at top, 19 at bottom</text>
+<text class="cap" x="576" y="130">right side: 38 at top, 20 at bottom</text>
+</svg>
+  <div class="figcap">Pad order and sides follow Figure 5 (Pin Layout, top view) of Espressif's ESP32-WROVER-E datasheet v2.4: 19 pads per side at 1.27 mm pitch. Pad shapes are schematic. Scroll sideways on a narrow screen.</div></div>
+</section>
+<section>
+  <h2>The four connections</h2>
+  <div class="tablewrap"><table>
+  <thead><tr><th>Module pin</th><th>Signal</th><th>Goes to</th><th>Notes</th></tr></thead>
+  <tbody>
+  <tr><td class="pin"><span class="sw" style="background:var(--tx)"></span>35</td><td>TXD0 (GPIO1)</td><td>Adapter <strong>RX</strong></td><td>4th pad from the top on the right side.</td></tr>
+  <tr><td class="pin"><span class="sw" style="background:var(--rx)"></span>34</td><td>RXD0 (GPIO3)</td><td>Adapter <strong>TX</strong></td><td>5th from the top on the right, directly below pin 35. Check these two for a solder bridge.</td></tr>
+  <tr><td class="pin"><span class="sw" style="background:var(--io0)"></span>25</td><td>IO0 (boot strap)</td><td>Ground, only while powering up</td><td><strong>6th pad up from the bottom on the right side</strong> (14th from the top, 10 pads below TXD0). The five pads beneath it are IO2, IO15 and three unconnected ones. Hold low as power is applied.</td></tr>
+  <tr><td class="pin"><span class="sw" style="background:var(--gnd)"></span>38</td><td>GND</td><td>Adapter <strong>GND</strong></td><td>Top pad on the right. The shield can, pin 1 (top left), pin 15 (left side, 15th from the top) or the power jack ground work equally well.</td></tr>
+  </tbody></table></div>
+</section>
+<section class="cols">
+  <div>
+    <h2>Check before you solder</h2>
+    <ul>
+      <li>Find the antenna end: the bare zig-zag copper with no metal can over it. That end is the top of this drawing.</li>
+      <li>With the antenna up, pin 1 is the top pad on the left and pin 38 is the top pad on the right. The left side counts down 1 to 19; the right side counts down 38 to 20. There are no pads on the bottom edge.</li>
+      <li>Meter in continuity mode: pin 1, pin 15, pin 38 and the shield can should all beep together. If they do, you have the orientation right.</li>
+      <li>Second cross-check: pin 11 (IO26, left side, 11th from the top) should beep to the 2×6 header pin you found earlier.</li>
+      <li>Pins 34 and 35 must not beep to each other after soldering.</li>
+      <li>IO0 check: count 10 pads down from the TXD0 pad, or 6 up from the bottom. The bottom three pads on each side are unconnected.</li>
+    </ul>
+  </div>
+  <div>
+    <h2>Do not</h2>
+    <ul class="dont">
+      <li>Do not connect the adapter's VCC pin. Power the Hatch from its own 5 V jack and share only ground.</li>
+      <li>Do not leave the adapter jumper on 5 V. Set it to 3.3 V before connecting TX and RX.</li>
+      <li>Do not hold the connect button (two arrows, pin 4 / IO36) while applying power. That triggers the bootloader's recovery reset.</li>
+      <li>Do not use pin 3 (EN). It is not needed; power-cycling with IO0 held low enters download mode.</li>
+    </ul>
+  </div>
+</section>
+<p class="foot">Hatch functions come from this project's firmware analysis (gpio-map, hardware-details and the independent review). NC pads are not connected inside the module. First command once wired: <code>VERIFY=1 scripts/backup-and-gate.sh /dev/ttyUSB0</code></p>
+</div>

@@ -1,0 +1,252 @@
+#!/usr/bin/env python3
+"""Spotify Connect -> Hatch bridge.
+
+Runs librespot (a Spotify Connect receiver: the Hatch appears in the Spotify app's device list) with its pipe
+backend, reads its 44.1 kHz stereo PCM at real-time pace, and serves it as a 48 kHz mono MP3 stream that the Hatch
+plays (never 44.1 kHz, which this hardware plays at half speed):
+
+  GET /spotify.mp3   the live stream. A new listener first gets the last few seconds (HATCH_BACKLOG_S), so the
+                     Hatch starts with a full buffer on a weak link; gaps (pause, buffering) are sent as silence so
+                     the connection never starves. Home Assistant starts and stops the Hatch (see README).
+  GET /status        JSON: librespot running, listeners, current track, last player event, control mode, and
+                     lag_s: how far the furthest-behind listener trails librespot (its starting backlog plus what is
+                     queued for it), so a controller can let the Hatch finish a story's last seconds before stopping it.
+  POST /event        from spotify_event.py (localhost only): drives the Hatch in direct mode.
+
+Who starts and stops the Hatch:
+  Home Assistant (HATCH_SPOTIFY_WEBHOOK set): an HA automation, with the household's guards (homeassistant/).
+  Direct (HATCH_HOST + HATCH_API_KEY set, no webhook, or HATCH_CONTROL=direct): this bridge, over ESPHome's API,
+  for setups without Home Assistant (hatch_direct.py). HATCH_CONTROL=none: nothing; start the stream yourself.
+
+Volume: the Spotify app's slider drives the Hatch's own volume (Home Assistant sets it from librespot's
+volume_changed events). With HATCH_SYNC_VOLUME=1 (default) librespot outputs float samples and the bridge undoes its
+software volume, so the slider is applied once, on the Hatch, with no loss of resolution.
+
+Kid-safe: with HATCH_BLOCK_EXPLICIT=1 (default) a track Spotify marks explicit plays as silence.
+librespot keeps its own encrypted audio cache (SPOTIFY_CACHE_LIMIT); this bridge never writes audio to disk."""
+import array, collections, json, os, queue, subprocess, sys, threading, time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+E = os.environ.get
+NAME = E('SPOTIFY_NAME', 'Nursery Hatch')
+STATE, CACHE = E('SPOTIFY_STATE', '/state'), E('SPOTIFY_CACHE', '/cache')
+PORT = int(E('HATCH_STREAM_PORT', '8097'))
+BLOCK_EXPLICIT = E('HATCH_BLOCK_EXPLICIT', '1') == '1'
+BACKLOG_S = float(E('HATCH_BACKLOG_S', '6'))
+MP3_KBPS = E('HATCH_MP3_KBPS', '128')
+AF = E('HATCH_AF', 'pan=mono|c0=0.5*c0+0.5*c1,highpass=f=150,volume=6dB,alimiter=limit=0.89:level=false,aresample=48000')
+LIBRESPOT = E('LIBRESPOT', 'librespot')
+SYNC_VOLUME = E('HATCH_SYNC_VOLUME', '1') == '1'
+RATE, CH = 44100, 2
+SAMPLE = 4 if SYNC_VOLUME else 2         # F32 (volume undone here) or S16
+BPS = RATE * CH * SAMPLE                 # bytes per second
+TICK = 0.02
+# How far a listener may fall behind before it is dropped. A Hatch on weak Wi-Fi can stall for many seconds; while it
+# does, its audio queues here and goes out in a burst when the link recovers, refilling the Hatch's buffer.
+LISTENER_SLACK_S = float(E('HATCH_LISTENER_SLACK_S', '60'))
+FRAME = CH * SAMPLE
+
+def log(*a): print(time.strftime('%H:%M:%S'), *a, flush=True)
+
+lock = threading.Lock()
+listeners = set()                         # one queue per connected client
+lag_base = {}                             # queue -> seconds of backlog it started with
+ring = collections.deque()                # recent chunks for a new listener
+ring_bytes = 0
+status = {'librespot': False, 'since': None}
+
+def event_hook():
+    """librespot runs --onevent directly, so the hook must be executable: keep an executable copy in the state dir
+    (the image's copy may lack the exec bit, and the container runs as an unprivileged user)."""
+    import shutil
+    src = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'spotify_event.py')
+    dst = os.path.join(STATE, 'spotify_event.py')
+    shutil.copyfile(src, dst); os.chmod(dst, 0o755)
+    return dst
+
+def librespot_cmd():
+    c = [LIBRESPOT, '--name', NAME, '--device-type', 'speaker', '--backend', 'pipe', '--format', 'F32' if SYNC_VOLUME else 'S16',
+         '--bitrate', E('SPOTIFY_BITRATE', '320'), '--initial-volume', E('SPOTIFY_INITIAL_VOLUME', '100'), '--volume-ctrl', E('SPOTIFY_VOLUME_CTRL', 'linear'),
+         '--enable-volume-normalisation', '--system-cache', os.path.join(STATE, 'system'),
+         '--onevent', E('SPOTIFY_ONEVENT') or event_hook()]
+    if E('SPOTIFY_CACHE_LIMIT', '20G') == '0': c += ['--disable-audio-cache']
+    else: c += ['--cache', CACHE, '--cache-size-limit', E('SPOTIFY_CACHE_LIMIT', '20G')]
+    # Autoplay off: when an album or queue ends, playback ends (Home Assistant ends story time on that), instead of
+    # Spotify carrying on with "similar" content. SPOTIFY_AUTOPLAY=client follows the app's own setting.
+    if E('SPOTIFY_AUTOPLAY', 'off') in ('on', 'off'): c += ['--autoplay', E('SPOTIFY_AUTOPLAY', 'off')]
+    if E('SPOTIFY_ZEROCONF_PORT'): c += ['--zeroconf-port', E('SPOTIFY_ZEROCONF_PORT')]
+    # Advertise only the LAN address: with host networking, librespot may otherwise announce a Docker bridge
+    # address (e.g. 192.168.16.1) that phones cannot reach.
+    if E('SPOTIFY_ZEROCONF_INTERFACE'): c += ['--zeroconf-interface', E('SPOTIFY_ZEROCONF_INTERFACE')]
+    c += E('SPOTIFY_EXTRA_ARGS', '').split()
+    return c
+
+_mute = {'mtime': 0, 'explicit': False}
+def muted():
+    """True while the current track is explicit and blocking is on (track.json written by spotify_event.py)."""
+    if not BLOCK_EXPLICIT: return False
+    p = os.path.join(STATE, 'track.json')
+    try:
+        m = os.stat(p).st_mtime
+        if m != _mute['mtime']:
+            _mute['mtime'] = m; was = _mute['explicit']
+            _mute['explicit'] = str(json.load(open(p)).get('is_explicit', '')).lower() == 'true'
+            if _mute['explicit'] != was: log('explicit track: muted' if _mute['explicit'] else 'track not explicit: unmuted')
+    except (OSError, ValueError): pass
+    return _mute['explicit']
+
+_vol = {'mtime': 0, 'gain': 1.0}
+def unvolume_gain():
+    """1 / librespot's linear software volume (volume.json, written by spotify_event.py); 0 = muted."""
+    p = os.path.join(STATE, 'volume.json')
+    try:
+        m = os.stat(p).st_mtime
+        if m != _vol['mtime']:
+            _vol['mtime'] = m; v = int(json.load(open(p)).get('volume', 65535))
+            _vol['gain'] = 0.0 if v <= 0 else min(65535 / v, 1000.0)
+            log('spotify volume %d%%: bridge gain x%.2f' % (round(v * 100 / 65535), _vol['gain']))
+    except (OSError, ValueError, TypeError): pass
+    return _vol['gain']
+
+def unvolume(out):
+    if not SYNC_VOLUME: return out
+    g = unvolume_gain()
+    if g == 1.0: return out
+    if g == 0.0: return bytes(len(out))
+    a = array.array('f'); a.frombytes(out)
+    return array.array('f', [x * g for x in a]).tobytes()
+
+def broadcast(chunk):
+    global ring_bytes
+    with lock:
+        ring.append(chunk); ring_bytes += len(chunk)
+        while ring_bytes > BACKLOG_S * BPS: ring_bytes -= len(ring.popleft())
+        for q in list(listeners):
+            try: q.put_nowait(chunk)
+            except queue.Full: listeners.discard(q); lag_base.pop(q, None); end_listener(q)   # LISTENER_SLACK_S behind: gone
+
+def end_listener(q):
+    """Tell a listener's feeder to finish, without ever blocking: this runs under `lock`, and a blocking put on a
+    full queue froze the whole bridge (every stream and /status) until the socket broke (2026-10-15, ~25 s)."""
+    try: q.get_nowait()
+    except queue.Empty: pass
+    try: q.put_nowait(None)
+    except queue.Full: pass
+
+def pump():
+    """Run librespot forever; consume its PCM at real-time pace, silence when it has nothing."""
+    os.makedirs(os.path.join(STATE, 'system'), exist_ok=True)
+    while True:
+        log('starting librespot as', repr(NAME))
+        p = subprocess.Popen(librespot_cmd(), stdout=subprocess.PIPE, bufsize=0)
+        fd = p.stdout.fileno(); os.set_blocking(fd, False)
+        # Pipe slack: with the volume undone here the pipe stays at its default ~0.2 s, so a slider move and the
+        # matching gain change line up; without it, ~6 s of slack for librespot.
+        if not SYNC_VOLUME:
+            try:
+                import fcntl; fcntl.fcntl(fd, 1031, 1 << 20)     # F_SETPIPE_SZ
+            except (OSError, ImportError): pass
+        status.update(librespot=True, since=time.time())
+        buf = bytearray(); t0 = time.monotonic(); sent = 0
+        while p.poll() is None:
+            time.sleep(TICK)
+            due = (int((time.monotonic() - t0) * BPS) // FRAME) * FRAME - sent
+            if due <= 0: continue
+            if due > BPS:                                         # we were starved of CPU: resync, don't burst
+                t0 = time.monotonic(); sent = 0; continue
+            try:
+                while len(buf) < due:
+                    b = os.read(fd, max(due - len(buf), 4096))
+                    if not b: break
+                    buf += b
+            except BlockingIOError: pass
+            take = min(len(buf) // FRAME * FRAME, due)            # whole frames only, or the channels swap
+            out = unvolume(bytes(buf[:take])); del buf[:take]
+            if take < due: out += bytes(due - take)               # paused / buffering: silence
+            if muted(): out = bytes(len(out))
+            broadcast(out); sent += due
+        status.update(librespot=False); log('librespot exited with', p.returncode, '- restarting in 3 s'); time.sleep(3)
+
+def encoder():
+    return subprocess.Popen(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-f', 'f32le' if SYNC_VOLUME else 's16le', '-ar', str(RATE), '-ac', str(CH),
+                             '-i', 'pipe:0', '-af', AF, '-ar', '48000', '-ac', '1', '-c:a', 'libmp3lame', '-b:a', MP3_KBPS + 'k',
+                             '-write_xing', '0', '-id3v2_version', '0', '-f', 'mp3', 'pipe:1'],
+                            stdin=subprocess.PIPE, stdout=subprocess.PIPE, bufsize=0)
+
+CONTROL = E('HATCH_CONTROL') or ('ha' if E('HATCH_SPOTIFY_WEBHOOK') else 'direct' if E('HATCH_HOST') and E('HATCH_API_KEY') else 'none')
+direct = None
+def stream_url():
+    if E('HATCH_STREAM_URL'): return E('HATCH_STREAM_URL')
+    host = (E('SPOTIFY_ZEROCONF_INTERFACE') or '').split(',')[0].strip()
+    if not host:
+        import socket
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try: s.connect((E('HATCH_HOST') or '192.0.2.1', 9)); host = s.getsockname()[0]   # the address the Hatch reaches us on
+        finally: s.close()
+    return f'http://{host}:{PORT}/spotify.mp3'
+
+def read_json(name):
+    try: return json.load(open(os.path.join(STATE, name)))
+    except (OSError, ValueError): return None
+
+class H(BaseHTTPRequestHandler):
+    protocol_version = 'HTTP/1.0'
+    def do_HEAD(self):
+        if self.path.split('?')[0] != '/spotify.mp3': self.send_error(404); return
+        self.send_response(200); self.send_header('Content-Type', 'audio/mpeg'); self.send_header('Cache-Control', 'no-cache'); self.end_headers()
+    def do_GET(self):
+        path = self.path.split('?')[0]
+        if path == '/status':
+            with lock:
+                n = len(listeners)
+                lags = [lag_base.get(q, 0.0) + q.qsize() * TICK for q in listeners]
+            b = json.dumps({'librespot': status['librespot'], 'listeners': n, 'name': NAME, 'control': CONTROL,
+                            'lag_s': round(max(lags), 1) if lags else 0.0,
+                            'track': read_json('track.json'), 'player': read_json('player.json'),
+                            'explicit_muted': BLOCK_EXPLICIT and _mute['explicit']}).encode()
+            self.send_response(200); self.send_header('Content-Type', 'application/json'); self.send_header('Content-Length', str(len(b)))
+            self.end_headers(); self.wfile.write(b); return
+        if path != '/spotify.mp3': self.send_error(404); return
+        q = queue.Queue(maxsize=int(LISTENER_SLACK_S / TICK))
+        with lock: backlog = list(ring); listeners.add(q); lag_base[q] = sum(map(len, backlog)) / BPS
+        ff = encoder(); log('listener', self.client_address[0], 'connected')
+        def feed():
+            try:
+                for c in backlog: ff.stdin.write(c)
+                while True:
+                    c = q.get()
+                    if c is None: break
+                    ff.stdin.write(c)
+            except (BrokenPipeError, ValueError, OSError): pass
+            finally:
+                try: ff.stdin.close()
+                except OSError: pass
+        threading.Thread(target=feed, daemon=True).start()
+        try:
+            self.send_response(200); self.send_header('Content-Type', 'audio/mpeg'); self.send_header('Cache-Control', 'no-cache')
+            self.end_headers()
+            while True:
+                d = ff.stdout.read(4096)
+                if not d: break
+                self.wfile.write(d)
+        except (BrokenPipeError, ConnectionResetError, OSError): pass
+        finally:
+            with lock: listeners.discard(q); lag_base.pop(q, None)
+            try: q.put_nowait(None)
+            except queue.Full: pass
+            ff.kill(); ff.wait(); log('listener', self.client_address[0], 'gone')
+    def do_POST(self):
+        if self.path != '/event' or not self.client_address[0].startswith('127.'): self.send_error(404); return
+        try: ev = json.loads(self.rfile.read(min(int(self.headers.get('Content-Length', 0)), 65536))).get('event', '')
+        except (ValueError, AttributeError): ev = ''
+        self.send_response(204); self.end_headers()
+        if direct and ev: direct.event(ev)
+    def log_message(self, fmt, *a): pass
+
+if __name__ == '__main__':
+    threading.Thread(target=pump, daemon=True).start()
+    log(f'stream on :{PORT}/spotify.mp3, status on :{PORT}/status, Hatch control: {CONTROL}')
+    if CONTROL == 'direct':
+        import hatch_direct
+        direct = hatch_direct.Direct(stream_url(), STATE); log('direct mode: the Hatch at', E('HATCH_HOST'), 'plays', direct.url)
+    ThreadingHTTPServer(('0.0.0.0', PORT), H).serve_forever()

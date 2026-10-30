@@ -1,0 +1,134 @@
+# Home Assistant
+
+## Adding the device
+
+1. The device announces itself on the network; Home Assistant's ESPHome integration offers it under
+   *Settings → Devices & services*. You can also add it by IP address.
+2. When asked for the encryption key, enter `api_encryption_key` from your `secrets.yaml`.
+
+The device does not reboot when Home Assistant is unreachable (`api: reboot_timeout: 0s`), because a reboot
+would stop a playing sound.
+
+## Entities
+
+The node is called `nursery-hatch` with the friendly name "Nursery Hatch" (the `substitutions:` at the top
+of `hatch-rest.yaml`). The entity IDs below assume those defaults and Home Assistant's usual naming; check
+the real IDs on the device page.
+
+| Name | Assumed entity ID | Notes |
+|---|---|---|
+| Light | `light.nursery_hatch_light` | RGBW. Colour and white are exclusive modes. Restores its state after a reboot (default off). |
+| Speaker | `media_player.nursery_hatch_speaker` | Streaming. Stop only, no pause. Volume is shared with the card sounds. |
+| Sound | `select.nursery_hatch_sound` | `Off` or one of twelve card tracks. Returns to `Off` if the card or file is missing, and after a reboot. |
+| SD Sound Playing | `binary_sensor.nursery_hatch_sd_sound_playing` | On while a card track loops. |
+| Clock Display | `switch.nursery_hatch_clock_display` | Off blanks the clock. Restored after a reboot (default on). |
+| Volume Up / Down Button | `binary_sensor.nursery_hatch_volume_up_button`, `..._volume_down_button` | On while pressed. |
+| Brightness Up / Down Button | `binary_sensor.nursery_hatch_brightness_up_button`, `..._brightness_down_button` | On while pressed. |
+| Nightlight Button | `binary_sensor.nursery_hatch_nightlight_button` | On while pressed. |
+| Touch Ring | `binary_sensor.nursery_hatch_touch_ring` | On while touched. |
+| Connect Button | `binary_sensor.nursery_hatch_connect_button` | Plays a toot on the device (see [gestures.md](gestures.md)). |
+| LED Power Enable | `switch.nursery_hatch_led_power_enable` | Configuration entity. Always on; leave it alone. |
+| Amp Enable | `switch.nursery_hatch_amp_enable` | Configuration entity. Driven by the firmware. |
+| Restart | `button.nursery_hatch_restart` | Reboots the device. |
+
+### What the physical controls do on the device
+
+These actions run on the device and work without Home Assistant.
+
+| Control | Action |
+|---|---|
+| Volume up / down | Speaker volume up / down |
+| Brightness up / down | Light brightness +10 % / -10 % |
+| Nightlight button | Light off if it is on; otherwise warm white at 30 % brightness |
+| Touch ring | Toggle the light |
+| Connect button | Toot (a short sound effect from the card) |
+
+Because the controls already act on the device, automations on the button sensors add to that behaviour;
+they do not replace it.
+
+## Playing media
+
+Anything played through Home Assistant is converted by Home Assistant's ESPHome proxy to the format the
+media player declares: **FLAC, 48 kHz, mono**. That is why Home Assistant streams play at the correct speed
+regardless of the source format. A URL sent to the device by other means is not converted, and 44.1 kHz
+material then plays at half speed ([audio.md](audio.md#sample-rate-bug)).
+
+For music, prepare the files as described in [audio.md](audio.md#preparing-music).
+
+## Example automations
+
+These are sketches, not copies of a tested setup. Adjust entity IDs, times and media.
+
+### Bedtime: card sound with a streaming fallback
+
+Select a card sound. If the card cannot play it, the select goes back to `Off` and the binary sensor stays
+off; in that case stream a file instead.
+
+```yaml
+automation:
+  - alias: Nursery bedtime sound
+    triggers:
+      - trigger: time
+        at: "19:00:00"
+    actions:
+      - action: select.select_option
+        target:
+          entity_id: select.nursery_hatch_sound
+        data:
+          option: Water
+      - delay: "00:00:05"
+      - if:
+          - condition: state
+            entity_id: binary_sensor.nursery_hatch_sd_sound_playing
+            state: "off"
+        then:
+          - action: media_player.play_media
+            target:
+              entity_id: media_player.nursery_hatch_speaker
+            data:
+              media_content_id: media-source://media_source/local/water.mp3
+              media_content_type: music
+```
+
+A stream plays once; the card loop repeats until it is switched off. Use a long file for the fallback.
+
+### Clock off at night
+
+```yaml
+automation:
+  - alias: Nursery clock off at bedtime
+    triggers:
+      - trigger: time
+        at: "19:00:00"
+    actions:
+      - action: switch.turn_off
+        target:
+          entity_id: switch.nursery_hatch_clock_display
+
+  - alias: Nursery clock on in the morning
+    triggers:
+      - trigger: time
+        at: "06:00:00"
+    actions:
+      - action: switch.turn_on
+        target:
+          entity_id: switch.nursery_hatch_clock_display
+```
+
+### Stop the sound
+
+```yaml
+action: select.select_option
+target:
+  entity_id: select.nursery_hatch_sound
+data:
+  option: "Off"
+```
+
+## Limitations to plan around
+
+- `Sound` is not restored after a power loss. If the sound must come back, re-select it from an automation
+  when the device becomes available again.
+- Light effects exist (`Audio Reactive`, `Beat`); routines such as Settle or Sunrise do not yet
+  ([roadmap](../README.md#roadmap)), so slow fades come from Home Assistant transitions for now.
+- The clock time zone is fixed in the YAML (`time:` section), not taken from Home Assistant.

@@ -1,0 +1,3243 @@
+{
+ "_about": "Phonics intermissions for the nursery Hatch (a child who is learning to read). Rendered by scripts/show/build.py --only phonics to extracted/sounds/learn/<id>.flac plus learn/index.json (display = what the 4-digit display shows while it plays). [text](/ipa/) is a Kokoro (misaki) pronunciation override; for other voices only 'text' is sent. Each piece should run 10-25 s. Letter names carry explicit misaki phonemes (bare \"C.\" was read badly; the maintainer 10-04: \"the TTS spelling is bad\").",
+ "sounds": {
+  "A": {
+   "say": "aa",
+   "ipa": "ˈæ"
+  },
+  "B": {
+   "say": "buh",
+   "ipa": "bˈʌ"
+  },
+  "C": {
+   "say": "kuh",
+   "ipa": "kˈʌ"
+  },
+  "D": {
+   "say": "duh",
+   "ipa": "dˈʌ"
+  },
+  "E": {
+   "say": "eh",
+   "ipa": "ˈɛ"
+  },
+  "F": {
+   "say": "fuh",
+   "ipa": "fˈʌ"
+  },
+  "G": {
+   "say": "guh",
+   "ipa": "ɡˈʌ"
+  },
+  "H": {
+   "say": "huh",
+   "ipa": "hˈʌ"
+  },
+  "I": {
+   "say": "ih",
+   "ipa": "ˈɪ"
+  },
+  "J": {
+   "say": "juh",
+   "ipa": "ʤˈʌ"
+  },
+  "K": {
+   "say": "kuh",
+   "ipa": "kˈʌ"
+  },
+  "L": {
+   "say": "luh",
+   "ipa": "lˈʌ"
+  },
+  "M": {
+   "say": "muh",
+   "ipa": "mˈʌ"
+  },
+  "N": {
+   "say": "nuh",
+   "ipa": "nˈʌ"
+  },
+  "O": {
+   "say": "ah",
+   "ipa": "ˈɑ"
+  },
+  "P": {
+   "say": "puh",
+   "ipa": "pˈʌ"
+  },
+  "Q": {
+   "say": "kwuh",
+   "ipa": "kwˈʌ"
+  },
+  "R": {
+   "say": "ruh",
+   "ipa": "ɹˈʌ"
+  },
+  "S": {
+   "say": "suh",
+   "ipa": "sˈʌ"
+  },
+  "T": {
+   "say": "tuh",
+   "ipa": "tˈʌ"
+  },
+  "U": {
+   "say": "uh",
+   "ipa": "ˈʌ"
+  },
+  "V": {
+   "say": "vuh",
+   "ipa": "vˈʌ"
+  },
+  "W": {
+   "say": "wuh",
+   "ipa": "wˈʌ"
+  },
+  "X": {
+   "say": "ks",
+   "ipa": "ks"
+  },
+  "Y": {
+   "say": "yuh",
+   "ipa": "jˈʌ"
+  },
+  "Z": {
+   "say": "zuh",
+   "ipa": "zˈʌ"
+  }
+ },
+ "timing": {
+  "lead": 0.3,
+  "same_speaker": 0.35,
+  "turn": 0.6,
+  "beat": 1.3,
+  "tail": 1.6
+ },
+ "items": [
+  {
+   "id": "letter_a",
+   "type": "letter",
+   "letter": "A",
+   "display": "A",
+   "word": "apple",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "What sound does the letter [A](/ˈA/) make?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "[aa](/ˈæ/)!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teacher",
+     "text": "[A](/ˈA/) says [aa](/ˈæ/). [aa](/ˈæ/), apple!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teacher",
+     "text": "Can you say [aa](/ˈæ/)?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Great job!"
+    }
+   ]
+  },
+  {
+   "id": "letter_b",
+   "type": "letter",
+   "letter": "B",
+   "display": "B",
+   "word": "bunny",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "What sound does the letter [B](/bˈi/) make?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "[buh](/bˈʌ/)!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teacher",
+     "text": "[B](/bˈi/) says [buh](/bˈʌ/). [buh](/bˈʌ/), bunny!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teacher",
+     "text": "Can you say [buh](/bˈʌ/)?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Wonderful!"
+    }
+   ]
+  },
+  {
+   "id": "letter_c",
+   "type": "letter",
+   "letter": "C",
+   "display": "C",
+   "word": "cat",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "What sound does the letter [C](/sˈi/) make?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "[kuh](/kˈʌ/)!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teacher",
+     "text": "[C](/sˈi/) says [kuh](/kˈʌ/). [kuh](/kˈʌ/), cat!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teacher",
+     "text": "Can you say [kuh](/kˈʌ/)?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "You did it!"
+    }
+   ]
+  },
+  {
+   "id": "letter_d",
+   "type": "letter",
+   "letter": "D",
+   "display": "D",
+   "word": "dog",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "What sound does the letter [D](/dˈi/) make?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "[duh](/dˈʌ/)!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teacher",
+     "text": "[D](/dˈi/) says [duh](/dˈʌ/). [duh](/dˈʌ/), dog!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teacher",
+     "text": "Can you say [duh](/dˈʌ/)?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Super!"
+    }
+   ]
+  },
+  {
+   "id": "letter_e",
+   "type": "letter",
+   "letter": "E",
+   "display": "E",
+   "word": "egg",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "What sound does the letter [E](/ˈi/) make?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "[eh](/ˈɛ/)!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teacher",
+     "text": "[E](/ˈi/) says [eh](/ˈɛ/). [eh](/ˈɛ/), egg!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teacher",
+     "text": "Can you say [eh](/ˈɛ/)?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Yay! Great job!"
+    }
+   ]
+  },
+  {
+   "id": "letter_f",
+   "type": "letter",
+   "letter": "F",
+   "display": "F",
+   "word": "fish",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "What sound does the letter [F](/ˈɛf/) make?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "[fuh](/fˈʌ/)!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teacher",
+     "text": "[F](/ˈɛf/) says [fuh](/fˈʌ/). [fuh](/fˈʌ/), fish!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teacher",
+     "text": "Can you say [fuh](/fˈʌ/)?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Good listening!"
+    }
+   ]
+  },
+  {
+   "id": "letter_g",
+   "type": "letter",
+   "letter": "G",
+   "display": "G",
+   "word": "goat",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "What sound does the letter [G](/ʤˈi/) make?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "[guh](/ɡˈʌ/)!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teacher",
+     "text": "[G](/ʤˈi/) says [guh](/ɡˈʌ/). [guh](/ɡˈʌ/), goat!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teacher",
+     "text": "Can you say [guh](/ɡˈʌ/)?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Great job!"
+    }
+   ]
+  },
+  {
+   "id": "letter_h",
+   "type": "letter",
+   "letter": "H",
+   "display": "H",
+   "word": "hat",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "What sound does the letter [H](/ˈAʧ/) make?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "[huh](/hˈʌ/)!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teacher",
+     "text": "[H](/ˈAʧ/) says [huh](/hˈʌ/). [huh](/hˈʌ/), hat!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teacher",
+     "text": "Can you say [huh](/hˈʌ/)?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Wonderful!"
+    }
+   ]
+  },
+  {
+   "id": "letter_i",
+   "type": "letter",
+   "letter": "I",
+   "display": "I",
+   "word": "igloo",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "What sound does the letter [I](/ˈI/) make?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "[ih](/ˈɪ/)!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teacher",
+     "text": "[I](/ˈI/) says [ih](/ˈɪ/). [ih](/ˈɪ/), igloo!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teacher",
+     "text": "Can you say [ih](/ˈɪ/)?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "You did it!"
+    }
+   ]
+  },
+  {
+   "id": "letter_j",
+   "type": "letter",
+   "letter": "J",
+   "display": "J",
+   "word": "jellyfish",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "What sound does the letter [J](/ʤˈA/) make?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "[juh](/ʤˈʌ/)!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teacher",
+     "text": "[J](/ʤˈA/) says [juh](/ʤˈʌ/). [juh](/ʤˈʌ/), jellyfish!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teacher",
+     "text": "Can you say [juh](/ʤˈʌ/)?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Super!"
+    }
+   ]
+  },
+  {
+   "id": "letter_k",
+   "type": "letter",
+   "letter": "K",
+   "display": "K",
+   "word": "kite",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "What sound does the letter [K](/kˈA/) make?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "[kuh](/kˈʌ/)!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teacher",
+     "text": "[K](/kˈA/) says [kuh](/kˈʌ/). [kuh](/kˈʌ/), kite!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teacher",
+     "text": "Can you say [kuh](/kˈʌ/)?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Yay! Great job!"
+    }
+   ]
+  },
+  {
+   "id": "letter_l",
+   "type": "letter",
+   "letter": "L",
+   "display": "L",
+   "word": "lion",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "What sound does the letter [L](/ˈɛl/) make?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "[luh](/lˈʌ/)!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teacher",
+     "text": "[L](/ˈɛl/) says [luh](/lˈʌ/). [luh](/lˈʌ/), lion!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teacher",
+     "text": "Can you say [luh](/lˈʌ/)?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Good listening!"
+    }
+   ]
+  },
+  {
+   "id": "letter_m",
+   "type": "letter",
+   "letter": "M",
+   "display": "M",
+   "word": "moon",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "What sound does the letter [M](/ˈɛm/) make?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "[muh](/mˈʌ/)!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teacher",
+     "text": "[M](/ˈɛm/) says [muh](/mˈʌ/). [muh](/mˈʌ/), moon!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teacher",
+     "text": "Can you say [muh](/mˈʌ/)?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Great job!"
+    }
+   ]
+  },
+  {
+   "id": "letter_n",
+   "type": "letter",
+   "letter": "N",
+   "display": "N",
+   "word": "nest",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "What sound does the letter [N](/ˈɛn/) make?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "[nuh](/nˈʌ/)!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teacher",
+     "text": "[N](/ˈɛn/) says [nuh](/nˈʌ/). [nuh](/nˈʌ/), nest!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teacher",
+     "text": "Can you say [nuh](/nˈʌ/)?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Wonderful!"
+    }
+   ]
+  },
+  {
+   "id": "letter_o",
+   "type": "letter",
+   "letter": "O",
+   "display": "O",
+   "word": "octopus",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "What sound does the letter [O](/ˈO/) make?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "[ah](/ˈɑ/)!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teacher",
+     "text": "[O](/ˈO/) says [ah](/ˈɑ/). [ah](/ˈɑ/), octopus!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teacher",
+     "text": "Can you say [ah](/ˈɑ/)?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "You did it!"
+    }
+   ]
+  },
+  {
+   "id": "letter_p",
+   "type": "letter",
+   "letter": "P",
+   "display": "P",
+   "word": "pig",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "What sound does the letter [P](/pˈi/) make?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "[puh](/pˈʌ/)!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teacher",
+     "text": "[P](/pˈi/) says [puh](/pˈʌ/). [puh](/pˈʌ/), pig!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teacher",
+     "text": "Can you say [puh](/pˈʌ/)?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Super!"
+    }
+   ]
+  },
+  {
+   "id": "letter_q",
+   "type": "letter",
+   "letter": "Q",
+   "display": "Q",
+   "word": "queen",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "What sound does the letter [Q](/kjˈu/) make?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "[kwuh](/kwˈʌ/)!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teacher",
+     "text": "[Q](/kjˈu/) says [kwuh](/kwˈʌ/). [kwuh](/kwˈʌ/), queen!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teacher",
+     "text": "Can you say [kwuh](/kwˈʌ/)?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Yay! Great job!"
+    }
+   ]
+  },
+  {
+   "id": "letter_r",
+   "type": "letter",
+   "letter": "R",
+   "display": "R",
+   "word": "rabbit",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "What sound does the letter [R](/ˈɑɹ/) make?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "[ruh](/ɹˈʌ/)!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teacher",
+     "text": "[R](/ˈɑɹ/) says [ruh](/ɹˈʌ/). [ruh](/ɹˈʌ/), rabbit!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teacher",
+     "text": "Can you say [ruh](/ɹˈʌ/)?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Good listening!"
+    }
+   ]
+  },
+  {
+   "id": "letter_s",
+   "type": "letter",
+   "letter": "S",
+   "display": "S",
+   "word": "sun",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "What sound does the letter [S](/ˈɛs/) make?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "[suh](/sˈʌ/)!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teacher",
+     "text": "[S](/ˈɛs/) says [suh](/sˈʌ/). [suh](/sˈʌ/), sun!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teacher",
+     "text": "Can you say [suh](/sˈʌ/)?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Great job!"
+    }
+   ]
+  },
+  {
+   "id": "letter_t",
+   "type": "letter",
+   "letter": "T",
+   "display": "T",
+   "word": "turtle",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "What sound does the letter [T](/tˈi/) make?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "[tuh](/tˈʌ/)!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teacher",
+     "text": "[T](/tˈi/) says [tuh](/tˈʌ/). [tuh](/tˈʌ/), turtle!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teacher",
+     "text": "Can you say [tuh](/tˈʌ/)?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Wonderful!"
+    }
+   ]
+  },
+  {
+   "id": "letter_u",
+   "type": "letter",
+   "letter": "U",
+   "display": "U",
+   "word": "umbrella",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "What sound does the letter [U](/jˈu/) make?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "[uh](/ˈʌ/)!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teacher",
+     "text": "[U](/jˈu/) says [uh](/ˈʌ/). [uh](/ˈʌ/), umbrella!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teacher",
+     "text": "Can you say [uh](/ˈʌ/)?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "You did it!"
+    }
+   ]
+  },
+  {
+   "id": "letter_v",
+   "type": "letter",
+   "letter": "V",
+   "display": "V",
+   "word": "van",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "What sound does the letter [V](/vˈi/) make?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "[vuh](/vˈʌ/)!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teacher",
+     "text": "[V](/vˈi/) says [vuh](/vˈʌ/). [vuh](/vˈʌ/), van!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teacher",
+     "text": "Can you say [vuh](/vˈʌ/)?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Super!"
+    }
+   ]
+  },
+  {
+   "id": "letter_w",
+   "type": "letter",
+   "letter": "W",
+   "display": "W",
+   "word": "wagon",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "What sound does the letter [W](/dˈʌbᵊljˌu/) make?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "[wuh](/wˈʌ/)!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teacher",
+     "text": "[W](/dˈʌbᵊljˌu/) says [wuh](/wˈʌ/). [wuh](/wˈʌ/), wagon!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teacher",
+     "text": "Can you say [wuh](/wˈʌ/)?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Yay! Great job!"
+    }
+   ]
+  },
+  {
+   "id": "letter_x",
+   "type": "letter",
+   "letter": "X",
+   "display": "X",
+   "word": "fox",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "What sound does the letter [X](/ˈɛks/) make?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "[ks](/ks/)! [X](/ˈɛks/) says [ks](/ks/), like the end of fox!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teacher",
+     "text": "Fox! Box! Six!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teacher",
+     "text": "Can you say fox?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Good listening!"
+    }
+   ]
+  },
+  {
+   "id": "letter_y",
+   "type": "letter",
+   "letter": "Y",
+   "display": "Y",
+   "word": "yo-yo",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "What sound does the letter [Y](/wˈI/) make?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "[yuh](/jˈʌ/)!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teacher",
+     "text": "[Y](/wˈI/) says [yuh](/jˈʌ/). [yuh](/jˈʌ/), yo-yo!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teacher",
+     "text": "Can you say [yuh](/jˈʌ/)?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Great job!"
+    }
+   ]
+  },
+  {
+   "id": "letter_z",
+   "type": "letter",
+   "letter": "Z",
+   "display": "Z",
+   "word": "zebra",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "What sound does the letter [Z](/zˈi/) make?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "[zuh](/zˈʌ/)!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teacher",
+     "text": "[Z](/zˈi/) says [zuh](/zˈʌ/). [zuh](/zˈʌ/), zebra!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teacher",
+     "text": "Can you say [zuh](/zˈʌ/)?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Wonderful!"
+    }
+   ]
+  },
+  {
+   "id": "blend_cat",
+   "type": "blend",
+   "word": "cat",
+   "display": "CAT",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "Let's read a word!"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teacher",
+     "text": "[C](/sˈi/)... [A](/ˈA/)... [T](/tˈi/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "[kuh](/kˈʌ/)... [aa](/ˈæ/)... [tuh](/tˈʌ/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "Put it together!"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Cat!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teacher",
+     "text": "You read cat! Great job!"
+    }
+   ]
+  },
+  {
+   "id": "blend_dog",
+   "type": "blend",
+   "word": "dog",
+   "display": "DOG",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "Let's read a word!"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teacher",
+     "text": "[D](/dˈi/)... [O](/ˈO/)... [G](/ʤˈi/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "[duh](/dˈʌ/)... [ah](/ˈɑ/)... [guh](/ɡˈʌ/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "Put it together!"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Dog!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teacher",
+     "text": "You read dog! Wonderful!"
+    }
+   ]
+  },
+  {
+   "id": "blend_sun",
+   "type": "blend",
+   "word": "sun",
+   "display": "SUN",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "Let's read a word!"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teacher",
+     "text": "[S](/ˈɛs/)... [U](/jˈu/)... [N](/ˈɛn/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "[suh](/sˈʌ/)... [uh](/ˈʌ/)... [nuh](/nˈʌ/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "Put it together!"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Sun!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teacher",
+     "text": "You read sun! You did it!"
+    }
+   ]
+  },
+  {
+   "id": "blend_pig",
+   "type": "blend",
+   "word": "pig",
+   "display": "PIG",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "Let's read a word!"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teacher",
+     "text": "[P](/pˈi/)... [I](/ˈI/)... [G](/ʤˈi/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "[puh](/pˈʌ/)... [ih](/ˈɪ/)... [guh](/ɡˈʌ/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "Put it together!"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Pig!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teacher",
+     "text": "You read pig! Super!"
+    }
+   ]
+  },
+  {
+   "id": "blend_hat",
+   "type": "blend",
+   "word": "hat",
+   "display": "HAT",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "Let's read a word!"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teacher",
+     "text": "[H](/ˈAʧ/)... [A](/ˈA/)... [T](/tˈi/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "[huh](/hˈʌ/)... [aa](/ˈæ/)... [tuh](/tˈʌ/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "Put it together!"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Hat!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teacher",
+     "text": "You read hat! Yay! Great job!"
+    }
+   ]
+  },
+  {
+   "id": "blend_bed",
+   "type": "blend",
+   "word": "bed",
+   "display": "BED",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "Let's read a word!"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teacher",
+     "text": "[B](/bˈi/)... [E](/ˈi/)... [D](/dˈi/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "[buh](/bˈʌ/)... [eh](/ˈɛ/)... [duh](/dˈʌ/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "Put it together!"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Bed!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teacher",
+     "text": "You read bed! Good listening!"
+    }
+   ]
+  },
+  {
+   "id": "blend_cup",
+   "type": "blend",
+   "word": "cup",
+   "display": "CUP",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "Let's read a word!"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teacher",
+     "text": "[C](/sˈi/)... [U](/jˈu/)... [P](/pˈi/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "[kuh](/kˈʌ/)... [uh](/ˈʌ/)... [puh](/pˈʌ/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "Put it together!"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Cup!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teacher",
+     "text": "You read cup! Great job!"
+    }
+   ]
+  },
+  {
+   "id": "blend_bus",
+   "type": "blend",
+   "word": "bus",
+   "display": "BUS",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "Let's read a word!"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teacher",
+     "text": "[B](/bˈi/)... [U](/jˈu/)... [S](/ˈɛs/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "[buh](/bˈʌ/)... [uh](/ˈʌ/)... [suh](/sˈʌ/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "Put it together!"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Bus!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teacher",
+     "text": "You read bus! Wonderful!"
+    }
+   ]
+  },
+  {
+   "id": "blend_fox",
+   "type": "blend",
+   "word": "fox",
+   "display": "FOX",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "Let's read a word!"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teacher",
+     "text": "[F](/ˈɛf/)... [O](/ˈO/)... [X](/ˈɛks/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "[fuh](/fˈʌ/)... [ah](/ˈɑ/)... [ks](/ks/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "Put it together!"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Fox!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teacher",
+     "text": "You read fox! You did it!"
+    }
+   ]
+  },
+  {
+   "id": "blend_hen",
+   "type": "blend",
+   "word": "hen",
+   "display": "HEN",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "Let's read a word!"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teacher",
+     "text": "[H](/ˈAʧ/)... [E](/ˈi/)... [N](/ˈɛn/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "[huh](/hˈʌ/)... [eh](/ˈɛ/)... [nuh](/nˈʌ/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "Put it together!"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Hen!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teacher",
+     "text": "You read hen! Super!"
+    }
+   ]
+  },
+  {
+   "id": "blend_bat",
+   "type": "blend",
+   "word": "bat",
+   "display": "BAT",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "Let's read a word!"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teacher",
+     "text": "[B](/bˈi/)... [A](/ˈA/)... [T](/tˈi/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "[buh](/bˈʌ/)... [aa](/ˈæ/)... [tuh](/tˈʌ/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "Put it together!"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Bat!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teacher",
+     "text": "You read bat! Yay! Great job!"
+    }
+   ]
+  },
+  {
+   "id": "blend_mop",
+   "type": "blend",
+   "word": "mop",
+   "display": "MOP",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "Let's read a word!"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teacher",
+     "text": "[M](/ˈɛm/)... [O](/ˈO/)... [P](/pˈi/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "[muh](/mˈʌ/)... [ah](/ˈɑ/)... [puh](/pˈʌ/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "Put it together!"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Mop!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teacher",
+     "text": "You read mop! Good listening!"
+    }
+   ]
+  },
+  {
+   "id": "blend_pan",
+   "type": "blend",
+   "word": "pan",
+   "display": "PAN",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "Let's read a word!"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teacher",
+     "text": "[P](/pˈi/)... [A](/ˈA/)... [N](/ˈɛn/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "[puh](/pˈʌ/)... [aa](/ˈæ/)... [nuh](/nˈʌ/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "Put it together!"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Pan!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teacher",
+     "text": "You read pan! Great job!"
+    }
+   ]
+  },
+  {
+   "id": "blend_jam",
+   "type": "blend",
+   "word": "jam",
+   "display": "JAM",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "Let's read a word!"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teacher",
+     "text": "[J](/ʤˈA/)... [A](/ˈA/)... [M](/ˈɛm/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "[juh](/ʤˈʌ/)... [aa](/ˈæ/)... [muh](/mˈʌ/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "Put it together!"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Jam!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teacher",
+     "text": "You read jam! Wonderful!"
+    }
+   ]
+  },
+  {
+   "id": "blend_net",
+   "type": "blend",
+   "word": "net",
+   "display": "NET",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "Let's read a word!"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teacher",
+     "text": "[N](/ˈɛn/)... [E](/ˈi/)... [T](/tˈi/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "[nuh](/nˈʌ/)... [eh](/ˈɛ/)... [tuh](/tˈʌ/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "Put it together!"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Net!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teacher",
+     "text": "You read net! You did it!"
+    }
+   ]
+  },
+  {
+   "id": "blend_pen",
+   "type": "blend",
+   "word": "pen",
+   "display": "PEN",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "Let's read a word!"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teacher",
+     "text": "[P](/pˈi/)... [E](/ˈi/)... [N](/ˈɛn/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "[puh](/pˈʌ/)... [eh](/ˈɛ/)... [nuh](/nˈʌ/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "Put it together!"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Pen!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teacher",
+     "text": "You read pen! Super!"
+    }
+   ]
+  },
+  {
+   "id": "blend_map",
+   "type": "blend",
+   "word": "map",
+   "display": "MAP",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "Let's read a word!"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teacher",
+     "text": "[M](/ˈɛm/)... [A](/ˈA/)... [P](/pˈi/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "[muh](/mˈʌ/)... [aa](/ˈæ/)... [puh](/pˈʌ/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "Put it together!"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Map!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teacher",
+     "text": "You read map! Yay! Great job!"
+    }
+   ]
+  },
+  {
+   "id": "blend_bug",
+   "type": "blend",
+   "word": "bug",
+   "display": "BUG",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "Let's read a word!"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teacher",
+     "text": "[B](/bˈi/)... [U](/jˈu/)... [G](/ʤˈi/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "[buh](/bˈʌ/)... [uh](/ˈʌ/)... [guh](/ɡˈʌ/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "Put it together!"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Bug!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teacher",
+     "text": "You read bug! Good listening!"
+    }
+   ]
+  },
+  {
+   "id": "blend_rug",
+   "type": "blend",
+   "word": "rug",
+   "display": "RUG",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "Let's read a word!"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teacher",
+     "text": "[R](/ˈɑɹ/)... [U](/jˈu/)... [G](/ʤˈi/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "[ruh](/ɹˈʌ/)... [uh](/ˈʌ/)... [guh](/ɡˈʌ/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "Put it together!"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Rug!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teacher",
+     "text": "You read rug! Great job!"
+    }
+   ]
+  },
+  {
+   "id": "blend_fan",
+   "type": "blend",
+   "word": "fan",
+   "display": "FAN",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "Let's read a word!"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teacher",
+     "text": "[F](/ˈɛf/)... [A](/ˈA/)... [N](/ˈɛn/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "[fuh](/fˈʌ/)... [aa](/ˈæ/)... [nuh](/nˈʌ/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "Put it together!"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Fan!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teacher",
+     "text": "You read fan! Wonderful!"
+    }
+   ]
+  },
+  {
+   "id": "blend_bag",
+   "type": "blend",
+   "word": "bag",
+   "display": "BAG",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "Let's read a word!"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teacher",
+     "text": "[B](/bˈi/)... [A](/ˈA/)... [G](/ʤˈi/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "[buh](/bˈʌ/)... [aa](/ˈæ/)... [guh](/ɡˈʌ/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "Put it together!"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Bag!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teacher",
+     "text": "You read bag! You did it!"
+    }
+   ]
+  },
+  {
+   "id": "blend_log",
+   "type": "blend",
+   "word": "log",
+   "display": "LOG",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "Let's read a word!"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teacher",
+     "text": "[L](/ˈɛl/)... [O](/ˈO/)... [G](/ʤˈi/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "[luh](/lˈʌ/)... [ah](/ˈɑ/)... [guh](/ɡˈʌ/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "Put it together!"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Log!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teacher",
+     "text": "You read log! Super!"
+    }
+   ]
+  },
+  {
+   "id": "blend_box",
+   "type": "blend",
+   "word": "box",
+   "display": "BOX",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "Let's read a word!"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teacher",
+     "text": "[B](/bˈi/)... [O](/ˈO/)... [X](/ˈɛks/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "[buh](/bˈʌ/)... [ah](/ˈɑ/)... [ks](/ks/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "Put it together!"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Box!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teacher",
+     "text": "You read box! Yay! Great job!"
+    }
+   ]
+  },
+  {
+   "id": "blend_web",
+   "type": "blend",
+   "word": "web",
+   "display": "WEB",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "Let's read a word!"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teacher",
+     "text": "[W](/dˈʌbᵊljˌu/)... [E](/ˈi/)... [B](/bˈi/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "[wuh](/wˈʌ/)... [eh](/ˈɛ/)... [buh](/bˈʌ/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "Put it together!"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Web!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teacher",
+     "text": "You read web! Good listening!"
+    }
+   ]
+  },
+  {
+   "id": "blend_van",
+   "type": "blend",
+   "word": "van",
+   "display": "VAN",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "Let's read a word!"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teacher",
+     "text": "[V](/vˈi/)... [A](/ˈA/)... [N](/ˈɛn/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "[vuh](/vˈʌ/)... [aa](/ˈæ/)... [nuh](/nˈʌ/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "Put it together!"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Van!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teacher",
+     "text": "You read van! Great job!"
+    }
+   ]
+  },
+  {
+   "id": "blend_wig",
+   "type": "blend",
+   "word": "wig",
+   "display": "WIG",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "Let's read a word!"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teacher",
+     "text": "[W](/dˈʌbᵊljˌu/)... [I](/ˈI/)... [G](/ʤˈi/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "[wuh](/wˈʌ/)... [ih](/ˈɪ/)... [guh](/ɡˈʌ/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "Put it together!"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Wig!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teacher",
+     "text": "You read wig! Wonderful!"
+    }
+   ]
+  },
+  {
+   "id": "blend_pot",
+   "type": "blend",
+   "word": "pot",
+   "display": "POT",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "Let's read a word!"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teacher",
+     "text": "[P](/pˈi/)... [O](/ˈO/)... [T](/tˈi/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "[puh](/pˈʌ/)... [ah](/ˈɑ/)... [tuh](/tˈʌ/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "Put it together!"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Pot!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teacher",
+     "text": "You read pot! You did it!"
+    }
+   ]
+  },
+  {
+   "id": "blend_red",
+   "type": "blend",
+   "word": "red",
+   "display": "RED",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "Let's read a word!"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teacher",
+     "text": "[R](/ˈɑɹ/)... [E](/ˈi/)... [D](/dˈi/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "[ruh](/ɹˈʌ/)... [eh](/ˈɛ/)... [duh](/dˈʌ/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "Put it together!"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Red!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teacher",
+     "text": "You read red! Super!"
+    }
+   ]
+  },
+  {
+   "id": "blend_ten",
+   "type": "blend",
+   "word": "ten",
+   "display": "TEN",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "Let's read a word!"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teacher",
+     "text": "[T](/tˈi/)... [E](/ˈi/)... [N](/ˈɛn/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "[tuh](/tˈʌ/)... [eh](/ˈɛ/)... [nuh](/nˈʌ/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "Put it together!"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Ten!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teacher",
+     "text": "You read ten! Yay! Great job!"
+    }
+   ]
+  },
+  {
+   "id": "blend_zip",
+   "type": "blend",
+   "word": "zip",
+   "display": "ZIP",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "Let's read a word!"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teacher",
+     "text": "[Z](/zˈi/)... [I](/ˈI/)... [P](/pˈi/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "[zuh](/zˈʌ/)... [ih](/ˈɪ/)... [puh](/pˈʌ/)..."
+    },
+    {
+     "pause": 0.9
+    },
+    {
+     "role": "teacher",
+     "text": "Put it together!"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Zip!"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teacher",
+     "text": "You read zip! Good listening!"
+    }
+   ]
+  },
+  {
+   "id": "rhyme_cat",
+   "type": "rhyme",
+   "word": "cat",
+   "rhymes": [
+    "hat",
+    "bat",
+    "mat"
+   ],
+   "display": "CAT",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "Rhyme time!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teacher",
+     "text": "What rhymes with cat?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Hat!"
+    },
+    {
+     "pause": 0.45
+    },
+    {
+     "role": "teacher",
+     "text": "Bat!"
+    },
+    {
+     "pause": 0.45
+    },
+    {
+     "role": "teacher",
+     "text": "Mat!"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teacher",
+     "text": "Cat, hat, bat, and mat. They all end with [at](/ˈæt/)!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teacher",
+     "text": "You did it!"
+    }
+   ]
+  },
+  {
+   "id": "rhyme_dog",
+   "type": "rhyme",
+   "word": "dog",
+   "rhymes": [
+    "log",
+    "frog",
+    "hog"
+   ],
+   "display": "DOG",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "Rhyme time!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teacher",
+     "text": "What rhymes with dog?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Log!"
+    },
+    {
+     "pause": 0.45
+    },
+    {
+     "role": "teacher",
+     "text": "Frog!"
+    },
+    {
+     "pause": 0.45
+    },
+    {
+     "role": "teacher",
+     "text": "Hog!"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teacher",
+     "text": "Dog, log, frog, and hog. They all end with [og](/ˈɔɡ/)!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teacher",
+     "text": "Super!"
+    }
+   ]
+  },
+  {
+   "id": "rhyme_sun",
+   "type": "rhyme",
+   "word": "sun",
+   "rhymes": [
+    "bun",
+    "fun",
+    "run"
+   ],
+   "display": "SUN",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "Rhyme time!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teacher",
+     "text": "What rhymes with sun?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Bun!"
+    },
+    {
+     "pause": 0.45
+    },
+    {
+     "role": "teacher",
+     "text": "Fun!"
+    },
+    {
+     "pause": 0.45
+    },
+    {
+     "role": "teacher",
+     "text": "Run!"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teacher",
+     "text": "Sun, bun, fun, and run. They all end with [un](/ˈʌn/)!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teacher",
+     "text": "Yay! Great job!"
+    }
+   ]
+  },
+  {
+   "id": "rhyme_pig",
+   "type": "rhyme",
+   "word": "pig",
+   "rhymes": [
+    "wig",
+    "dig",
+    "big"
+   ],
+   "display": "PIG",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "Rhyme time!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teacher",
+     "text": "What rhymes with pig?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Wig!"
+    },
+    {
+     "pause": 0.45
+    },
+    {
+     "role": "teacher",
+     "text": "Dig!"
+    },
+    {
+     "pause": 0.45
+    },
+    {
+     "role": "teacher",
+     "text": "Big!"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teacher",
+     "text": "Pig, wig, dig, and big. They all end with [ig](/ˈɪɡ/)!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teacher",
+     "text": "Good rhyming!"
+    }
+   ]
+  },
+  {
+   "id": "rhyme_bed",
+   "type": "rhyme",
+   "word": "bed",
+   "rhymes": [
+    "red",
+    "sled",
+    "Ted"
+   ],
+   "display": "BED",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "Rhyme time!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teacher",
+     "text": "What rhymes with bed?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Red!"
+    },
+    {
+     "pause": 0.45
+    },
+    {
+     "role": "teacher",
+     "text": "Sled!"
+    },
+    {
+     "pause": 0.45
+    },
+    {
+     "role": "teacher",
+     "text": "Ted!"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teacher",
+     "text": "Bed, red, sled, and Ted. They all end with [ed](/ˈɛd/)!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teacher",
+     "text": "Great job!"
+    }
+   ]
+  },
+  {
+   "id": "rhyme_bug",
+   "type": "rhyme",
+   "word": "bug",
+   "rhymes": [
+    "hug",
+    "rug",
+    "mug"
+   ],
+   "display": "BUG",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "Rhyme time!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teacher",
+     "text": "What rhymes with bug?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Hug!"
+    },
+    {
+     "pause": 0.45
+    },
+    {
+     "role": "teacher",
+     "text": "Rug!"
+    },
+    {
+     "pause": 0.45
+    },
+    {
+     "role": "teacher",
+     "text": "Mug!"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teacher",
+     "text": "Bug, hug, rug, and mug. They all end with [ug](/ˈʌɡ/)!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teacher",
+     "text": "Wonderful!"
+    }
+   ]
+  },
+  {
+   "id": "rhyme_cake",
+   "type": "rhyme",
+   "word": "cake",
+   "rhymes": [
+    "lake",
+    "snake",
+    "bake"
+   ],
+   "display": "CAKE",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "Rhyme time!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teacher",
+     "text": "What rhymes with cake?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Lake!"
+    },
+    {
+     "pause": 0.45
+    },
+    {
+     "role": "teacher",
+     "text": "Snake!"
+    },
+    {
+     "pause": 0.45
+    },
+    {
+     "role": "teacher",
+     "text": "Bake!"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teacher",
+     "text": "Cake, lake, snake, and bake. They all end with [ake](/ˈAk/)!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teacher",
+     "text": "You did it!"
+    }
+   ]
+  },
+  {
+   "id": "rhyme_bee",
+   "type": "rhyme",
+   "word": "bee",
+   "rhymes": [
+    "tree",
+    "knee",
+    "three"
+   ],
+   "display": "BEE",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "Rhyme time!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teacher",
+     "text": "What rhymes with bee?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Tree!"
+    },
+    {
+     "pause": 0.45
+    },
+    {
+     "role": "teacher",
+     "text": "Knee!"
+    },
+    {
+     "pause": 0.45
+    },
+    {
+     "role": "teacher",
+     "text": "Three!"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teacher",
+     "text": "Bee, tree, knee, and three. They all end with [ee](/ˈi/)!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teacher",
+     "text": "Super!"
+    }
+   ]
+  },
+  {
+   "id": "rhyme_star",
+   "type": "rhyme",
+   "word": "star",
+   "rhymes": [
+    "car",
+    "jar",
+    "far"
+   ],
+   "display": "STAR",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "Rhyme time!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teacher",
+     "text": "What rhymes with star?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Car!"
+    },
+    {
+     "pause": 0.45
+    },
+    {
+     "role": "teacher",
+     "text": "Jar!"
+    },
+    {
+     "pause": 0.45
+    },
+    {
+     "role": "teacher",
+     "text": "Far!"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teacher",
+     "text": "Star, car, jar, and far. They all end with [ar](/ˈɑɹ/)!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teacher",
+     "text": "Yay! Great job!"
+    }
+   ]
+  },
+  {
+   "id": "rhyme_moon",
+   "type": "rhyme",
+   "word": "moon",
+   "rhymes": [
+    "spoon",
+    "June",
+    "balloon"
+   ],
+   "display": "MOON",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "Rhyme time!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teacher",
+     "text": "What rhymes with moon?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Spoon!"
+    },
+    {
+     "pause": 0.45
+    },
+    {
+     "role": "teacher",
+     "text": "June!"
+    },
+    {
+     "pause": 0.45
+    },
+    {
+     "role": "teacher",
+     "text": "Balloon!"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teacher",
+     "text": "Moon, spoon, June, and balloon. They all end with [oon](/ˈun/)!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teacher",
+     "text": "Good rhyming!"
+    }
+   ]
+  },
+  {
+   "id": "rhyme_hen",
+   "type": "rhyme",
+   "word": "hen",
+   "rhymes": [
+    "pen",
+    "ten",
+    "den"
+   ],
+   "display": "HEN",
+   "segments": [
+    {
+     "role": "teacher",
+     "text": "Rhyme time!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teacher",
+     "text": "What rhymes with hen?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "teacher",
+     "text": "Pen!"
+    },
+    {
+     "pause": 0.45
+    },
+    {
+     "role": "teacher",
+     "text": "Ten!"
+    },
+    {
+     "pause": 0.45
+    },
+    {
+     "role": "teacher",
+     "text": "Den!"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teacher",
+     "text": "Hen, pen, ten, and den. They all end with [en](/ˈɛn/)!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teacher",
+     "text": "Great job!"
+    }
+   ]
+  }
+ ]
+}

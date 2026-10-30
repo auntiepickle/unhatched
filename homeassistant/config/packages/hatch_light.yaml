@@ -1,0 +1,30 @@
+# Nursery Hatch light effect buttons (2026-10-03): if the light is off, turn it on first and set the effect ~1 s later
+# (a 06:54 Reactive tap left the light on with effect None: either the Light tile was tapped or the device drops the
+# effect on the off→on transition); if it is already on, set the effect directly. Used by the dashboard Reactive / Beat
+# / Static buttons. Never called by night paths (those use script.hatch_light_calm).
+hatch_light:
+  script:
+    hatch_set_effect:
+      alias: Hatch - set light effect (robust)
+      icon: mdi:auto-fix
+      mode: restart
+      fields:
+        effect:
+          description: None, Audio Reactive or Beat
+          example: Audio Reactive
+          required: true
+      sequence:
+        - if:
+            - condition: state
+              entity_id: light.nursery_hatch_light
+              state: 'off'
+          then:
+            - action: light.turn_on
+              target:
+                entity_id: light.nursery_hatch_light
+            - delay: "00:00:01"
+        - action: light.turn_on
+          target:
+            entity_id: light.nursery_hatch_light
+          data:
+            effect: "{{ effect }}"

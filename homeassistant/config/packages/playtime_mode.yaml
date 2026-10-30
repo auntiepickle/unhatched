@@ -1,0 +1,224 @@
+# Playtime Mode (the parent 2026-10-02): the daytime Hatch show (random theme songs, jokes, phonics, bunny display) that
+# runs in the hatch-show container on the HA host (~/server/compose/hatch-show); HA switches it via its control service on 127.0.0.1:8098.
+# Safety: never on while Grandparents Mode or nursery sleep mode is on; Grandparents Mode, sleep mode and the
+# bedtime routine all switch it off first. The toggle is kept honest by a 30 s status poll (the show also ends
+# by itself on Stop, a card sound, or any other playback). Calls go out only when the wanted state differs
+# from the laptop's actual state, so the poll can't loop or restart the show.
+playtime_mode:
+  input_boolean:
+    playtime_mode:
+      name: Playtime
+      icon: mdi:party-popper
+    playtime_status_miss:
+      name: Playtime - the laptop reported off once (sync waits for a second poll)
+      icon: mdi:timer-sand
+
+  # 2026-10-08 log cleanup: the 30 s sync used rest_command.playtime_status, which logs two ERRORs every 30 s while the laptop
+  # is off. It now reads this sensor instead: curl failing just yields "unreachable" (no log noise).
+  command_line:
+    - sensor:
+        name: Cutter Playtime status
+        unique_id: cutter_playtime_status
+        icon: mdi:laptop
+        command: "curl -s -m 3 http://127.0.0.1:8098/status || echo '{}'"
+        value_template: "{{ ('on' if value_json.playtime else 'off') if value_json.playtime is defined else 'unreachable' }}"
+        json_attributes:
+          - song
+          - item
+        scan_interval: 30
+
+  rest_command:
+    playtime_status:
+      url: http://127.0.0.1:8098/status
+      method: GET
+      timeout: 5
+    playtime_on:
+      url: http://127.0.0.1:8098/playtime/on
+      method: POST
+      timeout: 5
+    # 2026-10-05 the parent: "princess music" - the show plays only princess songs back to back, no jokes
+    playtime_princess:
+      url: http://127.0.0.1:8098/playtime/princess
+      method: POST
+      timeout: 5
+    playtime_off:
+      url: http://127.0.0.1:8098/playtime/off
+      method: POST
+      timeout: 5
+    # same endpoint with a 2 s timeout, for script.hatch_stop (also ends a running scene, incl. Get Dressed's silent waits)
+    playtime_off_quick:
+      url: http://127.0.0.1:8098/playtime/off
+      method: POST
+      timeout: 2
+
+  script:
+    playtime_princess:
+      alias: Playtime - Princess music (princess songs only, no jokes)
+      icon: mdi:crown
+      mode: single
+      max_exceeded: silent
+      sequence:
+        - alias: never at night / Grandparents Mode
+          condition: template
+          value_template: "{{ is_state('input_boolean.grandparents_mode', 'off') and is_state('input_boolean.nursery_sleep_mode', 'off') }}"
+        - action: rest_command.playtime_status
+          continue_on_error: true
+          response_variable: st
+        - alias: one POST per press, and none if a show is already running (a second start cuts the current song)
+          condition: template
+          value_template: "{{ not (st is defined and st.status == 200 and (st.content.playtime | default(false))) }}"
+        - alias: same hand-over as the Playtime toggle - end HA's own story/song runs first (sound select untouched)
+          action: script.turn_off
+          continue_on_error: true
+          target:
+            entity_id:
+              - script.hatch_bedtime_stories
+              - script.hatch_play_next_story
+              - script.hatch_play_story
+              - script.hatch_play_songs
+              - script.hatch_play_song
+              - script.hatch_toot
+        - action: input_boolean.turn_off
+          continue_on_error: true
+          target:
+            entity_id: input_boolean.nursery_hatch_toot_hold
+        - action: input_text.set_value
+          continue_on_error: true
+          target:
+            entity_id: input_text.nursery_hatch_now_playing
+          data:
+            value: ""
+        - action: rest_command.playtime_princess
+          continue_on_error: true
+        - delay: "00:00:02"
+        - alias: the toggle follows (playtime_toggle sees the laptop already on and sends nothing)
+          action: input_boolean.turn_on
+          target:
+            entity_id: input_boolean.playtime_mode
+    playtime_stop:
+      alias: Playtime - stop (safe to call anytime)
+      icon: mdi:party-popper
+      mode: queued
+      sequence:
+        - action: rest_command.playtime_off
+          continue_on_error: true
+        - action: script.hatch_light_calm
+          continue_on_error: true
+        - action: input_boolean.turn_off
+          target:
+            entity_id: input_boolean.playtime_mode
+
+  automation:
+    - id: playtime_toggle
+      alias: Playtime - toggle switches the show on the laptop
+      mode: queued
+      triggers:
+        - trigger: state
+          entity_id: input_boolean.playtime_mode
+          from: ['on', 'off']
+          to: ['on', 'off']
+      variables:
+        want: "{{ trigger.to_state.state == 'on' }}"
+      actions:
+        - if:
+            - "{{ want and (is_state('input_boolean.grandparents_mode', 'on') or is_state('input_boolean.nursery_sleep_mode', 'on')) }}"
+          then:
+            - alias: blocked while Grandparents Mode or sleep mode is on (also stops a show that is somehow running)
+              action: script.playtime_stop
+            - stop: blocked
+        - action: rest_command.playtime_status
+          continue_on_error: true
+          response_variable: st
+        - variables:
+            actual: "{{ st is defined and st.status == 200 and (st.content.playtime | default(false)) }}"
+        - alias: 2026-10-06 one player at a time - Playtime on (pressed here OR followed from the laptop) ends HA's own song/story runs
+          if: "{{ want }}"
+          then:
+            # 2026-10-03 07:11: Playtime started while HA's story chain ran; the two fought over the speaker and the
+            # chain skipped ahead. Starting Playtime now ends HA's own story/song runs first (sound select untouched).
+            - action: script.turn_off
+              continue_on_error: true
+              target:
+                entity_id:
+                  - script.hatch_bedtime_stories
+                  - script.hatch_play_next_story
+                  - script.hatch_play_story
+                  - script.hatch_play_songs
+                  - script.hatch_play_song
+                  - script.hatch_toot
+            - action: input_boolean.turn_off
+              continue_on_error: true
+              target:
+                entity_id: input_boolean.nursery_hatch_toot_hold
+            - action: input_text.set_value
+              continue_on_error: true
+              target:
+                entity_id: input_text.nursery_hatch_now_playing
+              data:
+                value: ""
+        - if: "{{ want and not actual }}"
+          then:
+            - action: rest_command.playtime_on
+              continue_on_error: true
+        - alias: only a PERSON switching the toggle off stops the show (the sync following the laptop never sends /off)
+          if: "{{ not want and actual and trigger.to_state.context.user_id is not none }}"
+          then:
+            - action: rest_command.playtime_off
+              continue_on_error: true
+
+    - id: playtime_sync
+      alias: Playtime - keep the toggle in step with the laptop (30 s)
+      mode: single
+      triggers:
+        - trigger: time_pattern
+          seconds: /30
+      actions:
+        - action: homeassistant.update_entity
+          continue_on_error: true
+          target:
+            entity_id: sensor.cutter_playtime_status
+        - condition: template
+          value_template: "{{ states('sensor.cutter_playtime_status') in ['on', 'off'] }}"
+        - variables:
+            actual: "{{ is_state('sensor.cutter_playtime_status', 'on') }}"
+        - if: "{{ actual }}"
+          then:
+            - action: input_boolean.turn_off
+              target:
+                entity_id: input_boolean.playtime_status_miss
+        - if: "{{ actual and is_state('input_boolean.playtime_mode', 'off') }}"
+          then:
+            - action: input_boolean.turn_on
+              target:
+                entity_id: input_boolean.playtime_mode
+        # 2026-10-05 08:11: a show reload (status false for ~2 s) flipped the toggle off and the toggle then POSTed
+        # /off into the restarted show. Now the toggle only follows "off" after TWO consecutive false polls (>= 30 s).
+        - if: "{{ not actual and is_state('input_boolean.playtime_mode', 'on') }}"
+          then:
+            - if:
+                - condition: state
+                  entity_id: input_boolean.playtime_status_miss
+                  state: 'on'
+              then:
+                - action: input_boolean.turn_off
+                  target:
+                    entity_id: input_boolean.playtime_mode
+                - action: input_boolean.turn_off
+                  target:
+                    entity_id: input_boolean.playtime_status_miss
+              else:
+                - action: input_boolean.turn_on
+                  target:
+                    entity_id: input_boolean.playtime_status_miss
+
+    - id: playtime_off_at_night
+      alias: Playtime - off when sleep mode or Grandparents Mode turns on
+      mode: queued
+      triggers:
+        - trigger: state
+          entity_id:
+            - input_boolean.nursery_sleep_mode
+            - input_boolean.grandparents_mode
+          to: 'on'
+      actions:
+        - action: script.playtime_stop

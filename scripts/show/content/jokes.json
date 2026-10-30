@@ -1,0 +1,3048 @@
+{
+ "_about": "Curated jokes for the nursery Hatch. Edit and re-run scripts/show/build.py --only jokes. Segments: {role,text} is spoken by the voice mapped to that role; {sfx} plays extracted/sounds/sfx/<name>.flac; {pause: s} replaces the default gap before the next segment. cue 'punch' = a beat before it; responder lines become call_gap seconds of silence in call/ (the child answers). trim_end cuts seconds off a clip's end (interrupting cow). Words: toot, never the other word.",
+ "timing": {
+  "lead": 0.3,
+  "same_speaker": 0.35,
+  "turn": 0.6,
+  "beat": 1.3,
+  "tail": 1.8
+ },
+ "knock_knock": [
+  {
+   "id": "kk_01",
+   "type": "knock_knock",
+   "source": "knock_raw.json",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Knock knock!"
+    },
+    {
+     "role": "responder",
+     "text": "Who's there?",
+     "call_gap": 2.6
+    },
+    {
+     "role": "teller",
+     "text": "Hurry up."
+    },
+    {
+     "role": "responder",
+     "text": "Hurry up who?",
+     "call_gap": 3.2
+    },
+    {
+     "role": "teller",
+     "text": "Hurry up... poo?!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teller",
+     "text": "Eew! I'm gonna need a bucket!"
+    }
+   ],
+   "kind": "up_who"
+  },
+  {
+   "id": "kk_02",
+   "type": "knock_knock",
+   "source": "knock_raw.json",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Knock knock!"
+    },
+    {
+     "role": "responder",
+     "text": "Who's there?",
+     "call_gap": 2.6
+    },
+    {
+     "role": "teller",
+     "text": "Scoop up."
+    },
+    {
+     "role": "responder",
+     "text": "Scoop up who?",
+     "call_gap": 3.2
+    },
+    {
+     "role": "teller",
+     "text": "Scoop up... poo?!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teller",
+     "text": "Eew! I'm gonna need a bag!"
+    }
+   ],
+   "kind": "up_who"
+  },
+  {
+   "id": "kk_03",
+   "type": "knock_knock",
+   "source": "knock_raw.json",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Knock knock!"
+    },
+    {
+     "role": "responder",
+     "text": "Who's there?",
+     "call_gap": 2.6
+    },
+    {
+     "role": "teller",
+     "text": "Pick up."
+    },
+    {
+     "role": "responder",
+     "text": "Pick up who?",
+     "call_gap": 3.2
+    },
+    {
+     "role": "teller",
+     "text": "Pick up... poo?!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teller",
+     "text": "Eew! I'm gonna need a shovel!"
+    }
+   ],
+   "kind": "up_who"
+  },
+  {
+   "id": "kk_04",
+   "type": "knock_knock",
+   "source": "knock_raw.json",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Knock knock!"
+    },
+    {
+     "role": "responder",
+     "text": "Who's there?",
+     "call_gap": 2.6
+    },
+    {
+     "role": "teller",
+     "text": "Run up."
+    },
+    {
+     "role": "responder",
+     "text": "Run up who?",
+     "call_gap": 3.2
+    },
+    {
+     "role": "teller",
+     "text": "Run up... poo?!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teller",
+     "text": "Eew! I'm gonna need a broom!"
+    }
+   ],
+   "kind": "up_who"
+  },
+  {
+   "id": "kk_05",
+   "type": "knock_knock",
+   "source": "knock_raw.json",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Knock knock!"
+    },
+    {
+     "role": "responder",
+     "text": "Who's there?",
+     "call_gap": 2.6
+    },
+    {
+     "role": "teller",
+     "text": "Jump up."
+    },
+    {
+     "role": "responder",
+     "text": "Jump up who?",
+     "call_gap": 3.2
+    },
+    {
+     "role": "teller",
+     "text": "Jump up... poo?!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teller",
+     "text": "Eew! I'm gonna need a mop!"
+    }
+   ],
+   "kind": "up_who"
+  },
+  {
+   "id": "kk_06",
+   "type": "knock_knock",
+   "source": "knock_raw.json",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Knock knock!"
+    },
+    {
+     "role": "responder",
+     "text": "Who's there?",
+     "call_gap": 2.6
+    },
+    {
+     "role": "teller",
+     "text": "Climb up."
+    },
+    {
+     "role": "responder",
+     "text": "Climb up who?",
+     "call_gap": 3.2
+    },
+    {
+     "role": "teller",
+     "text": "Climb up... poo?!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teller",
+     "text": "Eew! I'm gonna need a pail!"
+    }
+   ],
+   "kind": "up_who"
+  },
+  {
+   "id": "kk_07",
+   "type": "knock_knock",
+   "source": "knock_raw.json",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Knock knock!"
+    },
+    {
+     "role": "responder",
+     "text": "Who's there?",
+     "call_gap": 2.6
+    },
+    {
+     "role": "teller",
+     "text": "Turn up."
+    },
+    {
+     "role": "responder",
+     "text": "Turn up who?",
+     "call_gap": 3.2
+    },
+    {
+     "role": "teller",
+     "text": "Turn up... poo?!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teller",
+     "text": "Eew! I'm gonna need a bucket!"
+    }
+   ],
+   "kind": "up_who"
+  },
+  {
+   "id": "kk_08",
+   "type": "knock_knock",
+   "source": "knock_raw.json",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Knock knock!"
+    },
+    {
+     "role": "responder",
+     "text": "Who's there?",
+     "call_gap": 2.6
+    },
+    {
+     "role": "teller",
+     "text": "Pack up."
+    },
+    {
+     "role": "responder",
+     "text": "Pack up who?",
+     "call_gap": 3.2
+    },
+    {
+     "role": "teller",
+     "text": "Pack up... poo?!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teller",
+     "text": "Eew! I'm gonna need a bag!"
+    }
+   ],
+   "kind": "up_who"
+  },
+  {
+   "id": "kk_09",
+   "type": "knock_knock",
+   "source": "knock_raw.json",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Knock knock!"
+    },
+    {
+     "role": "responder",
+     "text": "Who's there?",
+     "call_gap": 2.6
+    },
+    {
+     "role": "teller",
+     "text": "Look up."
+    },
+    {
+     "role": "responder",
+     "text": "Look up who?",
+     "call_gap": 3.2
+    },
+    {
+     "role": "teller",
+     "text": "Look up... poo?!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teller",
+     "text": "Eew! I'm gonna need a scoop!"
+    }
+   ],
+   "kind": "up_who"
+  },
+  {
+   "id": "kk_10",
+   "type": "knock_knock",
+   "source": "knock_raw.json",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Knock knock!"
+    },
+    {
+     "role": "responder",
+     "text": "Who's there?",
+     "call_gap": 2.6
+    },
+    {
+     "role": "teller",
+     "text": "Come up."
+    },
+    {
+     "role": "responder",
+     "text": "Come up who?",
+     "call_gap": 3.2
+    },
+    {
+     "role": "teller",
+     "text": "Come up... poo?!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teller",
+     "text": "Eew! I'm gonna need a shovel!"
+    }
+   ],
+   "kind": "up_who"
+  },
+  {
+   "id": "kk_11",
+   "type": "knock_knock",
+   "source": "knock_raw.json",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Knock knock!"
+    },
+    {
+     "role": "responder",
+     "text": "Who's there?",
+     "call_gap": 2.6
+    },
+    {
+     "role": "teller",
+     "text": "Wake up."
+    },
+    {
+     "role": "responder",
+     "text": "Wake up who?",
+     "call_gap": 3.2
+    },
+    {
+     "role": "teller",
+     "text": "Wake up... poo?!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teller",
+     "text": "Eew! I'm gonna need a bucket!"
+    }
+   ],
+   "kind": "up_who"
+  },
+  {
+   "id": "kk_12",
+   "type": "knock_knock",
+   "source": "knock_raw.json",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Knock knock!"
+    },
+    {
+     "role": "responder",
+     "text": "Who's there?",
+     "call_gap": 2.6
+    },
+    {
+     "role": "teller",
+     "text": "Make up."
+    },
+    {
+     "role": "responder",
+     "text": "Make up who?",
+     "call_gap": 3.2
+    },
+    {
+     "role": "teller",
+     "text": "Make up... poo?!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teller",
+     "text": "Eew! I'm gonna need a mop!"
+    }
+   ],
+   "kind": "up_who"
+  },
+  {
+   "id": "kk_13",
+   "type": "knock_knock",
+   "source": "knock_raw.json",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Knock knock!"
+    },
+    {
+     "role": "responder",
+     "text": "Who's there?",
+     "call_gap": 2.6
+    },
+    {
+     "role": "teller",
+     "text": "Put up."
+    },
+    {
+     "role": "responder",
+     "text": "Put up who?",
+     "call_gap": 3.2
+    },
+    {
+     "role": "teller",
+     "text": "Put up... poo?!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teller",
+     "text": "Eew! I'm gonna need a pail!"
+    }
+   ],
+   "kind": "up_who"
+  },
+  {
+   "id": "kk_14",
+   "type": "knock_knock",
+   "source": "knock_raw.json",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Knock knock!"
+    },
+    {
+     "role": "responder",
+     "text": "Who's there?",
+     "call_gap": 2.6
+    },
+    {
+     "role": "teller",
+     "text": "Set up."
+    },
+    {
+     "role": "responder",
+     "text": "Set up who?",
+     "call_gap": 3.2
+    },
+    {
+     "role": "teller",
+     "text": "Set up... poo?!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teller",
+     "text": "Eew! I'm gonna need a bag!"
+    }
+   ],
+   "kind": "up_who"
+  },
+  {
+   "id": "kk_15",
+   "type": "knock_knock",
+   "source": "jokes2_raw.json up_who",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Knock knock!"
+    },
+    {
+     "role": "responder",
+     "text": "Who's there?",
+     "call_gap": 2.6
+    },
+    {
+     "role": "teller",
+     "text": "Clean up."
+    },
+    {
+     "role": "responder",
+     "text": "Clean up who?",
+     "call_gap": 3.2
+    },
+    {
+     "role": "teller",
+     "text": "Clean up... poo?!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teller",
+     "text": "Eew! Somebody get the wipes!"
+    }
+   ],
+   "kind": "up_who"
+  },
+  {
+   "id": "kk_16",
+   "type": "knock_knock",
+   "source": "jokes2_raw.json up_who",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Knock knock!"
+    },
+    {
+     "role": "responder",
+     "text": "Who's there?",
+     "call_gap": 2.6
+    },
+    {
+     "role": "teller",
+     "text": "Mop up."
+    },
+    {
+     "role": "responder",
+     "text": "Mop up who?",
+     "call_gap": 3.2
+    },
+    {
+     "role": "teller",
+     "text": "Mop up... poo?!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teller",
+     "text": "Eew! Not with my mop!"
+    }
+   ],
+   "kind": "up_who"
+  },
+  {
+   "id": "kk_17",
+   "type": "knock_knock",
+   "source": "jokes2_raw.json up_who",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Knock knock!"
+    },
+    {
+     "role": "responder",
+     "text": "Who's there?",
+     "call_gap": 2.6
+    },
+    {
+     "role": "teller",
+     "text": "Line up."
+    },
+    {
+     "role": "responder",
+     "text": "Line up who?",
+     "call_gap": 3.2
+    },
+    {
+     "role": "teller",
+     "text": "Line up... poo?!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teller",
+     "text": "Eew! No thank you, I'll wait over here!"
+    }
+   ],
+   "kind": "up_who"
+  },
+  {
+   "id": "kk_18",
+   "type": "knock_knock",
+   "source": "jokes2_raw.json up_who",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Knock knock!"
+    },
+    {
+     "role": "responder",
+     "text": "Who's there?",
+     "call_gap": 2.6
+    },
+    {
+     "role": "teller",
+     "text": "Cheer up."
+    },
+    {
+     "role": "responder",
+     "text": "Cheer up who?",
+     "call_gap": 3.2
+    },
+    {
+     "role": "teller",
+     "text": "Cheer up... poo?!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teller",
+     "text": "Eew! That does not cheer me up!"
+    }
+   ],
+   "kind": "up_who"
+  },
+  {
+   "id": "kk_19",
+   "type": "knock_knock",
+   "source": "jokes2_raw.json up_who",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Knock knock!"
+    },
+    {
+     "role": "responder",
+     "text": "Who's there?",
+     "call_gap": 2.6
+    },
+    {
+     "role": "teller",
+     "text": "Hold up."
+    },
+    {
+     "role": "responder",
+     "text": "Hold up who?",
+     "call_gap": 3.2
+    },
+    {
+     "role": "teller",
+     "text": "Hold up... poo?!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teller",
+     "text": "Eew! I'm not holding that!"
+    }
+   ],
+   "kind": "up_who"
+  },
+  {
+   "id": "kk_20",
+   "type": "knock_knock",
+   "source": "jokes2_raw.json up_who",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Knock knock!"
+    },
+    {
+     "role": "responder",
+     "text": "Who's there?",
+     "call_gap": 2.6
+    },
+    {
+     "role": "teller",
+     "text": "Speak up."
+    },
+    {
+     "role": "responder",
+     "text": "Speak up who?",
+     "call_gap": 3.2
+    },
+    {
+     "role": "teller",
+     "text": "Speak up... poo?!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teller",
+     "text": "Eew! Poo can't talk, silly!"
+    }
+   ],
+   "kind": "up_who"
+  },
+  {
+   "id": "kk_21",
+   "type": "knock_knock",
+   "source": "jokes2_raw.json up_who",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Knock knock!"
+    },
+    {
+     "role": "responder",
+     "text": "Who's there?",
+     "call_gap": 2.6
+    },
+    {
+     "role": "teller",
+     "text": "Dress up."
+    },
+    {
+     "role": "responder",
+     "text": "Dress up who?",
+     "call_gap": 3.2
+    },
+    {
+     "role": "teller",
+     "text": "Dress up... poo?!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teller",
+     "text": "Eew! Poo doesn't wear a tutu!"
+    }
+   ],
+   "kind": "up_who"
+  },
+  {
+   "id": "kk_22",
+   "type": "knock_knock",
+   "source": "jokes2_raw.json up_who",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Knock knock!"
+    },
+    {
+     "role": "responder",
+     "text": "Who's there?",
+     "call_gap": 2.6
+    },
+    {
+     "role": "teller",
+     "text": "Warm up."
+    },
+    {
+     "role": "responder",
+     "text": "Warm up who?",
+     "call_gap": 3.2
+    },
+    {
+     "role": "teller",
+     "text": "Warm up... poo?!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teller",
+     "text": "Eew! Nobody wants warm poo!"
+    }
+   ],
+   "kind": "up_who"
+  },
+  {
+   "id": "kk_23",
+   "type": "knock_knock",
+   "source": "jokes2_raw.json up_who",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Knock knock!"
+    },
+    {
+     "role": "responder",
+     "text": "Who's there?",
+     "call_gap": 2.6
+    },
+    {
+     "role": "teller",
+     "text": "Sit up."
+    },
+    {
+     "role": "responder",
+     "text": "Sit up who?",
+     "call_gap": 3.2
+    },
+    {
+     "role": "teller",
+     "text": "Sit up... poo?!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teller",
+     "text": "Eew! Don't sit in it!"
+    }
+   ],
+   "kind": "up_who"
+  },
+  {
+   "id": "kk_24",
+   "type": "knock_knock",
+   "source": "jokes2_raw.json up_who",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Knock knock!"
+    },
+    {
+     "role": "responder",
+     "text": "Who's there?",
+     "call_gap": 2.6
+    },
+    {
+     "role": "teller",
+     "text": "Stand up."
+    },
+    {
+     "role": "responder",
+     "text": "Stand up who?",
+     "call_gap": 3.2
+    },
+    {
+     "role": "teller",
+     "text": "Stand up... poo?!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teller",
+     "text": "Eew! Don't step in it!"
+    }
+   ],
+   "kind": "up_who"
+  },
+  {
+   "id": "kk_25",
+   "type": "knock_knock",
+   "source": "jokes2_raw.json up_who",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Knock knock!"
+    },
+    {
+     "role": "responder",
+     "text": "Who's there?",
+     "call_gap": 2.6
+    },
+    {
+     "role": "teller",
+     "text": "Fill up."
+    },
+    {
+     "role": "responder",
+     "text": "Fill up who?",
+     "call_gap": 3.2
+    },
+    {
+     "role": "teller",
+     "text": "Fill up... poo?!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teller",
+     "text": "Eew! The potty is full!"
+    }
+   ],
+   "kind": "up_who"
+  },
+  {
+   "id": "kk_26",
+   "type": "knock_knock",
+   "source": "jokes2_raw.json up_who",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Knock knock!"
+    },
+    {
+     "role": "responder",
+     "text": "Who's there?",
+     "call_gap": 2.6
+    },
+    {
+     "role": "teller",
+     "text": "Tidy up."
+    },
+    {
+     "role": "responder",
+     "text": "Tidy up who?",
+     "call_gap": 3.2
+    },
+    {
+     "role": "teller",
+     "text": "Tidy up... poo?!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teller",
+     "text": "Eew! That's a job for Daddy!"
+    }
+   ],
+   "kind": "up_who"
+  },
+  {
+   "id": "kk_27",
+   "type": "knock_knock",
+   "source": "jokes2_raw.json up_who",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Knock knock!"
+    },
+    {
+     "role": "responder",
+     "text": "Who's there?",
+     "call_gap": 2.6
+    },
+    {
+     "role": "teller",
+     "text": "Bubble up."
+    },
+    {
+     "role": "responder",
+     "text": "Bubble up who?",
+     "call_gap": 3.2
+    },
+    {
+     "role": "teller",
+     "text": "Bubble up... poo?!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teller",
+     "text": "Eew! Pull the plug on that bath!"
+    }
+   ],
+   "kind": "up_who"
+  },
+  {
+   "id": "kk_28",
+   "type": "knock_knock",
+   "source": "jokes2_raw.json up_who",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Knock knock!"
+    },
+    {
+     "role": "responder",
+     "text": "Who's there?",
+     "call_gap": 2.6
+    },
+    {
+     "role": "teller",
+     "text": "Snuggle up."
+    },
+    {
+     "role": "responder",
+     "text": "Snuggle up who?",
+     "call_gap": 3.2
+    },
+    {
+     "role": "teller",
+     "text": "Snuggle up... poo?!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teller",
+     "text": "Eew! I'm not snuggling that!"
+    }
+   ],
+   "kind": "up_who"
+  },
+  {
+   "id": "kk_29",
+   "type": "knock_knock",
+   "source": "jokes2_raw.json up_who",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Knock knock!"
+    },
+    {
+     "role": "responder",
+     "text": "Who's there?",
+     "call_gap": 2.6
+    },
+    {
+     "role": "teller",
+     "text": "Buckle up."
+    },
+    {
+     "role": "responder",
+     "text": "Buckle up who?",
+     "call_gap": 3.2
+    },
+    {
+     "role": "teller",
+     "text": "Buckle up... poo?!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teller",
+     "text": "Eew! Poo can't ride in my car seat!"
+    }
+   ],
+   "kind": "up_who"
+  },
+  {
+   "id": "kk_30",
+   "type": "knock_knock",
+   "source": "jokes2_raw.json up_who",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Knock knock!"
+    },
+    {
+     "role": "responder",
+     "text": "Who's there?",
+     "call_gap": 2.6
+    },
+    {
+     "role": "teller",
+     "text": "Giddy up."
+    },
+    {
+     "role": "responder",
+     "text": "Giddy up who?",
+     "call_gap": 3.2
+    },
+    {
+     "role": "teller",
+     "text": "Giddy up... poo?!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teller",
+     "text": "Eew! The pony made a poo!"
+    }
+   ],
+   "kind": "up_who"
+  },
+  {
+   "id": "kk_31",
+   "type": "knock_knock",
+   "source": "jokes2_raw.json up_who",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Knock knock!"
+    },
+    {
+     "role": "responder",
+     "text": "Who's there?",
+     "call_gap": 2.6
+    },
+    {
+     "role": "teller",
+     "text": "Grow up."
+    },
+    {
+     "role": "responder",
+     "text": "Grow up who?",
+     "call_gap": 3.2
+    },
+    {
+     "role": "teller",
+     "text": "Grow up... poo?!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teller",
+     "text": "Eew! Big girls use the potty!"
+    }
+   ],
+   "kind": "up_who"
+  },
+  {
+   "id": "kk_32",
+   "type": "knock_knock",
+   "source": "jokes2_raw.json up_who",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Knock knock!"
+    },
+    {
+     "role": "responder",
+     "text": "Who's there?",
+     "call_gap": 2.6
+    },
+    {
+     "role": "teller",
+     "text": "Show up."
+    },
+    {
+     "role": "responder",
+     "text": "Show up who?",
+     "call_gap": 3.2
+    },
+    {
+     "role": "teller",
+     "text": "Show up... poo?!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teller",
+     "text": "Eew! Where did that come from?!"
+    }
+   ],
+   "kind": "up_who"
+  },
+  {
+   "id": "kk_33",
+   "type": "knock_knock",
+   "source": "jokes2_raw.json up_who",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Knock knock!"
+    },
+    {
+     "role": "responder",
+     "text": "Who's there?",
+     "call_gap": 2.6
+    },
+    {
+     "role": "teller",
+     "text": "Back up."
+    },
+    {
+     "role": "responder",
+     "text": "Back up who?",
+     "call_gap": 3.2
+    },
+    {
+     "role": "teller",
+     "text": "Back up... poo?!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "teller",
+     "text": "Eew! Back up, back up, back up!"
+    }
+   ],
+   "kind": "up_who"
+  },
+  {
+   "id": "kk_34",
+   "type": "knock_knock",
+   "source": "jokes2_raw.json classic_kk",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Knock knock!"
+    },
+    {
+     "role": "responder",
+     "text": "Who's there?",
+     "call_gap": 2.6
+    },
+    {
+     "role": "teller",
+     "text": "Boo."
+    },
+    {
+     "role": "responder",
+     "text": "Boo who?",
+     "call_gap": 3.2
+    },
+    {
+     "role": "teller",
+     "text": "Aww, don't cry! It's just a joke!",
+     "cue": "punch"
+    }
+   ],
+   "kind": "classic"
+  },
+  {
+   "id": "kk_35",
+   "type": "knock_knock",
+   "source": "jokes2_raw.json classic_kk",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Knock knock!"
+    },
+    {
+     "role": "responder",
+     "text": "Who's there?",
+     "call_gap": 2.6
+    },
+    {
+     "role": "teller",
+     "text": "Lettuce."
+    },
+    {
+     "role": "responder",
+     "text": "Lettuce who?",
+     "call_gap": 3.2
+    },
+    {
+     "role": "teller",
+     "text": "Lettuce in, it's cold out here!",
+     "cue": "punch"
+    }
+   ],
+   "kind": "classic"
+  },
+  {
+   "id": "kk_36",
+   "type": "knock_knock",
+   "source": "jokes2_raw.json classic_kk (Cow, fixed)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Knock knock!"
+    },
+    {
+     "role": "responder",
+     "text": "Who's there?",
+     "call_gap": 2.6
+    },
+    {
+     "role": "teller",
+     "text": "Cows go."
+    },
+    {
+     "role": "responder",
+     "text": "Cows go who?",
+     "call_gap": 3.2
+    },
+    {
+     "role": "teller",
+     "text": "No, silly! Cows go moo!",
+     "cue": "punch"
+    }
+   ],
+   "kind": "classic"
+  },
+  {
+   "id": "kk_37",
+   "type": "knock_knock",
+   "source": "added",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Knock knock!"
+    },
+    {
+     "role": "responder",
+     "text": "Who's there?",
+     "call_gap": 2.6
+    },
+    {
+     "role": "teller",
+     "text": "Olive."
+    },
+    {
+     "role": "responder",
+     "text": "Olive who?",
+     "call_gap": 3.2
+    },
+    {
+     "role": "teller",
+     "text": "Olive you! Night night!",
+     "cue": "punch"
+    }
+   ],
+   "kind": "classic"
+  },
+  {
+   "id": "kk_38",
+   "type": "knock_knock",
+   "source": "added",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Knock knock!"
+    },
+    {
+     "role": "responder",
+     "text": "Who's there?",
+     "call_gap": 2.6
+    },
+    {
+     "role": "teller",
+     "text": "Tank."
+    },
+    {
+     "role": "responder",
+     "text": "Tank who?",
+     "call_gap": 3.2
+    },
+    {
+     "role": "teller",
+     "text": "You're welcome!",
+     "cue": "punch"
+    }
+   ],
+   "kind": "classic"
+  },
+  {
+   "id": "kk_39",
+   "type": "knock_knock",
+   "source": "added",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Knock knock!"
+    },
+    {
+     "role": "responder",
+     "text": "Who's there?",
+     "call_gap": 2.6
+    },
+    {
+     "role": "teller",
+     "text": "Who."
+    },
+    {
+     "role": "responder",
+     "text": "Who who?",
+     "call_gap": 3.2
+    },
+    {
+     "role": "teller",
+     "text": "Is there an owl in here?",
+     "cue": "punch"
+    }
+   ],
+   "kind": "classic"
+  },
+  {
+   "id": "kk_40",
+   "type": "knock_knock",
+   "source": "added",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Knock knock!"
+    },
+    {
+     "role": "responder",
+     "text": "Who's there?",
+     "call_gap": 2.6
+    },
+    {
+     "role": "teller",
+     "text": "Hatch."
+    },
+    {
+     "role": "responder",
+     "text": "Hatch who?",
+     "call_gap": 3.2
+    },
+    {
+     "role": "teller",
+     "text": "Bless you!",
+     "cue": "punch"
+    }
+   ],
+   "kind": "classic"
+  },
+  {
+   "id": "kk_41",
+   "type": "knock_knock",
+   "source": "added",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Knock knock!"
+    },
+    {
+     "role": "responder",
+     "text": "Who's there?",
+     "call_gap": 2.6
+    },
+    {
+     "role": "teller",
+     "text": "Toot toot."
+    },
+    {
+     "role": "responder",
+     "text": "Toot toot who?",
+     "call_gap": 3.2
+    },
+    {
+     "sfx": "toot_squeak",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.4
+    },
+    {
+     "role": "teller",
+     "text": "Oops! Excuse me!"
+    }
+   ],
+   "kind": "classic"
+  },
+  {
+   "id": "kk_42",
+   "type": "knock_knock",
+   "kind": "classic",
+   "source": "added",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Knock knock!"
+    },
+    {
+     "role": "responder",
+     "text": "Who's there?",
+     "call_gap": 2.6
+    },
+    {
+     "role": "teller",
+     "text": "Interrupting cow."
+    },
+    {
+     "role": "responder",
+     "text": "Interrupting cow who?",
+     "call_gap": 1.1,
+     "trim_end": 0.45
+    },
+    {
+     "pause": 0.0
+    },
+    {
+     "role": "teller",
+     "text": "Moooo!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "Oops! Sorry, I interrupted you!"
+    }
+   ]
+  }
+ ],
+ "qa": [
+  {
+   "id": "pr_01",
+   "type": "qa",
+   "kind": "princess",
+   "source": "fixed: raw answer did not make sense",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Why did Cinderella run away from the ball so fast?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "responder",
+     "text": "She had to go potty!",
+     "cue": "answer"
+    }
+   ]
+  },
+  {
+   "id": "pr_02",
+   "type": "qa",
+   "kind": "princess",
+   "source": "jokes2_raw.json princess (reworded)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Why did Belle stay on the potty for so long?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "responder",
+     "text": "She was reading a book!",
+     "cue": "answer"
+    }
+   ]
+  },
+  {
+   "id": "pr_03",
+   "type": "qa",
+   "kind": "princess",
+   "source": "fixed: raw answer was a duplicate pattern",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "What did Princess Jasmine say after she tooted?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "sfx": "toot_pffff"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "role": "responder",
+     "text": "Ooh! A whole new world... of stinky!",
+     "cue": "answer"
+    }
+   ]
+  },
+  {
+   "id": "pr_04",
+   "type": "qa",
+   "kind": "princess",
+   "source": "jokes2_raw.json princess (Aurora, reworded)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Why did Sleeping Beauty go potty before bed?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "responder",
+     "text": "So she could sleep all through the night!",
+     "cue": "answer"
+    }
+   ]
+  },
+  {
+   "id": "pr_05",
+   "type": "qa",
+   "kind": "princess",
+   "source": "fixed: raw answer did not make sense",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Why did Moana run to the potty?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "responder",
+     "text": "Because it was calling her!",
+     "cue": "answer"
+    }
+   ]
+  },
+  {
+   "id": "pr_06",
+   "type": "qa",
+   "kind": "princess",
+   "source": "fixed: raw answer did not make sense",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "What did Elsa say when she sat on the potty?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "responder",
+     "text": "Let it go! Let it go!",
+     "cue": "answer"
+    }
+   ]
+  },
+  {
+   "id": "rd_01",
+   "type": "qa",
+   "kind": "riddle",
+   "source": "jokes2_raw.json riddles",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "What do you call a sleeping dinosaur?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "responder",
+     "text": "A dino-snore!",
+     "cue": "answer"
+    }
+   ]
+  },
+  {
+   "id": "rd_02",
+   "type": "qa",
+   "kind": "riddle",
+   "source": "jokes2_raw.json riddles",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "What do you call a bear with no teeth?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "responder",
+     "text": "A gummy bear!",
+     "cue": "answer"
+    }
+   ]
+  },
+  {
+   "id": "rd_03",
+   "type": "qa",
+   "kind": "riddle",
+   "source": "fixed: raw 'pig with no nose' did not make sense",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "What do you call a pig that does karate?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "responder",
+     "text": "A pork chop! Hi-yah!",
+     "cue": "answer"
+    }
+   ]
+  },
+  {
+   "id": "rd_04",
+   "type": "qa",
+   "kind": "riddle",
+   "source": "jokes2_raw.json riddles",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "What do you call a baby who just pooped?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "responder",
+     "text": "A little pooper!",
+     "cue": "answer"
+    }
+   ]
+  },
+  {
+   "id": "rd_05",
+   "type": "qa",
+   "kind": "riddle",
+   "source": "jokes2_raw.json riddles (reworded)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "What do you call a big girl who goes on the potty all by herself?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "responder",
+     "text": "A potty hero!",
+     "cue": "answer"
+    }
+   ]
+  },
+  {
+   "id": "rd_06",
+   "type": "qa",
+   "kind": "riddle",
+   "source": "added",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Why did the toilet paper roll down the hill?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "responder",
+     "text": "To get to the bottom!",
+     "cue": "answer"
+    }
+   ]
+  },
+  {
+   "id": "rd_07",
+   "type": "qa",
+   "kind": "riddle",
+   "source": "added",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "What is a duck's favorite snack?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "responder",
+     "text": "Cheese and quackers!",
+     "cue": "answer"
+    }
+   ]
+  },
+  {
+   "id": "rd_08",
+   "type": "qa",
+   "kind": "riddle",
+   "source": "added",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Why did the teddy bear say no to dessert?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "responder",
+     "text": "Because she was already stuffed!",
+     "cue": "answer"
+    }
+   ]
+  },
+  {
+   "id": "rd_09",
+   "type": "qa",
+   "kind": "riddle",
+   "source": "added",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "What do you call a dinosaur that toots?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "responder",
+     "text": "A toot-a-saurus!",
+     "cue": "answer"
+    },
+    {
+     "pause": 0.3
+    },
+    {
+     "sfx": "toot_rumble"
+    }
+   ]
+  },
+  {
+   "id": "rd_10",
+   "type": "qa",
+   "kind": "riddle",
+   "source": "added",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "What does a cloud wear under his raincoat?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "responder",
+     "text": "Thunderwear!",
+     "cue": "answer"
+    }
+   ]
+  },
+  {
+   "id": "cm_01",
+   "type": "qa",
+   "kind": "chipmunk",
+   "source": "written by hand (Pip and Dot, chipmunk mice)",
+   "segments": [
+    {
+     "role": "pip",
+     "text": "Hi hi hi! I'm Pip!"
+    },
+    {
+     "role": "dot",
+     "text": "And I'm Dot! We're mice!"
+    },
+    {
+     "role": "pip",
+     "text": "Teeny tiny mice!"
+    },
+    {
+     "role": "dot",
+     "text": "With teeny tiny toots!",
+     "cue": "punch"
+    },
+    {
+     "sfx": "toot_squeak"
+    }
+   ]
+  },
+  {
+   "id": "cm_02",
+   "type": "qa",
+   "kind": "chipmunk",
+   "source": "written by hand (Pip and Dot, chipmunk mice)",
+   "segments": [
+    {
+     "role": "dot",
+     "text": "Pip! Pip! I found a crumb!"
+    },
+    {
+     "role": "pip",
+     "text": "A crumb? Let's share it!"
+    },
+    {
+     "role": "dot",
+     "text": "Nom nom nom!"
+    },
+    {
+     "role": "pip",
+     "text": "Yummy in my tummy!",
+     "cue": "punch"
+    }
+   ]
+  },
+  {
+   "id": "cm_03",
+   "type": "qa",
+   "kind": "chipmunk",
+   "source": "written by hand (Pip and Dot, chipmunk mice)",
+   "segments": [
+    {
+     "role": "pip",
+     "text": "Why did the mouse take a bath?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "dot",
+     "text": "To be squeaky clean!",
+     "cue": "answer"
+    }
+   ]
+  },
+  {
+   "id": "cm_04",
+   "type": "qa",
+   "kind": "chipmunk",
+   "source": "written by hand (Pip and Dot, chipmunk mice)",
+   "segments": [
+    {
+     "role": "dot",
+     "text": "Shh! The cat is coming!"
+    },
+    {
+     "role": "pip",
+     "text": "Quick! Hide in the sock drawer!"
+    },
+    {
+     "pause": 1.0
+    },
+    {
+     "role": "dot",
+     "text": "Phew! It was just a fluffy slipper!",
+     "cue": "punch"
+    }
+   ]
+  },
+  {
+   "id": "cm_05",
+   "type": "qa",
+   "kind": "chipmunk",
+   "source": "written by hand (Pip and Dot, chipmunk mice)",
+   "segments": [
+    {
+     "role": "dot",
+     "text": "Pip, you've got cheese on your nose!"
+    },
+    {
+     "role": "pip",
+     "text": "Where? Here? Here?"
+    },
+    {
+     "role": "dot",
+     "text": "Now it's on your ear!",
+     "cue": "punch"
+    }
+   ]
+  },
+  {
+   "id": "cm_06",
+   "type": "qa",
+   "kind": "chipmunk",
+   "source": "written by hand (Pip and Dot, chipmunk mice)",
+   "segments": [
+    {
+     "role": "pip",
+     "text": "One, two, three, jump!"
+    },
+    {
+     "sfx": "toot_short"
+    },
+    {
+     "role": "dot",
+     "text": "Pip! That wasn't a jump, that was a toot!",
+     "cue": "punch"
+    }
+   ]
+  },
+  {
+   "id": "cm_07",
+   "type": "qa",
+   "kind": "chipmunk",
+   "source": "written by hand (Pip and Dot, chipmunk mice)",
+   "segments": [
+    {
+     "role": "dot",
+     "text": "What's a mouse's favorite game?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "pip",
+     "text": "Hide and squeak!",
+     "cue": "answer"
+    }
+   ]
+  },
+  {
+   "id": "cm_08",
+   "type": "qa",
+   "kind": "chipmunk",
+   "source": "written by hand (Pip and Dot, chipmunk mice)",
+   "segments": [
+    {
+     "role": "pip",
+     "text": "We're making a pretty dress!"
+    },
+    {
+     "role": "dot",
+     "text": "With pink ribbons!"
+    },
+    {
+     "role": "pip",
+     "text": "And a big bow on the bottom!"
+    },
+    {
+     "role": "dot",
+     "text": "Ooh la la!",
+     "cue": "punch"
+    }
+   ]
+  },
+  {
+   "id": "cm_09",
+   "type": "qa",
+   "kind": "chipmunk",
+   "source": "written by hand (Pip and Dot, chipmunk mice)",
+   "segments": [
+    {
+     "role": "dot",
+     "text": "Let's count our cheese! One!"
+    },
+    {
+     "role": "pip",
+     "text": "Two!"
+    },
+    {
+     "role": "dot",
+     "text": "Three!"
+    },
+    {
+     "role": "pip",
+     "text": "Four... oops, I ate four!",
+     "cue": "punch"
+    }
+   ]
+  },
+  {
+   "id": "cm_10",
+   "type": "qa",
+   "kind": "chipmunk",
+   "source": "written by hand (Pip and Dot, chipmunk mice)",
+   "segments": [
+    {
+     "role": "pip",
+     "text": "What do you call a mouse who toots?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "dot",
+     "text": "A squeaky bottom!",
+     "cue": "answer"
+    },
+    {
+     "sfx": "toot_squeak"
+    }
+   ]
+  },
+  {
+   "id": "cm_11",
+   "type": "qa",
+   "kind": "chipmunk",
+   "source": "written by hand (Pip and Dot, chipmunk mice)",
+   "segments": [
+    {
+     "role": "dot",
+     "text": "Can you squeak like a mouse? Squeak squeak!"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "pip",
+     "text": "Great squeaking! You're a mouse too!",
+     "cue": "punch"
+    }
+   ]
+  },
+  {
+   "id": "cm_12",
+   "type": "qa",
+   "kind": "chipmunk",
+   "source": "written by hand (Pip and Dot, chipmunk mice)",
+   "segments": [
+    {
+     "role": "pip",
+     "text": "What's big, gray, and goes squeak?"
+    },
+    {
+     "pause": 2.5
+    },
+    {
+     "role": "dot",
+     "text": "A mouse in an elephant costume!",
+     "cue": "answer"
+    }
+   ]
+  },
+  {
+   "id": "cm_13",
+   "type": "qa",
+   "kind": "chipmunk",
+   "source": "written by hand (Pip and Dot, chipmunk mice)",
+   "segments": [
+    {
+     "role": "dot",
+     "text": "Pip, why are you wearing a sock?"
+    },
+    {
+     "role": "pip",
+     "text": "It's my sleeping bag!"
+    },
+    {
+     "role": "dot",
+     "text": "It smells like feet!"
+    },
+    {
+     "role": "pip",
+     "text": "Cozy feet!",
+     "cue": "punch"
+    }
+   ]
+  },
+  {
+   "id": "cm_14",
+   "type": "qa",
+   "kind": "chipmunk",
+   "source": "written by hand (Pip and Dot, chipmunk mice)",
+   "segments": [
+    {
+     "role": "pip",
+     "text": "Dot, let's sing a song!"
+    },
+    {
+     "role": "dot",
+     "text": "La la la!"
+    },
+    {
+     "role": "pip",
+     "text": "Squeak squeak squeak!"
+    },
+    {
+     "role": "dot",
+     "text": "We're the best band in the whole wall!",
+     "cue": "punch"
+    }
+   ]
+  },
+  {
+   "id": "fa_01",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Animal fact time!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "A baby kangaroo is called a joey, and it rides in its mommy's pouch!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "Isn't that amazing?"
+    }
+   ]
+  },
+  {
+   "id": "fa_02",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Guess what?"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "An octopus has three hearts!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "Wow!"
+    }
+   ]
+  },
+  {
+   "id": "fa_03",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Here's an animal fact!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "A group of flamingos is called a flamboyance!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "Wow!"
+    }
+   ]
+  },
+  {
+   "id": "fa_04",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Animal fact time!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "Sea otters hold hands while they sleep, so they don't float away!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "Wow!"
+    }
+   ]
+  },
+  {
+   "id": "fa_05",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Did you know?"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "Elephants are so big, they can't jump!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "Wow!"
+    }
+   ]
+  },
+  {
+   "id": "fa_06",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Here's an animal fact!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "A giraffe's tongue is dark blue!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "Wow, wow, wow!"
+    }
+   ]
+  },
+  {
+   "id": "fa_07",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Guess what?"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "Butterflies taste with their feet!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "Wow!"
+    }
+   ]
+  },
+  {
+   "id": "fa_08",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Did you know?"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "A hummingbird's heart can beat more than a thousand times a minute!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "Wow!"
+    }
+   ]
+  },
+  {
+   "id": "fa_09",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Guess what?"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "Koalas sleep up to twenty hours a day!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "Wow!"
+    }
+   ]
+  },
+  {
+   "id": "fa_10",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Here's an animal fact!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "A baby goat is called a kid, just like you!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "Isn't that amazing?"
+    }
+   ]
+  },
+  {
+   "id": "fa_11",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Here's an animal fact!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "Dolphins sleep with one eye open!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "Wow, wow, wow!"
+    }
+   ]
+  },
+  {
+   "id": "fa_12",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Here's an animal fact!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "Starfish don't have a brain!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "Isn't that amazing?"
+    }
+   ]
+  },
+  {
+   "id": "fa_13",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Here's an animal fact!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "Owls can turn their heads almost all the way around!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "Isn't that amazing?"
+    }
+   ]
+  },
+  {
+   "id": "fa_14",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Animal fact time!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "The cheetah is the fastest runner of all the animals!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "Wow, wow, wow!"
+    }
+   ]
+  },
+  {
+   "id": "fa_15",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Did you know?"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "Honeybees dance to tell their friends where the flowers are!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "Wow!"
+    }
+   ]
+  },
+  {
+   "id": "fa_16",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Animal fact time!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "Frogs drink water through their skin!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "Isn't that amazing?"
+    }
+   ]
+  },
+  {
+   "id": "fa_17",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Here's an animal fact!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "Polar bears have black skin under their fluffy white fur!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "Isn't that amazing?"
+    }
+   ]
+  },
+  {
+   "id": "fa_18",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Animal fact time!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "Puppies are born with their eyes closed!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "Wow!"
+    }
+   ]
+  },
+  {
+   "id": "fa_19",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Here's an animal fact!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "Ladybugs can be red, yellow, orange, or even black!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "Wow!"
+    }
+   ]
+  },
+  {
+   "id": "fa_20",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Did you know?"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "Humpback whales sing songs to each other under the sea!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "Wow, wow, wow!"
+    }
+   ]
+  },
+  {
+   "id": "fa_21",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Guess what?"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "A blue whale's heart is as big as a little car!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "How cool is that?"
+    }
+   ]
+  },
+  {
+   "id": "fa_22",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Guess what?"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "Ducks have waterproof feathers, so they stay dry in the rain!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "Wow, wow, wow!"
+    }
+   ]
+  },
+  {
+   "id": "fa_23",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Animal fact time!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "Pandas spend most of the day eating bamboo!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "How cool is that?"
+    }
+   ]
+  },
+  {
+   "id": "fa_24",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Did you know?"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "Seahorse daddies carry the babies!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "Isn't that amazing?"
+    }
+   ]
+  },
+  {
+   "id": "fa_25",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Did you know?"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "Cats sleep for most of the day!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "Wow!"
+    }
+   ]
+  },
+  {
+   "id": "fa_26",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Animal fact time!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "Squirrels plant trees by forgetting where they buried their nuts!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "Wow, wow, wow!"
+    }
+   ]
+  },
+  {
+   "id": "fa_27",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Animal fact time!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "Penguins can't fly, but they are super fast swimmers!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "Wow, wow, wow!"
+    }
+   ]
+  },
+  {
+   "id": "fa_28",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Animal fact time!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "Cows have best friends, and they are happier together!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "Wow!"
+    }
+   ]
+  },
+  {
+   "id": "fa_29",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Here's an animal fact!"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "A snail carries its house on its back!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "Wow, wow, wow!"
+    }
+   ]
+  },
+  {
+   "id": "fa_30",
+   "type": "qa",
+   "kind": "fact",
+   "source": "written by hand (well-known animal facts, checked)",
+   "segments": [
+    {
+     "role": "teller",
+     "text": "Did you know?"
+    },
+    {
+     "pause": 0.6
+    },
+    {
+     "role": "teller",
+     "text": "Some people call a group of bunnies a fluffle!",
+     "cue": "punch"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "role": "teller",
+     "text": "How cool is that?"
+    }
+   ]
+  }
+ ],
+ "dropped": {
+  "up_who": {
+   "Wind up": "TTS reads 'wind' as the breeze",
+   "Sign up": "too abstract for a 3-year-old",
+   "Bottoms up": "drinking toast",
+   "Tune up": "too abstract",
+   "Pipe up": "too abstract"
+  },
+  "classic_kk": {
+   "Banana": "only works as a multi-knock routine",
+   "Silly, Pig, Dog, Cat, Horse, Duck, Elephant, Giraffe, Monkey, Fish, Bunny, Panda, Zebra, Tiger, Bear, Rabbit": "no joke ('Pig who? Pig pig, I'm a pig pig!')"
+  },
+  "princess": {
+   "10 exact duplicates": "the raw list repeats the same 10 questions",
+   "Ariel/Mulan/Snow White '... not a pooper'": "same non-joke pattern repeated",
+   "Rapunzel": "answer did not make sense"
+  },
+  "riddles": {
+   "pig in a tutu, cow with no legs, piano fish, duck with no legs, cow that can fly, singing chicken, banana in the bath": "answers are not jokes / do not make sense",
+   "baby in a diaper, booger, full diaper, wiped, sleepy, bedtime, bath, boogers": "not jokes, or 'wet willy'"
+  }
+ }
+}

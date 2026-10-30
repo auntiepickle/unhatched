@@ -1,0 +1,177 @@
+# Changelog
+
+All notable changes to this project are documented in this file. The format is based on
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+Everything below has been on the device as release candidates rc5 to rc23 of `0.1.0-alpha.4` (2026-10-03 to
+2026-10-11).
+
+### Added
+- **Playback state owned by the device** (rc23, design review F1/D1): `Card Play` accepts a request tag
+  (`path@offset#tag`); the `Card Ack` sensor answers with it (`playing:`, `done:`, `stopped:`,
+  `error:<reason>:`); `Now Playing` reports card, loop, stream or idle; the `Echo` text is an ordered round trip
+  for Home Assistant. Callers can wait for their own answer instead of inferring a start from
+  `SD Sound Playing` after fixed delays.
+- **SD-card library** (`hatch_card.h`): `Card Sync` downloads WAV copies of all show content from Home
+  Assistant into `/Playtime/` on the card (CRC-checked, resumable, PSRAM buffers, keeps going during card
+  playback, pauses only for streams); `Card Play` plays one file once, with an optional `@offset`.
+  `Card Sync Status`, `Card Sync Stop`. Every song, joke, phonics clip, story and toot now plays from the
+  card; streams are a daytime fallback.
+- **Display overlays** (`hatch_osd.h`): every change shows briefly on the clock (mode names, volume,
+  brightness), then the display returns to its mode. `Face` select (Talk, Surprised, Happy, Wink) for
+  punchlines.
+- Health sensors: `Heap Free`, `PSRAM Free`, `Loop Time`, `WiFi Signal`, `Uptime`, `Reset Reason`.
+- `hatch-rest-ble.yaml`: experimental passive Bluetooth proxy variant (compiles; not soaked).
+- Playtime show: previous/next track, princess playlist, resume after a power cut or move, reload between
+  items, card-first with a round-trip freshness check before any stream fallback (never at night).
+- Hatch Studio 2.2.2 (`portal/`): card-first play on the Hatch, phone preview, overrides editor.
+- **Spotify on the Hatch** (`runtime/spotify/`): a Spotify Connect receiver ("Nursery Hatch" in the Spotify app)
+  and a bridge that serves it to the Hatch as a 48 kHz mono stream. With Home Assistant, an automation starts and
+  stops the Hatch under the household guards, the app's volume and the Hatch's volume stay in sync both ways, a
+  pause keeps the Hatch on Spotify and the end of an album ends story time; without Home Assistant, the bridge drives
+  the Hatch itself over ESPHome's API. Explicit tracks play as silence.
+- Hatch Studio 2.4.0: a Spotify category in the library lists the "Hatch…" playlists Home Assistant finds and plays
+  them on the Hatch.
+- Hatch Studio 2.4.1: now-playing and the library's playing state come from the device's own `Now Playing` sensor
+  (rc23+); `card_play` values with a `#tag` are recognised.
+- Spotify bridge: direct mode (`HATCH_HOST` + `HATCH_API_KEY`) drives the Hatch over ESPHome's API without Home
+  Assistant; `/status` reports `lag_s` so a controller can let the last seconds of a story play out.
+- `scripts/hatch-status.py` (read-only snapshot, `--idle`, `--logs`, `--echo`) and `scripts/hatch-monitor.py`
+  (a user service logging every state change, reboot and warning).
+- Hatch Studio 2.3.0: configurable through the panel `config` (entity prefix, content path, helper and script
+  ids, scenes, night entities, scene hours, toots), so it installs on another Home Assistant without editing
+  the file; slimmer Now tab (display controls live on the Display tab); dead code removed; keyboard focus,
+  tab and pressed-state semantics for assistive tech; fits a 360 px phone; a Reload button when the library
+  fails to load. Behaviour without `config` is unchanged.
+- `runtime/`: container for the show next to Home Assistant. `homeassistant/`: scrubbed HA configuration.
+- `scripts/show/manifests.py`: rebuilds the content manifests from disk.
+- LICENSE: GPL-3.0-or-later.
+
+### Changed
+- Night guard (rc15): with `Clock Display` off, Beat and Audio Reactive hold the light steady.
+- Speaker media player buffer 2.5 MB; I2S speaker buffer 3 s (rc17).
+- Serial logging off (`baud_rate: 0`, rc18): UART logging during connection errors tripped the task watchdog.
+- `audio_busy` counts streams only (rc20), so Card Sync continues while the card plays.
+- Stories are exported at 24 kHz so the whole library fits the card's 16 GB partition.
+- Home Assistant URLs in the firmware come from the `ha_url` secret instead of being hard-coded.
+- Playtime show voices: Chatterbox for the storyteller and the kid, Kokoro for phonics.
+
+### Fixed
+- Playtime show: switching Playtime off now stops the card item it had started (it played on before);
+  `/status` reports the current item for as long as the show runs, and null once it exits.
+- Spotify bridge: dropping a stalled listener no longer blocks under the lock (the whole bridge froze ~25 s and ended
+  a story); listeners may lag up to 60 s and catch up. The receiver advertises only the LAN address; the event hook
+  runs from an executable copy; volume is linear at 100 % with librespot's softvol undone (was ~-24 dB).
+- OOM abort after Card Sync (rc16), "Parent bus is busy" on card start (rc17), task watchdog from UART
+  logging (rc18), card full at 8.2 GB (rc19).
+- A streamed item that stays PLAYING after a reader error now stops itself after 10 s (rc21, backstop; #38).
+- The Playtime control API answers `POST` (on/off, toot, scenes, skip) only from loopback or the hosts in
+  `HATCH_CONTROL_ALLOW`; `GET /status` stays open on the LAN (design review D2). Its process check no longer
+  counts a shell whose command line merely mentions the show.
+- `.gitignore` lines with a trailing comment never matched (git has no inline comments), so
+  `scripts/conductor/config.json` was tracked; the comments are on their own lines now and the file is untracked.
+
+## [0.1.0-alpha.4] - 2026-10-02
+
+### Added
+- **Beat** light effect. The light rests dimmed and flashes up on transients such as drum hits and claps. A hit
+  is spectral flux well above its own running average. Live settings: `Beat Sensitivity`, `Beat Decay`, and the
+  base level from `Reactive Depth`.
+- **Display** select, so the 4-digit display can show more than the time:
+  - `Clock`
+  - `Bunny`: a hopping bunny, one hop per beat
+  - `Ticker`: scrolls `Display Text`, with `Ticker Speed`
+  - `Text`: up to 4 still characters
+  - `Talk`: a face whose mouth moves with speech
+  - `Custom`: an AI-generated animation sent as text in `Display Art` (`scripts/ai-display-art.py`)
+  - 14 clock-art animations (`display_art.h`, previews in `docs/display-art.md`)
+
+  Animations obey `Clock Display`: off means blank.
+- Touch-ring gestures: double tap = skip, triple tap = next colour, hold = pause/resume. There is also a
+  `Gesture` event entity for playlists (`docs/gestures.md`).
+- The connect button plays a toot (daytime only).
+- Update progress on the clock during an OTA: `P 42`, then `donE` or `Err`.
+
+### Changed
+- Level tap: 10 ms blocks, and a flux (first-difference) measure next to the level.
+- Audio Reactive auto-gain start and floor halved, to match the quieter alpha.3 levels.
+- Card-sound themes follow the nursery colour rule: Heartbeat pink instead of amber, Twinkle pale blue instead
+  of gold.
+
+### Known issues
+- Loop Time reaches 50-70 ms while streaming with API clients attached. It is about 20 ms when idle.
+- `Custom` animations from the local 8B model are hit and miss.
+
+## [0.1.0-alpha.3] - 2026-10-02 (never tagged; superseded by alpha.4)
+
+### Changed
+- Card sounds play with the stock per-track gain: mono 50 %, stereo 64 %, and extra cuts for pink noise, dryer
+  and heartbeat.
+- Streams play at half scale, so volume 100 % is the same ceiling for every source.
+
+### Added
+- Health sensors: `Heap Free`, `Heap Max Block`, `Loop Time`, `WiFi Signal`.
+
+### Fixed
+- The amp dropped 3 s into a stream.
+
+### Verified on the unit (2026-10-02 desk test)
+- Fade to Off, track-to-track switching, rapid switching, and Off during a fade-in.
+- Card ↔ stream hand-overs.
+- HA's Wake routine.
+- Clean at full volume.
+- Heartbeat (8 kHz) and Birds (16 kHz) play at the right speed.
+- All six buttons and the touch ring.
+
+## [0.1.0-alpha.2] - 2026-10-01
+
+### Added
+- `hatch_led` light driver: the stock firmware's brightness mapping (curve on intensity only, linear colour,
+  per-channel floors). Low brightness levels are now visible and mixed colours keep their hue.
+- **Audio Reactive** light effect, themed per card sound, with live `Reactive Smoothing` / `Reactive Depth`.
+- Fades in the card player: sounds ramp in, and ramp out on Off or when switching tracks.
+- `Clock Display` switch.
+
+### Fixed
+- Amp switched off 3 s after any volume change or pause during card playback.
+- Reboot (and silence) after 15 min without a Home Assistant connection.
+- Media format declared as 48 kHz (44.1 kHz plays at half speed; still open).
+
+### Known issues
+- Fade-out to Off and track-to-track switching are untested on the unit.
+- Card tracks play 6-12 dB louder than the stock firmware played them (no per-file gain table yet).
+- Heartbeat (8 kHz) and Birds (16 kHz) are untested sample rates.
+
+## [0.1.0-alpha.1] - 2026-10-01
+
+First alpha. ESPHome 2026.7.4 (ESP-IDF) on a Hatch Rest 2nd gen, flashed over UART after an eFuse check
+and a verified full flash backup. Tested on one unit.
+
+### Added
+
+- RGBW light on four PWM channels, limited to the stock LED duty ceilings (50 / 37.5 / 25 / 25 %).
+- Clock on the TM1652 display (12-hour, SNTP) with a `Clock Display` switch.
+- Five buttons through the AW9110B expander, the connect button and the touch ring as binary sensors, with
+  on-device actions: volume up/down, brightness up/down, nightlight toggle, touch toggles the light.
+- I2S audio through the NS4188 amplifier, with automatic amplifier enable.
+- Looped playback of the stock WAV tracks from the microSD card (`hatch_sd.h`), selected with the `Sound`
+  select, and an `SD Sound Playing` binary sensor.
+- Streaming through the speaker media player (declared format FLAC, 48 kHz, mono; FLAC, MP3 and WAV
+  decoders), with hand-over between stream and card playback.
+- OTA updates, encrypted native API, fallback access point.
+- `hatch-rest-minimal.yaml` for the first serial flash.
+- `scripts/backup-and-gate.sh` (eFuse gate and verified 16 MB backup) and `scripts/prep-audio.sh` (audio
+  preparation).
+- Documentation: hardware, flashing, audio, Home Assistant, development.
+
+### Known issues
+
+- 44.1 kHz audio plays at half speed; 32 kHz and 48 kHz are correct.
+- `use_apll: true` makes audio scratchy and must not be used.
+- Requires a locally patched copy of ESPHome's `speaker` component (`components/speaker/`); without it card
+  loops are switched off after any stream.
+- Tested on a single unit only; Rest+ 2nd gen untested.
+- Status indicator LEDs, accelerometer and Bluetooth are not used.

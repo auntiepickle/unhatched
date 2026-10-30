@@ -1,0 +1,8 @@
+label       type sub   offset     size
+nvs         01   02   0x009000   0x014000
+otadata     01   00   0x01d000   0x002000
+phy_init    01   01   0x01f000   0x001000
+factory     00   20   0x020000   0x1e0000
+ota_0       00   10   0x200000   0x300000
+ota_1       00   11   0x500000   0x300000
+samples     01   ff   0x800000   0x800000

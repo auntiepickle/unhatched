@@ -1,0 +1,23 @@
+# Playtime show: HA's rest_commands talk to :8098 (status, on/off, princess, scenes, skip/prev/toot, reload).
+# Code is mounted, not baked: copy new scripts into src/scripts, then POST /playtime/reload (between items).
+# secrets.yaml (600, gitignored): api_encryption_key (Hatch noise key) + ha_conductor_webhook_id.
+services:
+  hatch-show:
+    build: .
+    image: hatch-show:local
+    container_name: hatch-show
+    network_mode: host          # :8098, ESPHome API to the Hatch, LIFX UDP, OBK HTTP
+    init: true                  # reaps the show child processes
+    user: "1000:1000"
+    restart: unless-stopped
+    environment:
+      TZ: Europe/London            # your time zone (the show's night rule uses it)
+      # HATCH_CONTROL_ALLOW: "192.168.1.50"   # extra hosts allowed to POST (control is loopback-only by default)
+    volumes:
+      - ./src/scripts:/app/scripts:ro
+      - ./src/data/beatmaps:/beatmaps:ro
+      - ./secrets.yaml:/app/secrets.yaml:ro
+      - ./state:/state
+      - /path/to/homeassistant/config/www/hatch:/www:ro   # Home Assistant's www/hatch (the content mirror)
+    logging:
+      options: {max-size: "5m", max-file: "3"}

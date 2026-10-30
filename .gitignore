@@ -1,0 +1,43 @@
+# Raw disk/flash images: multi-GB and may contain Wi-Fi creds / AWS IoT certs+keys
+backups/*.img
+backups/*.bin
+backups/*.img.*
+*.img
+*.bin
+# Extracted card contents / secrets — never commit
+extracted/
+secrets/
+*.pem
+*.key
+*.crt
+*.der
+*.p12
+*.pfx
+wifi*.json
+*.mnt/
+backups/*.map
+logs/
+
+# Hatch's copyrighted firmware — obtain your own, never commit/redistribute
+firmware/
+
+# ESPHome secrets — never commit
+secrets.yaml
+# your device IPs/serials; copy from config.example.json
+scripts/conductor/config.json
+.esphome/
+
+# Whole dirs that must never publish
+backups/
+analysis/
+__pycache__/
+*.pyc
+# your unit: MAC, eFuse summary, hashes, bootloader (backup-and-gate.sh)
+dumps/local/
+dumps/sha256sums.txt
+dumps/read-mac.txt
+# Spotify container: webhook id, cached login, audio cache
+runtime/spotify/secrets.env
+runtime/spotify/state/
+runtime/spotify/cache/
+runtime/spotify/docker-compose.yml

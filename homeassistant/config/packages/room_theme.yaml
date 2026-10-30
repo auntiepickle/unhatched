@@ -1,0 +1,566 @@
+# Room Theme (the parent 2026-10-03: "theme all the lights in the room with the lamp as another mode"). While on during
+# Playtime (the laptop's show) or HA's Theme Songs list, the nursery lamp (Hue A19), the galaxy projector's nebula and the
+# cloud lamp follow the colour the Hatch light shows for each song; the two LIFX floods too (the parent 2026-10-03: "her whole
+# room is open for theming").
+# Rules: 07:00 UNTIL BEDTIME (since 2026-10-06; was 07:00-19:00) - sleep mode / Grandparents Mode / bedtime + nap routines all off; never the Hatch's
+# effect, never flashing; 2 s transitions on the Hue lamp (the projector steps once); at most one change per song
+# (debounce 3 s + nothing within 20 s of the last apply); red/orange hues (<40° or >340°) become pink (255,100,170).
+# The projector normally runs an on-device theme script: Room Theme pauses it (stopAllScripts), writes a steady nebula
+# colour straight to its PWM channels (one step, ≤40 %), and on exit restarts the theme it holds. Night paths turn Room Theme off WITHOUT
+# restoring (the night routine sets the night state). Never touches the Hatch light or audio.
+room_theme:
+  input_boolean:
+    room_theme:
+      name: Room Theme
+      icon: mdi:palette-swatch
+    room_theme_snapshot_held:
+      name: Room Theme snapshot held
+      icon: mdi:camera-outline
+
+  input_datetime:
+    room_theme_last_apply:
+      name: Room Theme last apply
+      has_date: true
+      has_time: true
+
+  rest_command:
+    # The projector's LED layer (light.galaxy_light) does NOT drive the PWM channels its themes use (test 09:52: HA said
+    # on/purple, channels stayed 0), so Room Theme writes the nebula channels directly: stop the theme script, then
+    # SetChannelFloat 1/2/3 (red/green/blue, percent) + the x10 scratch channels the float themes keep in step.
+    nursery_galaxy_static_rgb:
+      url: >-
+        http://192.0.2.135/cm?cmnd={{ ('backlog stopAllScripts; setChannel 10 ' ~ (r * 10) | int ~ '; SetChannelFloat 1 ' ~ r
+        ~ '; setChannel 11 ' ~ (g * 10) | int ~ '; SetChannelFloat 2 ' ~ g ~ '; setChannel 12 ' ~ (b * 10) | int ~ '; SetChannelFloat 3 ' ~ b) | urlencode }}
+      method: GET
+      timeout: 5
+
+    # 2026-10-04 the parent (via the laptop): the nebula should MOVE with the song. rtp.bat (palette drift; renamed from rt.bat because OBK caches scripts by file name) lives on the
+    # device (~/scripts/galaxy_themes/room/rtp.bat, kept by galaxy_theme.py since it is not p_*): smoothstep
+    # C0 -> C1 -> C2 -> C3 -> C0 forever; ch30-41 colours (0.1 % units), ch42 1000/N, ch43 N, ch44 step ms, ch45 counter.
+    # ch30-49 belong to Room Theme.
+    playtime_status_quick:
+      url: http://127.0.0.1:8098/status
+      method: GET
+      timeout: 2
+    nursery_galaxy_pulse:
+      url: >-
+        {% set ns = namespace(cmd='backlog stopAllScripts') %}{% for v in c %}{% set ns.cmd = ns.cmd ~ '; setChannel ' ~ (30 + loop.index0) ~ ' ' ~ v %}{% endfor -%}
+        http://192.0.2.135/cm?cmnd={{ (ns.cmd ~ '; setChannel 42 ' ~ inv ~ '; setChannel 43 ' ~ n ~ '; setChannel 44 ' ~ ms ~ '; startScript rtp.bat') | urlencode }}
+      method: GET
+      timeout: 5
+
+  command_line:
+    - sensor:
+        name: Hatch theme palettes
+        unique_id: hatch_theme_palettes
+        icon: mdi:palette-swatch-variant
+        command: python3 /config/tools/room_theme/palettes.py
+        value_template: "{{ value_json.n }}"
+        json_attributes:
+          - palettes
+        scan_interval: 300
+
+  template:
+    - binary_sensor:
+        - name: Room Theme allowed
+          unique_id: room_theme_allowed
+          icon: mdi:palette-swatch-outline
+          state: >-
+            {{ is_state('input_boolean.nursery_sleep_mode', 'off')
+               and is_state('input_boolean.grandparents_mode', 'off')
+               and is_state('script.bed_time', 'off')
+               and is_state('script.grandparents_bedtime', 'off')
+               and (state_attr('automation.nursery_nap_time_automation', 'current') | int(0)) == 0
+               and today_at('07:00') <= now() }}
+          # 2026-10-06 the parent: "for theme do bedtime" - no clock cutoff in the evening any more; allowed from 07:00 until
+          # bedtime starts (bed_time / Grandparents bedtime / nap automation running, or sleep mode / GM on). Ends at midnight.
+        - name: Room Theme music active
+          unique_id: room_theme_music_active
+          icon: mdi:music
+          state: >-
+            {{ is_state('input_boolean.playtime_mode', 'on')
+               or is_state('script.hatch_play_songs', 'on') or is_state('script.hatch_play_song', 'on') }}
+
+  script:
+    room_theme_apply:
+      alias: Room Theme - apply a colour to the nursery lights
+      icon: mdi:palette
+      mode: restart
+      fields:
+        rgb:
+          description: "[r, g, b] 0-255 (from the Hatch light)"
+        brightness:
+          description: 0-255 (the Hatch's brightness)
+        effect:
+          description: "Hatch light effect for the projector tempo: Beat (2.5 s breath), Audio Reactive (7 s), else 10 s. Default: the Hatch light's current effect."
+        song:
+          description: "optional theme file or stem (e.g. little_mermaid.flac) to take the palette from; default: what is playing"
+      sequence:
+        - variables:
+            r: "{{ (rgb | default([255, 100, 170]))[0] | int(255) }}"
+            g: "{{ (rgb | default([255, 100, 170]))[1] | int(100) }}"
+            b: "{{ (rgb | default([255, 100, 170]))[2] | int(170) }}"
+            hue: >-
+              {% set mx = [r, g, b] | max %}{% set mn = [r, g, b] | min %}{% set d = mx - mn %}
+              {% if d == 0 %}0{% elif mx == r %}{{ (60 * (((g - b) / d) % 6)) | round(0) }}
+              {% elif mx == g %}{{ (60 * ((b - r) / d + 2)) | round(0) }}{% else %}{{ (60 * ((r - g) / d + 4)) | round(0) }}{% endif %}
+            sat: "{{ 0 if ([r, g, b] | max) == 0 else ((([r, g, b] | max) - ([r, g, b] | min)) / ([r, g, b] | max)) }}"
+            # nursery colour rule: no red/orange; pink instead (blue component at least half the red)
+            safe: "{{ [255, 100, 170] if (sat | float > 0.15 and (hue | float < 40 or hue | float > 340)) else [r, g, b] }}"
+            bri_pct: "{{ [[((brightness | default(128) | int) / 255 * 100 * 0.8) | round(0), 8] | max, 70] | min }}"
+            # one timeline per song for lamp, floods and galaxy: colour pair B (song) / A (35 % toward blue),
+            # tempo from the Hatch effect (Beat 2.5 s, Audio Reactive 7 s, else 10 s)
+            fx: "{{ effect if (effect is defined and effect) else state_attr('light.nursery_hatch_light', 'effect') }}"
+            cycle_s: "{{ 2.5 if fx == 'Beat' else (7 if fx == 'Audio Reactive' else 10) }}"
+            # shade A (fallback when no palette is known): the song colour rotated 25 degrees toward blue at the SAME
+            # saturation and value (2026-10-04: blending toward a fixed blue/white washed colours out). Stays in 40-340.
+            shade_a: >-
+              {% set mx = [r, g, b] | max %}{% set h0 = hue | float(0) %}{% set s0 = sat | float(0) %}
+              {% set h2 = h0 + 25 if (h0 >= 40 and h0 < 215) else (h0 - 25 if h0 > 245 else h0) %}{% set h2 = [[h2, 40] | max, 340] | min %}
+              {% if s0 < 0.05 %}{{ [r, g, b] }}{% else %}{% set hh = h2 / 60 %}{% set i = hh | int %}{% set f = hh - i %}
+              {% set v = mx %}{% set p = (v * (1 - s0)) | round(0) | int %}{% set q = (v * (1 - s0 * f)) | round(0) | int %}{% set t = (v * (1 - s0 * (1 - f))) | round(0) | int %}
+              {% set out = [[v, t, p], [q, v, p], [p, v, t], [p, q, v], [t, p, v], [v, p, q]][i % 6] %}{{ out }}{% endif %}
+        - condition: state
+          entity_id: binary_sensor.room_theme_allowed
+          state: 'on'
+        - variables:
+            conducted: "{{ is_state('input_boolean.room_theme_conductor', 'on') }}"
+            # 2026-10-04 the parent: "use the bathroom flood, it's basically part of this room" - a third flood (snapshot,
+            # may switch on, same animation). Never while sleep mode is on. Hallway motion leaves it alone while
+            # Room Theme is on; exit restores the snapshot and hands it back to Adaptive Lighting.
+            bath_ok: "{{ is_state('input_boolean.nursery_sleep_mode', 'off') }}"
+        - alias: which song is playing (for its palette) - Playtime reports it in /status ("song"); 2 s timeout, never blocks
+          action: rest_command.playtime_status_quick
+          continue_on_error: true
+          response_variable: pt
+        - variables:
+            # 2026-10-04 the parent: "more than just one static colour" - the themes manifest has a 3-4 colour palette per song
+            # (sensor.hatch_theme_palettes, red re-checked there). HA-played song = input_text.nursery_hatch_now_playing;
+            # Playtime = its status "song"; unknown = the old pair (song colour + shade A).
+            np: "{{ states('input_text.nursery_hatch_now_playing') }}"
+            stem_raw: >-
+              {% if song is defined and song %}{{ song }}{% elif np.startswith('themes/') %}{{ np.split('|')[0] }}{% elif pt is defined and pt is mapping and pt.content is defined and pt.content is mapping and pt.content.song is defined %}{{ pt.content.song }}{% endif %}
+            stem: "{{ ((stem_raw | string).split('/')[-1]).rsplit('.', 1)[0] | trim }}"
+            pals: "{{ state_attr('sensor.hatch_theme_palettes', 'palettes') or {} }}"
+            pal: "{{ pals[stem] if (stem and stem in pals) else [safe, shade_a] }}"
+            npal: "{{ pal | count }}"
+            c4: >-
+              {% if npal >= 4 %}{{ pal[:4] }}{% elif npal == 3 %}{{ [pal[0], pal[1], pal[2], pal[1]] }}{% elif npal == 2 %}{{ [pal[0], pal[1], pal[0], pal[1]] }}{% else %}{{ [pal[0], pal[0], pal[0], pal[0]] }}{% endif %}
+            f1: "{{ pal[0] }}"
+            f2: "{{ pal[1 % npal] }}"
+            fb: "{{ pal[2 % npal] }}"
+        - action: light.turn_on
+          continue_on_error: true
+          target:
+            entity_id: light.nursery_lamp
+          data:
+            rgb_color: "{{ pal[0] }}"
+            brightness_pct: "{{ bri_pct }}"
+            transition: 2
+        - alias: floods on different palette colours at once (flood_1 = p0, flood_2 = p1, bathroom = p2); skipped while the conductor has them
+          if: "{{ not conducted }}"
+          then:
+            - action: light.turn_on
+              continue_on_error: true
+              target:
+                entity_id: light.flood_1
+              data:
+                rgb_color: "{{ f1 }}"
+                brightness_pct: "{{ bri_pct }}"
+                transition: 2
+            - action: light.turn_on
+              continue_on_error: true
+              target:
+                entity_id: light.flood_2
+              data:
+                rgb_color: "{{ f2 }}"
+                brightness_pct: "{{ bri_pct }}"
+                transition: 2
+            - if: "{{ bath_ok }}"
+              then:
+                - action: light.turn_on
+                  continue_on_error: true
+                  target:
+                    entity_id: light.bathroom_flood
+                  data:
+                    rgb_color: "{{ fb }}"
+                    brightness_pct: "{{ bri_pct }}"
+                    transition: 2
+        - alias: lamp drifts through the palette (slow, Zigbee rate-limited) unless the conductor drove the lamp in the last minute
+          if: "{{ not conducted or now().timestamp() - (state_attr('input_datetime.room_theme_lamp_last', 'timestamp') | float(0)) > 60 }}"
+          then:
+            - action: script.turn_on
+              target:
+                entity_id: script.room_theme_lamp_loop
+              data:
+                variables:
+                  cols: "{{ pal }}"
+                  bri: "{{ bri_pct }}"
+                  step_s: "{{ 5 if cycle_s < 5 else 6 }}"
+        - alias: each flood breathes on the bulb (LIFX waveform) from its own palette colour to the next one; flood 2 half a period later
+          if: "{{ not conducted }}"
+          then:
+            - continue_on_error: true
+              action: lifx.effect_pulse
+              target:
+                entity_id: light.flood_1
+              data:
+                mode: breathe
+                rgb_color: "{{ pal[1 % npal] }}"
+                brightness_pct: "{{ [(bri_pct * 0.6) | round(0) | int, 5] | max }}"
+                period: "{{ cycle_s }}"
+                cycles: 5000
+                power_on: false
+            - if: "{{ bath_ok }}"
+              then:
+                - continue_on_error: true
+                  action: lifx.effect_pulse
+                  target:
+                    entity_id: light.bathroom_flood
+                  data:
+                    mode: breathe
+                    rgb_color: "{{ pal[3 % npal] }}"
+                    brightness_pct: "{{ [(bri_pct * 0.6) | round(0) | int, 5] | max }}"
+                    period: "{{ cycle_s }}"
+                    cycles: 5000
+                    power_on: false
+            - delay:
+                milliseconds: "{{ (cycle_s * 500) | int }}"
+            - continue_on_error: true
+              action: lifx.effect_pulse
+              target:
+                entity_id: light.flood_2
+              data:
+                mode: breathe
+                rgb_color: "{{ pal[2 % npal] }}"
+                brightness_pct: "{{ [(bri_pct * 0.6) | round(0) | int, 5] | max }}"
+                period: "{{ cycle_s }}"
+                cycles: 5000
+                power_on: false
+        # 2026-10-04 the parent: the cloud lamp (switch.nursery_power_strip_l4) stays OUT of Room Theme (too bright);
+        # not switched on here, not in the snapshot, so the exit leaves it however it is.
+        - alias: projector, only if it is on and not conducted - its theme script stops and rtp.bat drifts through the palette
+          if:
+            - condition: state
+              entity_id: switch.galaxy_power
+              state: 'on'
+            - "{{ not conducted }}"
+          then:
+            - variables:
+                lvl: "{{ [bri_pct, 40] | min }}"
+                step_ms: 60
+                # one colour-to-colour drift = two tempo cycles (Beat 5 s, Audio Reactive 14 s, else 20 s)
+                n: "{{ [(cycle_s * 2 * 1000 / step_ms) | round(0) | int, 5] | max }}"
+                g12: >-
+                  {% set ns = namespace(o=[]) %}{% for c in c4 %}{% for v in c[:3] %}{% set ns.o = ns.o + [(v / 255 * lvl * 10) | round(0) | int] %}{% endfor %}{% endfor %}{{ ns.o }}
+            - alias: on-device palette drift (rtp.bat); the motor keeps its slow run speed, stars untouched
+              action: rest_command.nursery_galaxy_pulse
+              continue_on_error: true
+              data:
+                c: "{{ g12 }}"
+                n: "{{ n }}"
+                inv: "{{ (1000 / n) | round(0) | int }}"
+                ms: "{{ step_ms }}"
+        - action: input_datetime.set_datetime
+          target:
+            entity_id: input_datetime.room_theme_last_apply
+          data:
+            timestamp: "{{ now().timestamp() }}"
+
+    room_theme_lamp_loop:
+      alias: Room Theme - nursery lamp drifts through the song palette (Zigbee, one command per step >= 5 s)
+      icon: mdi:lamp
+      mode: restart
+      fields:
+        cols: {description: "list of [r,g,b] (palette, already red-checked)"}
+        bri: {description: "theme brightness %"}
+        step_s: {description: "seconds per step (>= 5)"}
+      sequence:
+        - variables:
+            pal: "{{ cols if (cols is defined and cols is list and cols | count > 0) else [[255, 100, 170]] }}"
+        - repeat:
+            while:
+              - condition: state
+                entity_id: input_boolean.room_theme
+                state: 'on'
+              - condition: state
+                entity_id: binary_sensor.room_theme_allowed
+                state: 'on'
+              - "{{ repeat.index <= 4000 }}"
+            sequence:
+              - action: light.turn_on
+                continue_on_error: true
+                target:
+                  entity_id: light.nursery_lamp
+                data:
+                  rgb_color: "{{ pal[repeat.index % (pal | count)] }}"
+                  brightness_pct: "{{ (bri | int(30)) if repeat.index is even else ([(bri | int(30)) * 0.7, 3] | max | round(0) | int) }}"
+                  transition: "{{ [(step_s | int(5)) - 1, 4] | max }}"
+              - delay:
+                  seconds: "{{ [step_s | int(5), 5] | max }}"
+
+    room_theme_motion_stop:
+      alias: Room Theme - stop lamp/flood motion (before any restore or night step)
+      icon: mdi:motion-pause
+      mode: queued
+      sequence:
+        - action: script.turn_off
+          target:
+            entity_id: script.room_theme_lamp_loop
+        - action: input_boolean.turn_off
+          target:
+            entity_id: input_boolean.room_theme_conductor
+        - action: lifx.effect_stop
+          continue_on_error: true
+          target:
+            entity_id:
+              - light.flood_1
+              - light.flood_2
+              - light.bathroom_flood
+
+    room_theme_off:
+      alias: Room Theme - off (restore unless it is night)
+      icon: mdi:palette-swatch-outline
+      mode: queued
+      fields:
+        restore:
+          description: true = put the lights back as they were (daytime); false = night path, leave it to the routine
+      sequence:
+        - action: input_boolean.turn_off
+          target:
+            entity_id: input_boolean.room_theme
+        - action: script.room_theme_motion_stop
+        - alias: let the LIFX effect conductor finish before the restore (2026-10-04 08:35 a late pulse left flood_2 on)
+          delay:
+            seconds: 1
+        - if:
+            - "{{ restore | default(true) and is_state('input_boolean.room_theme_snapshot_held', 'on') and is_state('binary_sensor.room_theme_allowed', 'on') }}"
+          then:
+            - action: scene.turn_on
+              continue_on_error: true
+              target:
+                entity_id: scene.room_theme_snapshot
+              data:
+                transition: 2
+            - alias: projector back to its own theme (restart the script it holds)
+              if:
+                - condition: state
+                  entity_id: switch.galaxy_power
+                  state: 'on'
+              then:
+                - action: shell_command.galaxy_theme
+                  continue_on_error: true
+                  data:
+                    projector: "1"
+                    action: restart
+        - alias: let the 2 s restore fade finish (2026-10-09 a mid-fade "on" made AL turn the bathroom flood back on at 255)
+          delay:
+            seconds: 3
+        - alias: after the restore (if any) - bathroom flood back under Adaptive Lighting
+          action: adaptive_lighting.set_manual_control
+          continue_on_error: true
+          data:
+            entity_id: switch.adaptive_lighting_upstairs_hallway
+            lights:
+              - light.bathroom_flood
+            manual_control: false
+        - action: input_boolean.turn_off
+          target:
+            entity_id: input_boolean.room_theme_snapshot_held
+
+    room_theme_night:
+      alias: Room Theme - night path (lamp + floods off, projector back to its theme, no restore)
+      icon: mdi:weather-night
+      mode: queued
+      sequence:
+        - if:
+            - "{{ is_state('input_boolean.room_theme', 'on') or is_state('input_boolean.room_theme_snapshot_held', 'on') }}"
+          then:
+            # the parent: night always wins; never leave the last song colour on at night. The routine after this sets
+            # its own look (nap scene, Grandparents setup leaves them off).
+            # held off FIRST (separate call), so the day-restore automation never fires for this switch-off
+            # (live test 10:24: both in one call raced and the lamp got restored instead of turned off)
+            - action: input_boolean.turn_off
+              target:
+                entity_id: input_boolean.room_theme_snapshot_held
+            - action: input_boolean.turn_off
+              target:
+                entity_id: input_boolean.room_theme
+            - action: script.room_theme_motion_stop
+            - delay:
+                seconds: 1
+            - action: light.turn_off
+              continue_on_error: true
+              target:
+                entity_id:
+                  - light.nursery_lamp
+                  - light.flood_1
+                  - light.flood_2
+                  - light.bathroom_flood
+              data:
+                transition: 2
+            - alias: let the 2 s fade-off finish first (a mid-fade "on" lets AL turn the flood back on)
+              delay:
+                seconds: 3
+            - alias: bathroom flood back under Adaptive Lighting, so hallway motion/colour work as before
+              action: adaptive_lighting.set_manual_control
+              continue_on_error: true
+              data:
+                entity_id: switch.adaptive_lighting_upstairs_hallway
+                lights:
+                  - light.bathroom_flood
+                manual_control: false
+            - if:
+                - condition: state
+                  entity_id: switch.galaxy_power
+                  state: 'on'
+              then:
+                - action: shell_command.galaxy_theme
+                  continue_on_error: true
+                  data:
+                    projector: "1"
+                    action: restart
+
+  automation:
+    - id: room_theme_start
+      alias: Room Theme - start (snapshot, then follow the Hatch colour)
+      mode: single
+      triggers:
+        - trigger: state
+          entity_id: input_boolean.room_theme
+          to: 'on'
+        - trigger: state
+          entity_id: binary_sensor.room_theme_music_active
+          to: 'on'
+      conditions:
+        - condition: state
+          entity_id: input_boolean.room_theme
+          state: 'on'
+        - condition: state
+          entity_id: binary_sensor.room_theme_music_active
+          state: 'on'
+      actions:
+        - if:
+            - condition: state
+              entity_id: binary_sensor.room_theme_allowed
+              state: 'off'
+          then:
+            - alias: not allowed now (night / bedtime / outside 07-19) - switch back off, nothing touched
+              action: input_boolean.turn_off
+              target:
+                entity_id: input_boolean.room_theme
+            - stop: not allowed
+        - if:
+            - condition: state
+              entity_id: input_boolean.room_theme_snapshot_held
+              state: 'off'
+          then:
+            - action: scene.create
+              data:
+                scene_id: room_theme_snapshot
+                snapshot_entities:
+                  - light.nursery_lamp
+                  - light.flood_1
+                  - light.flood_2
+                  - light.bathroom_flood
+                  - switch.galaxy_power
+            - action: input_boolean.turn_on
+              target:
+                entity_id: input_boolean.room_theme_snapshot_held
+        - action: script.room_theme_apply
+          data:
+            rgb: "{{ state_attr('light.nursery_hatch_light', 'rgb_color') | default([255, 100, 170], true) | list }}"
+            brightness: "{{ state_attr('light.nursery_hatch_light', 'brightness') | default(128, true) }}"
+
+    - id: room_theme_follow
+      alias: Room Theme - follow the Hatch colour (one change per song)
+      mode: restart
+      triggers:
+        - trigger: state
+          entity_id: light.nursery_hatch_light
+          attribute: rgb_color
+      conditions:
+        - condition: state
+          entity_id: input_boolean.room_theme
+          state: 'on'
+        - condition: state
+          entity_id: binary_sensor.room_theme_music_active
+          state: 'on'
+        - condition: state
+          entity_id: binary_sensor.room_theme_allowed
+          state: 'on'
+        - condition: state
+          entity_id: light.nursery_hatch_light
+          state: 'on'
+      actions:
+        - delay: "00:00:03"
+        - condition: template
+          value_template: "{{ now().timestamp() - state_attr('input_datetime.room_theme_last_apply', 'timestamp') | float(0) > 20 }}"
+        - action: script.room_theme_apply
+          data:
+            rgb: "{{ state_attr('light.nursery_hatch_light', 'rgb_color') | list }}"
+            brightness: "{{ state_attr('light.nursery_hatch_light', 'brightness') | default(128, true) }}"
+
+    - id: room_theme_stop_day
+      alias: Room Theme - music ended or toggled off (restore)
+      mode: queued
+      triggers:
+        - trigger: state
+          entity_id: input_boolean.room_theme
+          from: 'on'
+          to: 'off'
+          id: toggle
+        - trigger: state
+          entity_id: binary_sensor.room_theme_music_active
+          from: 'on'
+          to: 'off'
+          # 2026-10-04: a Playtime restart (07:44) looked like 30 s of silence (the sync polls every 30 s) and ended
+          # Room Theme at 15 s. 45 s rides out one missed poll; a real stop still restores within a minute.
+          for: "00:00:45"
+          id: music
+      conditions:
+        - condition: state
+          entity_id: input_boolean.room_theme_snapshot_held
+          state: 'on'
+        - condition: state
+          entity_id: script.room_theme_night
+          state: 'off'
+      actions:
+        - action: script.room_theme_off
+          data:
+            restore: true
+
+    - id: room_theme_stop_night
+      alias: Room Theme - night paths switch it off (no restore)
+      mode: queued
+      triggers:
+        - trigger: state
+          entity_id:
+            - input_boolean.nursery_sleep_mode
+            - input_boolean.grandparents_mode
+          to: 'on'
+        - trigger: state
+          entity_id:
+            - script.bed_time
+            - script.grandparents_bedtime
+          to: 'on'
+        - alias: any other way it stops being allowed (nap run, midnight) - was a fixed 19:00 until 2026-10-06
+          trigger: state
+          entity_id: binary_sensor.room_theme_allowed
+          to: 'off'
+      conditions:
+        - "{{ is_state('input_boolean.room_theme', 'on') or is_state('input_boolean.room_theme_snapshot_held', 'on') }}"
+      actions:
+        - action: script.room_theme_night
+
+    - id: room_theme_reset_on_start
+      alias: Room Theme - off at HA start (the snapshot does not survive a restart)
+      triggers:
+        - trigger: homeassistant
+          event: start
+      actions:
+        - action: input_boolean.turn_off
+          target:
+            entity_id:
+              - input_boolean.room_theme
+              - input_boolean.room_theme_snapshot_held

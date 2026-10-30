@@ -1,0 +1,204 @@
+# Maintainer notes
+
+Short orientation for whoever picks this project up (updated 2026-10-18). User-facing documentation is in [README.md](README.md)
+and [docs/](docs/); the history is in [docs/journal.md](docs/journal.md); open work is in
+[docs/ISSUES.md](docs/ISSUES.md).
+
+## Road to the first public release (planned 2026-10-30)
+
+**Name: Unhatched** (decided 2026-10-30): the GitHub repository is `unhatched`; the Home Assistant integration
+keeps the domain `hatch_rest`, shown as "Unhatched" in HACS.
+
+The device works and the household is happy with it. The goal now is a repository that another owner of an
+HBREST2 can follow from a closed unit to a working nursery, published on GitHub. Three tracks, device first.
+Issue numbers refer to [docs/ISSUES.md](docs/ISSUES.md).
+
+### A. Device kinks
+
+1. **#38, stream reader errors.** Back to *watching*. On 10-25 and 10-26 the Hatch reconnected after Wi-Fi stalls
+   and kept reading the Spotify stream; the long silences were Home Assistant script bugs, since fixed. Still
+   unknown: whether the audio was audible after the reconnects. If a silent-but-reading case is confirmed, the fix
+   is a firmware stall timeout.
+2. **Reconnects, not reboots.** The device has been up since 10-17. The monitor reprinted the old reset reason on
+   every API reconnect, which read like power cuts; fixed on 10-30 (it now prints the reset reason only when it
+   changes, and its uptime check is what reports a real reboot).
+3. **Polish:** #11 amp pops (ear test at the device), #33 song-start glitch, #17 effect lost when the light
+   turns on from off, #4 44.1 kHz plays at half speed (fix, or document as a limitation), #8 loop time.
+4. **Decisions owed by the household:** #36 Room Theme evening cutoff; #14 feed/diaper buttons and the red
+   projector; #10 should `Sound = Off` stop a stream; #9 heartbeat inaudible at night.
+5. **Spotify:** a toot during a Spotify story is a no-op (#40); direct mode is untested on hardware (#41).
+6. **Release test:** [docs/release-test-plan.md](docs/release-test-plan.md), run on the release candidate:
+   every feature, the install and update paths, a stream-drop test for #38, and a seven-night soak. The Home
+   Assistant side runs its sections and reports results. Nothing goes public until every blocker passes and
+   the maintainer signs off on the results.
+
+### B. Repository clean-up
+
+1. **Done 10-30:** the maintainer's name is out of the tracked files.
+2. **Components (D5):** move `hatch_sd.h`, `hatch_card.h`, `hatch_osd.h` and `display_art.h` into
+   `components/`, so a user's YAML pulls everything with one `external_components` git source instead of copying
+   files.
+3. **Speaker fork:** keep `components/speaker` with upstream attribution and a list of what changed; offer the
+   general fixes (pipeline backstop, finishing state) upstream.
+4. **Home Assistant:** until the integration exists, `homeassistant/` is one household's configuration.
+   Re-export it, separate the core packages (sleep guard, songs, stories, toot, panel, Playtime) from household
+   extras (Room Theme and the conductor, Grandparents Mode, YouTube), and add a start-here README with the
+   minimum set.
+5. **HACS integration** (asked for on 10-23): step 4 of [docs/hacs-plan.md](docs/hacs-plan.md), the skeleton in
+   `custom_components/hatch_rest/` with `hacs.json` at the root, so this repository installs through HACS as a
+   custom repository. The Home Assistant side adds it to its instance once there is a URL and a tag.
+6. **A self-install path**, in this order:
+   - *Backup and eFuse gate:* `scripts/backup-and-gate.sh` stays mandatory; a browser install erases the flash.
+   - *Firmware, first install:* a GitHub Actions build on the ESPHome project template
+     (`esphome/esphome-project-template`, reusable workflows from `esphome/workflows`) produces a generic factory
+     image per release and a GitHub Pages site with an ESP Web Tools "Install" button (Chrome or Edge, Web Serial,
+     through the same four UART wires). The generic image has no secrets: Wi-Fi through the fallback access point
+     and captive portal or Improv Serial, then Home Assistant discovers it.
+   - *Customising:* `project:` and `dashboard_import:` so ESPHome Builder can adopt it and build the user's own copy
+     (with their API key) from `github://<owner>/<repo>/hatch-rest.yaml@<tag>`. Needs item 2 first.
+   - *Updates:* `update:` and `ota:` on the `http_request` platform, pointed at the release manifest, so the device
+     offers new versions without a laptop.
+   - *Home Assistant:* the integration through HACS (the Marketplace from 2026.11), then the card content.
+   - *Docs:* the README as one path in that order; required versus optional; known issues; tested hardware
+     (one unit); volume and night safety. At release, fold this file into `CONTRIBUTING.md` and
+     [docs/development.md](docs/development.md).
+   - Open question: API encryption on a generic image (no key can be baked in; the docs say a key "may be set at
+     runtime" and that Home Assistant support for setting it is still to come).
+7. **History:** keep `notes/` and [docs/journal.md](docs/journal.md), since they explain why things are the way
+   they are, trimmed of session chatter.
+8. **CI:** a GitHub Actions workflow running `esphome config` on the three YAML files with
+   `secrets.yaml.example`, the conductor tests and a compile check of the scripts; later hassfest and the HACS
+   action.
+9. **Version 0.1.0:** a release section in `CHANGELOG.md`, a tag and a GitHub release. Users build their own
+   images, because a build embeds Wi-Fi secrets.
+
+### C. Publishing
+
+1. A fresh single-commit history (the `publish` branch, rebuilt from `master` after every commit), committed
+   with the GitHub account's no-reply identity.
+2. A private repository first, reviewed on GitHub, then made public. HACS works only with public repositories,
+   so the integration is tested by hand until then. Creating the repository and every push need the
+   maintainer's go-ahead.
+3. An identifier scan before every push: names, addresses, MACs, serials, host and share names.
+4. Public only after the release test passes and the maintainer approves it.
+
+## Current state (2026-10-18)
+
+- One Hatch Rest 2nd gen (HBREST2, ESP32-WROVER-E, 16 MB flash, 8 MB PSRAM) runs ESPHome 2026.7.4 from
+  `hatch-rest.yaml` and is adopted by Home Assistant. Firmware `0.1.0-alpha.4` **rc23** is on the device
+  (flashed 2026-10-11): the device owns its playback state (`Now Playing`, `Card Ack` with request tags, `Echo`),
+  plus the issue #38 backstop. Nightly use since 2026-10-01. Daytime "power-on" resets are usually a toddler
+  unplugging it.
+- **All library audio plays from the microSD card.** `/Playtime/` on the cloned card holds WAV copies of every
+  song, joke, phonics clip, story and sound effect (547 files). `Card Sync` fills it from Home Assistant's
+  `www/hatch/card/`; `Card Play` plays one file (`path[@offset][#tag]`) and `Card Ack` answers with the tag.
+  Streams over Wi-Fi are a daytime-only fallback, except the two streaming sources below.
+- **Spotify on the Hatch** ([runtime/spotify/](runtime/spotify/)): a Spotify Connect receiver ("Nursery Hatch" in
+  the app) and a bridge that serves a 48 kHz mono MP3 stream. Home Assistant starts and stops the Hatch from the
+  receiver's events under the household guards; the app's volume and the Hatch's volume sync both ways; a pause
+  keeps the Hatch on Spotify; the end of an album ends story time (Water comes back). "Hatch…" playlists are
+  bedtime-story collections and appear in Hatch Studio. This streams at night by explicit decision: the one
+  exception to card-only. Without Home Assistant the bridge drives the Hatch itself (direct mode).
+- **Home Assistant owns the behaviour:** bedtime and nap routines, story and song pickers (with Shuffle), the
+  toot button (card-only, interrupts and resumes), Grandparents Mode, Room Theme, the content mirror, the Spotify
+  automations and the Hatch Studio panel (2.4.1 live since 2026-10-18). A scrubbed export is in
+  [homeassistant/](homeassistant/); it lags the live configuration and is regenerated before a release.
+- **The Playtime show** (`scripts/hatch-show.py`) runs in a container next to Home Assistant ([runtime/](runtime/));
+  `scripts/hatch-modes.py` is its `:8098` control API (control endpoints answer loopback only; `/status` is open
+  on the LAN). The show follows `Card Ack` tags. The source of truth is this repository; the container mounts a
+  copy, and every deploy is done by the Home Assistant side with the maintainer's approval.
+- **Content** is built on a workstation (`scripts/show/build.py`; `card_export.py` and `manifests.py` for the
+  card) and pushed to Home Assistant over a file share. Audio files are not in the repository.
+- **Watching the device:** `scripts/hatch-status.py` (read-only snapshot, `--idle`, `--logs`, `--echo`) and
+  `scripts/hatch-monitor.py` (a user service that logs every state change, reboot and warning; see
+  [docs/development.md](docs/development.md)). Read the monitor log before guessing what happened overnight.
+- The unit runs from a **cloned** microSD card. The original card was imaged (verified, two copies) and has since
+  died; the image is the record of the stock contents.
+- The stock firmware exists only as the 16 MB flash backup (verified, two copies). Rollback = write that
+  image to offset 0. The UART wires have been removed.
+
+## House rules for the content
+
+- Kid-safe only. "Toot", never the other word: everything spoken goes through
+  `scripts/show/content/kid_words.json` / `scripts/kidify.py`, and the Home Assistant side applies the same
+  table.
+- No red or orange light at night; pink is preferred.
+- Punchlines get a real beat (about 1.4 s) before them; dialogues use two voices; no canned giggles.
+- Night paths always win: sleep mode blocks scenes, toots, effects and new playback.
+
+## Hard rules
+
+- **Never commit or push** firmware images, flash, NVS or SD-card backups, extracted card contents, analysis
+  output, logs, `secrets.yaml` or `scripts/conductor/config.json`. They are ignored by git; check
+  `git ls-files` before publishing.
+- **The flash backup is secret and irreplaceable.** It holds Wi-Fi credentials and the device's cloud
+  certificate and key, and it is the only way back to stock. Keep two copies. Roll back with the full image
+  only.
+- **Backup before any write** on any new unit, and treat the eFuse gate as a hard stop: if
+  `FLASH_CRYPT_CNT` is not 0 or `ABS_DONE_0` / `ABS_DONE_1` is not False, do not flash.
+- **LED duty ceilings are the stock limits:** red 50 %, green 37.5 %, blue 25 %, white 25 %. Never raise
+  `max_power`.
+- **The verified card image is the master copy of the stock contents.** The firmware must never format a
+  card. Writes are allowed only into `/Playtime/`.
+- **No 44.1 kHz and no `use_apll`.** Prepare music with `scripts/prep-audio.sh` (48 kHz mono FLAC).
+- **On a unit that still runs stock firmware, do not hold the connect button (GPIO36) while applying
+  power.** It starts the vendor recovery app, which has not been analysed.
+- After an `esptool` command with `--baud 460800 --after no-reset`, run `scripts/stub-baud-reset.py` before
+  the next `esptool` call.
+- Daytime flashing only, and never while audio plays. An OTA cuts whatever is playing.
+- Deploys to the Home Assistant host (show files, the panel, the Spotify container) go through the Home Assistant
+  side and need the maintainer's direct approval there; never work around that.
+- Spotify audio is never saved as files or put on the card; librespot's own encrypted cache is the only cache.
+
+## Key facts
+
+- **LEDs:** PWM 19531 Hz, 12-bit. R GPIO5, G GPIO18, B GPIO19, W GPIO4. Rail enable = expander OUT0.
+- **Expander:** AW9110B at 0x58, SDA GPIO0, SCL GPIO22. OUT0 LED rail, OUT1 SD power, OUT2 amplifier,
+  OUT3 ID sense, OUT4 volume up, OUT5 brightness up, OUT6 nightlight, OUT7 volume down, OUT8 brightness
+  down (buttons active low, polled every 50 ms), OUT9 touch enable. All enables active high.
+- **Touch ring:** GPIO33, active high, pull-down. **Connect button:** GPIO36, active low.
+- **Audio:** I2S BCLK GPIO26, WS GPIO25, DOUT GPIO21, 16-bit, `stand_msb`, mono, no MCLK, into an NS4188;
+  amplifier off 3 s after playback ends. Media player format FLAC 48000 mono.
+- **Clock:** TM1652, UART TX GPIO27, 19200 8O1.
+- **SD:** SDMMC 1-bit, CLK GPIO14, CMD GPIO15, D0 GPIO2; stock tracks in `/Rest_Sounds/WAV/`, the library
+  in `/Playtime/`.
+- **Also on I2C:** DA213 accelerometer at 0x27 (unused).
+- **Network:** node name `nursery-hatch`, API port 6053, OTA port 3232. Hatch MACs start `34:94:54`.
+- **GPIO0** is I2C SDA and the boot strapping pin: low at power-up means download mode.
+- The ESPHome API is one ordered TCP stream: once a `device_info()` round trip answers, every state the
+  device sent before it has arrived. The show uses that to tell "card did not start" from "late state".
+
+## Lessons that cost time
+
+- Verify playback by reading state back (`SD Sound Playing`, the media player state), never by "no errors in
+  the log". A soak without read-back is not a soak.
+- Home Assistant's view of the device lags by seconds on a weak Wi-Fi link. Any "it did not start, stream
+  instead" logic must wait and check freshness, or it will kill a card item that is playing.
+- `pkill -f` / `pgrep -f` with a pattern that appears in the same command line kills the calling shell.
+- OpenBeken caches scripts by file name: a changed script needs a new name or a reboot.
+- A build or download job on the machine that serves audio makes the audio stutter. Nothing serves audio
+  from a workstation any more; keep it that way.
+- Never block while holding a lock in a streaming server: one slow client froze the whole Spotify bridge for
+  25 s (2026-10-15) and ended a story. Drop slow clients without waiting.
+- A `.gitignore` line with a trailing comment never matches; comments go on their own line.
+- When a story or song "did not stop", read the device's `Now Playing` and the show's `/status` before blaming
+  the dashboard: on 2026-10-17 the switch was off and the song really was still playing.
+
+## Where things are
+
+| What | Where |
+|---|---|
+| Firmware configuration | `hatch-rest.yaml`, `hatch-rest-minimal.yaml`, `hatch-rest-ble.yaml`, `hatch_sd.h`, `hatch_card.h`, `hatch_osd.h`, `display_art.h`, `components/` |
+| User documentation | `README.md`, `docs/` |
+| Flash and upgrade procedures | `docs/flashing.md`, `docs/development.md` |
+| Chronological log (append new entries) | `docs/journal.md` |
+| Issue list | `docs/ISSUES.md`, details in `docs/issues/` |
+| Reverse-engineering notes | `notes/` (index: `notes/README.md`) |
+| Playtime show, content build, conductor | `scripts/hatch-show.py`, `scripts/show/`, `scripts/conductor/` |
+| Show runtime container | `runtime/` |
+| Spotify Connect receiver and bridge | `runtime/spotify/` |
+| Device snapshot and monitor | `scripts/hatch-status.py`, `scripts/hatch-monitor.py` |
+| Hatch Studio panel | `portal/` |
+| Home Assistant configuration (scrubbed export) | `homeassistant/` |
+| Non-secret dumps from the original unit | `dumps/` (your own unit's go to the ignored `dumps/local/`) |
+| Local only, ignored by git | `backups/`, `firmware/`, `analysis/`, `extracted/`, `logs/`, `builds/`, `.esphome/`, `secrets.yaml` |

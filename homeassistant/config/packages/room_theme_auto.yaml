@@ -1,0 +1,73 @@
+# 2026-10-04 the parent (via the laptop session): "By default drive the room sync". Room Theme switches ON by itself
+# when Playtime turns on (or when Room Theme becomes allowed while Playtime is running). All guards stay:
+# binary_sensor.room_theme_allowed (07-19, no sleep mode/GM/bedtime scripts) must be on, and the night paths win.
+# the parent switching Room Theme OFF by hand while Playtime runs is an override for that Playtime session
+# (input_boolean.room_theme_manual_off; cleared once Playtime has been off for 2 min).
+room_theme_auto:
+  input_boolean:
+    room_theme_manual_off:
+      name: Room Theme switched off by hand (this Playtime session)
+      icon: mdi:hand-back-left-off
+
+  automation:
+    - id: room_theme_auto_on_with_playtime
+      alias: Room Theme - on automatically with Playtime (unless switched off by hand)
+      mode: single
+      triggers:
+        - trigger: state
+          entity_id: input_boolean.playtime_mode
+          to: 'on'
+        - trigger: state
+          entity_id: binary_sensor.room_theme_allowed
+          to: 'on'
+      conditions:
+        - condition: state
+          entity_id: input_boolean.playtime_mode
+          state: 'on'
+        - condition: state
+          entity_id: binary_sensor.room_theme_allowed
+          state: 'on'
+        - condition: state
+          entity_id: input_boolean.room_theme
+          state: 'off'
+        - condition: state
+          entity_id: input_boolean.room_theme_manual_off
+          state: 'off'
+      actions:
+        - action: input_boolean.turn_on
+          target:
+            entity_id: input_boolean.room_theme
+
+    - id: room_theme_manual_off_marker
+      alias: Room Theme - remember a hand-made off during Playtime
+      mode: queued
+      triggers:
+        - trigger: state
+          entity_id: input_boolean.room_theme
+          from: 'on'
+          to: 'off'
+      conditions:
+        - "{{ trigger.to_state.context.user_id is not none and trigger.to_state.context.parent_id is none }}"
+        - condition: state
+          entity_id: input_boolean.playtime_mode
+          state: 'on'
+      actions:
+        - action: input_boolean.turn_on
+          target:
+            entity_id: input_boolean.room_theme_manual_off
+
+    - id: room_theme_manual_off_clear
+      alias: Room Theme - hand-made off ends with the Playtime session (or a hand-made on)
+      mode: queued
+      triggers:
+        - trigger: state
+          entity_id: input_boolean.playtime_mode
+          to: 'off'
+          for: "00:02:00"
+        - trigger: state
+          entity_id: input_boolean.room_theme
+          to: 'on'
+      actions:
+        - action: input_boolean.turn_off
+          target:
+            entity_id: input_boolean.room_theme_manual_off

@@ -1,0 +1,152 @@
+# Development
+
+## Setup
+
+- ESPHome **2026.7.4** with the ESP-IDF framework. The configuration sets `min_version: 2026.7.0`, but only
+  2026.7.4 has been tested, and `components/speaker/` is a patched copy of that release.
+- `secrets.yaml` next to the YAML files, created from `secrets.yaml.example`. It is ignored by git.
+
+## Files
+
+| File | Role |
+|---|---|
+| `hatch-rest.yaml` | Full configuration |
+| `hatch-rest-minimal.yaml` | Boot, Wi-Fi, API, OTA, light. First serial flash and a safe fallback image |
+| `hatch_sd.h` | SD mount and WAV loop player, pulled in with `esphome: includes:` |
+| `hatch_card.h` | The `/Playtime/` library: Card Sync downloader and play-once |
+| `hatch_osd.h`, `display_art.h` | Display overlays, the talking face, clock art frames |
+| `hatch-rest-ble.yaml` | The full config plus a passive BLE proxy (experimental) |
+| `components/speaker/` | Patched ESPHome `speaker` component, loaded with `external_components` |
+| `components/hatch_led/` | The RGBW light output with the stock duty mapping |
+
+Both YAML files use the same node name, so either can be sent to the device over the air.
+
+## Build, flash, logs
+
+```sh
+esphome config  hatch-rest.yaml                        # validate
+esphome compile hatch-rest.yaml                        # build only
+esphome run     hatch-rest.yaml --device <device-ip>   # build + OTA
+esphome logs    hatch-rest.yaml --device <device-ip>   # live log over the network
+```
+
+The first serial flash is described in [flashing.md](flashing.md). Serial logs are on UART0 at 115200 baud
+if the wires are still attached.
+
+The device log is the ground truth when testing. Useful tags: `aw9110b` (expander), `hatch_sd` (card mount,
+track start, read errors).
+
+## Test helpers
+
+`scripts/hatch-api.py` talks to the device over the ESPHome native API. It reads the API key from
+`secrets.yaml` and never prints it. It needs the `aioesphomeapi` Python package.
+
+```sh
+export HATCH_HOST=<device-ip>          # the default is the address of the original unit
+scripts/hatch-api.py list
+scripts/hatch-api.py light <r> <g> <b> <w> <brightness 0..1>
+scripts/hatch-api.py off
+scripts/hatch-api.py select sound Water
+scripts/hatch-api.py play http://<host>/file.flac
+scripts/hatch-api.py stop
+scripts/hatch-api.py volume 0.4
+scripts/hatch-api.py switch clock off
+```
+
+`scripts/hatch-watch.py [seconds]` prints button and touch events. It can miss very short presses; use the
+device log when it matters.
+
+Other scripts:
+
+| Script | Purpose |
+|---|---|
+| `backup-and-gate.sh` | eFuse gate and full flash backup ([flashing.md](flashing.md)) |
+| `stub-baud-reset.py` | Returns the esptool stub to 115200 baud after a fast read |
+| `prep-audio.sh` | Audio preparation recipe ([audio.md](audio.md#preparing-music)) |
+| `backup-sd.sh`, `write-new-card.sh`, `fat32_ls.py` | Imaging the microSD card, writing a clone, listing a FAT image |
+| `copy-to-smb.sh` | Copy the card image to an SMB share you own (`SMB_HOST`, `SMB_SHARE`) |
+| `hatch-api.py`, `hatch-watch.py` | Native API helper (list, light, play, select...) and a state watcher |
+| `hatch-show.py`, `hatch-modes.py` | The Playtime show and its `:8098` control API (see `runtime/`) |
+| `show/` | Content build: `build.py` (TTS), `card_export.py`, `manifests.py`, `verify.py` |
+| `conductor/` | Room-light conductor driven by the show's beat maps |
+| `kidify.py`, `loudnorm.py` | Kid-safe word table; loudness normalisation used by `prep-audio.sh` |
+| `ai-display-art.py` | Ask a local LLM (Ollama) for a 7-segment animation |
+| `archive/` | One-off investigation scripts from the bring-up (stock-firmware swap test, image diffs, bad-sector rescue, audio analysis, radare2 pin map); kept for reference, not maintained |
+
+Some scripts still contain addresses and names from the original bench setup.
+
+## What to test after a change
+
+1. Boot log: expander configured without warnings, SD mounted.
+2. Light: red, green, blue, warm white.
+3. Clock shows the time; `Clock Display` off blanks it.
+4. Each button and the touch ring.
+5. A card sound plays past its loop point; `Off` stops it and the amplifier switches off 3 seconds later.
+6. Hand-over in both directions: stream, then card sound; card sound, then stream. The card sound must
+   keep playing after a stream has been played earlier in the same boot. This is the case the speaker patch
+   fixes.
+
+## Rules that must not be broken
+
+- **LED duty limits:** `max_power` 50 % red, 37.5 % green, 25 % blue, 25 % white. Never raise them.
+- **Never format the SD card**, and never write outside `/Playtime/` from the firmware (`format_if_mount_failed`
+  stays `false`; the stock `Rest_Sounds` folders are read-only for us).
+- **Never commit** `secrets.yaml`, flash or card images, stock firmware, extracted audio or logs. Check
+  `git ls-files` before publishing.
+- **No `use_apll`** and no 44.1 kHz pipeline format ([audio.md](audio.md#sample-rate-bug)).
+- Do not add an I2C bus on GPIO13/23 on a plain Rest.
+
+## Tags and versions
+
+- Releases follow semantic versioning with pre-release suffixes: `v0.1.0-alpha.1`. The version is also set
+  in `esphome: project:` in `hatch-rest.yaml` and listed in [CHANGELOG.md](../CHANGELOG.md).
+- `known-good-*` tags mark states that ran on the device during bring-up and can be used as rollback
+  points: `known-good-controls`, `known-good-sd`, `known-good-sd2`, `known-good-48k`, `known-good-clock`.
+
+## Upgrading ESPHome
+
+The vendored `speaker` component must match the installed ESPHome release.
+
+1. Check whether upstream has fixed the pipeline state bug. If so, delete the `external_components` block
+   and `components/speaker/` and skip the next steps.
+2. Copy `esphome/components/speaker` from the new release over `components/speaker/`, keeping
+   `components/speaker/README.md`.
+3. Re-apply the changes marked `HATCH PATCH` in `media_player/audio_pipeline.cpp` (compare with the
+   previous version in git).
+4. Update the version mentioned in `components/speaker/README.md` and in the YAML comments.
+5. Compile both YAML files, flash, and run the full test list above, in particular step 6.
+
+Other build settings to re-check after an upgrade, because they work around ESPHome defaults: the
+`include_builtin_idf_components` list and the `CONFIG_FATFS_LFN_*` options (SD card), and the
+`audio: codecs:` list (without it only the FLAC decoder is built).
+
+## Background reading
+
+- [notes/README.md](../notes/README.md): index of the reverse-engineering notes
+- [journal.md](journal.md): chronological log
+- [../HANDOFF.md](../HANDOFF.md): maintainer notes
+
+## Watching the device
+
+`scripts/hatch-status.py` prints a read-only snapshot (firmware build, media state, light, `Now Playing`, `Card Ack`,
+health sensors); `--idle` exits 0 only when nothing plays (use it as a gate before an OTA), `--logs 20` streams the
+device log for 20 s, `--echo` times an `Echo` round trip. `scripts/hatch-monitor.py` logs every watched state change,
+reboot, reconnect and warning, one line per event, and reconnects by itself. Run it as a user service:
+
+```ini
+# ~/.config/systemd/user/hatch-monitor.service
+[Unit]
+Description=Hatch Rest read-only monitor
+After=network-online.target
+[Service]
+ExecStart=/usr/bin/python3 -u %h/projects/hatch-rest-hack/scripts/hatch-monitor.py
+WorkingDirectory=%h/projects/hatch-rest-hack
+StandardOutput=append:%h/.local/share/hatch-monitor/monitor.log
+Restart=always
+RestartSec=10
+[Install]
+WantedBy=default.target
+```
+
+`systemctl --user enable --now hatch-monitor`. Both scripts read the API key from `secrets.yaml` and never print it;
+`HATCH_HOST` overrides the device address. The log is the first place to look when something happened overnight.
