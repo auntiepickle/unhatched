@@ -156,3 +156,7 @@ It is a historical record, not documentation: for the current state read the [RE
   test plan written (docs/release-test-plan.md). Root headers moved into the header-only `components/hatch_rest/`
   component (design review D5); the build is unchanged (same image size, same 91 functions). Scripts accept a list
   of addresses for off-site use through a VPN.
+- 2026-10-30 (late): Unhatched integration skeleton with 9 passing tests; CI workflow; the config split into the
+  `unhatched.yaml` device package and the per-unit `hatch-rest.yaml` (resolved config unchanged). Port to ESPHome
+  2026.10.1 on branch `esphome-2026.10`: every speaker patch applied cleanly, the build is 46 KB smaller with all of
+  our functions; not flashed.
