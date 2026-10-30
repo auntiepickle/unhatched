@@ -1,6 +1,6 @@
 # Clock segment colour: warm vs cool white? (stock fw 7.1.641, static RE)
 
-Question: Chris sees the **first digit's vertical segments as warm white** and every other segment as
+Question: the maintainer sees the **first digit's vertical segments as warm white** and every other segment as
 cool white while ESPHome animations run. Does the stock firmware select or mix colour temperature on
 the clock, and can ESPHome control it?
 

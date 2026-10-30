@@ -1,6 +1,6 @@
 # Clock display: some segments look warm white, others cool white. Is the colour controllable?
 
-**Reported by Chris, 2026-10-02:** the first digit's vertical segments look **warm white**, while the rest
+**Reported by the maintainer, 2026-10-02:** the first digit's vertical segments look **warm white**, while the rest
 of the display is **cool white**. They noticed it once the new display modes (Bunny, art) started lighting
 digit-0 segments that the stock clock never uses beyond "1". Their thought: "You might be able to control all
 of them?"

@@ -84,7 +84,7 @@ device.
 `GET /status` reachable on the LAN: status is harmless and the firmware install gate reads it; control is what
 must not be open. Home Assistant repoints its 14 `rest_command`/sensor URLs to loopback. **Later:** the HACS
 services replace the port entirely; keep the file-flag protocol inside the container only. Rename
-`sensor.cutter_playtime_status` to `sensor.playtime_status` during the HACS move.
+`sensor.<laptop>_playtime_status` to `sensor.playtime_status` during the HACS move.
 
 ### F4. The content pipeline has four hops and two manifest formats (medium)
 

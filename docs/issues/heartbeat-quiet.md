@@ -10,4 +10,4 @@ Options:
 - Add a gentle 120-200 Hz boost for Heartbeat only, so the thump reads on a small speaker.
 - Leave it as it is (it isn't the nursery's night sound).
 
-Decide with Chris; listen at the pillow.
+Decide with the maintainer; listen at the pillow.

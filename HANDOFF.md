@@ -4,23 +4,61 @@ Short orientation for whoever picks this project up (updated 2026-10-18). User-f
 and [docs/](docs/); the history is in [docs/journal.md](docs/journal.md); open work is in
 [docs/ISSUES.md](docs/ISSUES.md).
 
-## Open work (2026-10-18), in order
+## Road to the first public release (planned 2026-10-30)
 
-1. **Verify tonight's real Bedtime and Wake routines** in the monitor log and HA's traces. Everything deployed
-   on 2026-10-18 (show files, Hatch Studio 2.4.1) passed nine live dashboard-hook tests the same evening, but the
-   routines themselves were not exercised, and Hatch Studio 2.4.1 has not been opened in a browser yet.
-2. **Issue #38** (a stream stuck PLAYING after a reader error): rc22's backstop is on the device; still *watching*.
-3. **Decisions owed by the household:** #36 Room Theme evening cutoff; #14 feed/diaper buttons and the red projector;
-   #10 should `Sound = Off` stop a stream; #9 heartbeat inaudible at night; #11 amp pops.
-4. **Spotify follow-ups:** a toot during a Spotify story is a no-op (#40); direct mode (no Home Assistant) is tested
-   only against a simulated Hatch (#41); librespot may restore a saved volume below 100 % without an event (#41).
-5. **Publish:** the single-commit `publish` branch mirrors `master` and is ready for the first push to a private
-   GitHub repository (not created yet). Before a release: the HA side re-runs its scrubbed export into
-   `homeassistant/`, then `CHANGELOG.md` gets a version.
-6. **Pre-1.0 (design review D5/D6):** promote the root headers to `components/`, file the speaker patch upstream,
-   one content manifest. **HACS** ([docs/hacs-plan.md](docs/hacs-plan.md)): step 3, the integration skeleton, only
-   when asked.
-7. Smaller: #34 clock-friendly mode names, #33 song-start glitch, show decision-function tests (review F7).
+The device works and the household is happy with it. The goal now is a repository that another owner of an
+HBREST2 can follow from a closed unit to a working nursery, published on GitHub. Three tracks, device first.
+Issue numbers refer to [docs/ISSUES.md](docs/ISSUES.md).
+
+### A. Device kinks
+
+1. **#38, a stream hangs after a reader error.** Release blocker. It came back on 10-25 and 10-26 with Spotify
+   streaming at night, and the rc22 backstop never fired. Confirm the cause from Home Assistant's traces, then
+   add a firmware stall timeout that a new request cannot reset, and soak it.
+2. **Power losses.** The monitor logged a power-on reset 29 times between 10-18 and 10-30, a few of them late
+   at night. A power-on reset means the power was really cut, not a crash. Confirm whether these were unplugs;
+   if not, suspect the adapter or the jack.
+3. **Polish:** #11 amp pops (ear test at the device), #33 song-start glitch, #17 effect lost when the light
+   turns on from off, #4 44.1 kHz plays at half speed (fix, or document as a limitation), #8 loop time.
+4. **Decisions owed by the household:** #36 Room Theme evening cutoff; #14 feed/diaper buttons and the red
+   projector; #10 should `Sound = Off` stop a stream; #9 heartbeat inaudible at night.
+5. **Spotify:** a toot during a Spotify story is a no-op (#40); direct mode is untested on hardware (#41).
+6. **Release soak:** one week of nightly use on the release candidate with no hangs and no unexplained resets.
+
+### B. Repository clean-up
+
+1. **Done 10-30:** the maintainer's name is out of the tracked files.
+2. **Components (D5):** move `hatch_sd.h`, `hatch_card.h`, `hatch_osd.h` and `display_art.h` into
+   `components/`, so a user's YAML pulls everything with one `external_components` git source instead of copying
+   files.
+3. **Speaker fork:** keep `components/speaker` with upstream attribution and a list of what changed; offer the
+   general fixes (pipeline backstop, finishing state) upstream.
+4. **Home Assistant:** until the integration exists, `homeassistant/` is one household's configuration.
+   Re-export it, separate the core packages (sleep guard, songs, stories, toot, panel, Playtime) from household
+   extras (Room Theme and the conductor, Grandparents Mode, YouTube), and add a start-here README with the
+   minimum set.
+5. **HACS integration** (asked for on 10-23): step 4 of [docs/hacs-plan.md](docs/hacs-plan.md), the skeleton in
+   `custom_components/hatch_rest/` with `hacs.json` at the root, so this repository installs through HACS as a
+   custom repository. The Home Assistant side adds it to its instance once there is a URL and a tag.
+6. **Docs for a stranger:** the README as one path in order (hardware, backup, flash, Home Assistant, card
+   content, then the optional show and Spotify); required versus optional; known issues; tested hardware (one
+   unit); volume and night safety. At release, fold this file into `CONTRIBUTING.md` and
+   [docs/development.md](docs/development.md).
+7. **History:** keep `notes/` and [docs/journal.md](docs/journal.md), since they explain why things are the way
+   they are, trimmed of session chatter.
+8. **CI:** a GitHub Actions workflow running `esphome config` on the three YAML files with
+   `secrets.yaml.example`, the conductor tests and a compile check of the scripts; later hassfest and the HACS
+   action.
+9. **Version 0.1.0:** a release section in `CHANGELOG.md`, a tag and a GitHub release. Users build their own
+   images, because a build embeds Wi-Fi secrets.
+
+### C. Publishing
+
+1. A fresh single-commit history (the `publish` branch, rebuilt from `master` after every commit), committed
+   with the GitHub account's no-reply identity.
+2. A private repository first, reviewed on GitHub, then made public. Creating it and every push need the
+   maintainer's go-ahead.
+3. An identifier scan before every push: names, addresses, MACs, serials, host and share names.
 
 ## Current state (2026-10-18)
 

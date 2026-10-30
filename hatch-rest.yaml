@@ -1099,7 +1099,7 @@ interval:
   - interval: 250ms
     then:
       - lambda: |-
-          // 10-06 (Chris): the card sync keeps downloading while CARD audio plays (Water, card songs): the SD card
+          // 10-06 (the maintainer): the card sync keeps downloading while CARD audio plays (Water, card songs): the SD card
           // has plenty of headroom and those don't use Wi-Fi. It still pauses for STREAMS, which share the weak Wi-Fi.
           hatch_card::audio_busy = id(hatch_player).state != media_player::MEDIA_PLAYER_STATE_IDLE;
           if (hatch_card::status_dirty) id(card_sync_status).publish_state(hatch_card::get_status());

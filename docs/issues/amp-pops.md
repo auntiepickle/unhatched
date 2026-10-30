@@ -1,6 +1,6 @@
 # Clicks and pops from the amplifier on transitions
 
-**Reported by Chris, 2026-10-02:** "When we transition the amp right now, sometimes I get clicks and pops from
+**Reported by the maintainer, 2026-10-02:** "When we transition the amp right now, sometimes I get clicks and pops from
 the amp. Worth fixing."
 
 ## Likely causes

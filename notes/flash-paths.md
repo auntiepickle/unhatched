@@ -36,7 +36,7 @@ Despite the "DFU" name, this is a **sound-pack container**, not an ESP image (no
 ### Path 2 — UART, no solder (PREFERRED, to be mapped)
 ESP32 enters serial download by holding **GPIO0 low at reset** (EN low→high). A 3.3 V USB-UART (YP-05 FT232RL set to 3.3 V) can then `esptool` it with no soldering — IF a header/pad exposes EN, IO0, TXD0, RXD0, GND.
 
-**Hands-on findings (2026-09-26, Chris's meter) — narrows the search:**
+**Hands-on findings (2026-09-26, the maintainer's meter) — narrows the search:**
 - The **2×6 header** is NOT the programming port for UART: continuity shows only GND and one pin → module pin 11 (**GPIO26 = DAC2**); **TXD0 (module pin 35) is NOT on it**. (Correction: Q9/Q10 are marked "702" = **2N7002 MOSFETs** sitting by S5/TVS8, so they're button/level-shift parts, not the classic NPN auto-reset pair. Don't rely on auto-reset.)
 - **J5 ruled OUT (2026-09-26):** comparing Rest+ 2nd gen FCC internal photos (FCC IDs 2AFYZ-HBRESTPLUS2 + 2AFYZ-HBRESTBASE2) — same main board — shows the Plus populates J5 (3-pin JST) as the **battery connector** in its vertical housing; it's just unpopulated on the Rest. So J5 is power, not UART.
 - **Remaining no-solder UART candidates:** **TP01/TP02** and **P1** (unpopulated 2×2 pads, top-right by R1–R3) — buzz these out; but the working plan is now Path 3 (solder).

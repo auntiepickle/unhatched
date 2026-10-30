@@ -41,7 +41,7 @@ POOLS = {'song': ['themes/*.flac'],   # FLAC (the MP3 detour is reverted: the st
          'joke': ['jokes/duet/*.flac', 'jokes/qa/[!cf]*.flac'], 'chip': ['jokes/qa/cm_*.flac'], 'fact': ['jokes/qa/fa_*.flac'],
          'silly': ['tts/silly_*.flac'],
          'learn': ['learn/*.flac']}
-DUBS = {}   # off (Chris, 10-06: "turn off song dub for now"); was {'zoboomafoo': 'dubs/zoboomafoo_poo_*.flac'}
+DUBS = {}   # off (the maintainer, 10-06: "turn off song dub for now"); was {'zoboomafoo': 'dubs/zoboomafoo_poo_*.flac'}
 # Display during a song: themed picks per song, otherwise any of the lively ones (Bunny is just one of many).
 SONG_DISPLAYS = ['Bunny', 'Dance', 'Equalizer', 'Twinkle', 'Fish', 'Snake', 'Pac-Man', 'Fireworks', 'Waves', 'Rain', 'Peekaboo']
 SONG_THEMED = {'moana': ['Waves', 'Fish'], 'little_mermaid': ['Fish', 'Waves'], 'snow_white': ['Twinkle', 'Peekaboo'],
@@ -301,7 +301,7 @@ class Show:
     async def scene(self, name):
         """Task helpers (ISSUES #26): 'cleanup' (Barney's Clean Up song with cheers) and 'dressed' (step-by-step)."""
         self.refresh_card()
-        # Keep the Hatch's current volume (Chris); only set it when --volume is given (tests), and never leave it muted.
+        # Keep the Hatch's current volume (the maintainer); only set it when --volume is given (tests), and never leave it muted.
         s0 = self.st.get(self.mp.key)
         if s0 is not None and getattr(s0, 'muted', False): self.c.media_player_command(self.mp.key, command=MediaPlayerCommand.UNMUTE)
         if self.vol is not None: self.c.media_player_command(self.mp.key, volume=self.vol)
@@ -338,7 +338,7 @@ class Show:
     async def run(self):
         saved = {n: self.state(n) for n in ('Display', 'Reactive Smoothing')}
         saved_fx = getattr(self.st.get(self.E['Light'].key), 'effect', 'None')
-        # Keep the Hatch's current volume (Chris); only set it when --volume is given (tests), and never leave it muted.
+        # Keep the Hatch's current volume (the maintainer); only set it when --volume is given (tests), and never leave it muted.
         s0 = self.st.get(self.mp.key)
         if s0 is not None and getattr(s0, 'muted', False): self.c.media_player_command(self.mp.key, command=MediaPlayerCommand.UNMUTE)
         if self.vol is not None: self.c.media_player_command(self.mp.key, volume=self.vol)
@@ -369,7 +369,7 @@ class Show:
                 tags = [t for t in files(['tags/*.flac']) if stem(t).rsplit('_', 1)[0] in stem(song)]
                 if 'zoboomafoo' in song and 'dubs/' not in song: tags += files(['tts/little_poo.flac'])
                 if tags and random.random() < 0.6: seq.append(('speech', random.choice(tags)))
-                # Intermission: always ONE item between songs, but mostly not jokes (Chris: "it's basically all jokes").
+                # Intermission: always ONE item between songs, but mostly not jokes (the maintainer: "it's basically all jokes").
                 r = random.random()
                 if r < 0.25: seq.append(('speech', self.draw('fact')))
                 elif r < 0.50 and self.learn: seq.append(('learn', self.draw('learn')))

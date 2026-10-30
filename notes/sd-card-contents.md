@@ -7,7 +7,7 @@ Imaged 2026-09-26 with ddrescue from the dock's microSD slot. Image: `backups/ha
 - Partition 1: type 0x0c (W95 FAT32 LBA), start LBA 8192, 14.8 GiB.
 - FAT32, label `NO NAME`, 32 KiB clusters (64 sectors), 598 reserved sectors, 2 FATs.
 - ~7.7 GB in use; data ends ~8.5 GB into the disk; the rest is empty.
-- `System Volume Information/` present → the card has been in a Windows machine at some point (factory or Chris's PC today).
+- `System Volume Information/` present → the card has been in a Windows machine at some point (factory or the maintainer's PC today).
 
 ## Tree
 | Path | Count | Size | Notes |

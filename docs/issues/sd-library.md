@@ -1,14 +1,14 @@
 # SD-card library for Playtime (ISSUES #22)
 
-Goal (Chris, 2026-10-03): "Ideally we have everything on the SD card, but streaming works perfectly too."
-Chris lifted the no-write rule for a dedicated folder. Content on the card means no Wi-Fi in the audio path.
+Goal (the maintainer, 2026-10-03): "Ideally we have everything on the SD card, but streaming works perfectly too."
+The maintainer lifted the no-write rule for a dedicated folder. Content on the card means no Wi-Fi in the audio path.
 
 ## Constraints
 - Write only under `/Playtime/` on the **clone** card. Never touch `Rest_Sounds/` (the night sounds, Water) or
   anything else, and never format.
 - Write only while idle (no card or stream playback), to a temp name, then `fsync` and `rename`. A power cut
   mid-write leaves at most a stray `*.part` file. FAT itself can still be damaged by a power cut during a write,
-  which is the residual risk Chris accepted.
+  which is the residual risk the maintainer accepted.
 - The card player (`hatch_sd.h`) decodes **WAV PCM only**. FLAC/MP3 decoding lives in the media pipeline, which
   only takes URLs. So the card holds **WAV** copies: 48 kHz (or the source rate, never 44.1k) mono 16-bit.
   Size is about 5.8 MB/min. All 21 songs (~45 min) plus ~370 speech pieces (~60 min) is about 600 MB, fine

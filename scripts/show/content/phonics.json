@@ -1,5 +1,5 @@
 {
- "_about": "Phonics intermissions for the nursery Hatch (a child who is learning to read). Rendered by scripts/show/build.py --only phonics to extracted/sounds/learn/<id>.flac plus learn/index.json (display = what the 4-digit display shows while it plays). [text](/ipa/) is a Kokoro (misaki) pronunciation override; for other voices only 'text' is sent. Each piece should run 10-25 s. Letter names carry explicit misaki phonemes (bare \"C.\" was read badly; Chris 10-04: \"the TTS spelling is bad\").",
+ "_about": "Phonics intermissions for the nursery Hatch (a child who is learning to read). Rendered by scripts/show/build.py --only phonics to extracted/sounds/learn/<id>.flac plus learn/index.json (display = what the 4-digit display shows while it plays). [text](/ipa/) is a Kokoro (misaki) pronunciation override; for other voices only 'text' is sent. Each piece should run 10-25 s. Letter names carry explicit misaki phonemes (bare \"C.\" was read badly; the maintainer 10-04: \"the TTS spelling is bad\").",
  "sounds": {
   "A": {
    "say": "aa",

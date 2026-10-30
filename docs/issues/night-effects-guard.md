@@ -4,7 +4,7 @@
 steady whatever sets them, and Home Assistant clears effects on every night path.
 
 2026-10-02 ~16:45: an accidental bedtime run left the light on with the **Beat** effect still active (from
-Playtime), so the light flashed along with Water. Chris: "too much". It was fixed live (effect set to None).
+Playtime), so the light flashed along with Water. The maintainer: "too much". It was fixed live (effect set to None).
 HA now resets the effect in every night path, and the show ends with effect None.
 
 Defence in depth, for the next daytime flash: while `Clock Display` is off (night), make the Beat and Audio

@@ -1,5 +1,5 @@
 // Card Sync: copies the Playtime library from Home Assistant onto the SD card (docs/issues/sd-library.md).
-// Rules (Chris, 2026-10-03): write ONLY under /sdcard/Playtime/, never touch Rest_Sounds, never format; write only
+// Rules (the maintainer, 2026-10-03): write ONLY under /sdcard/Playtime/, never touch Rest_Sounds, never format; write only
 // while no audio plays, to "<name>.part", fsync, verify size + CRC32, then rename.
 // Source: <base>/index.txt with lines "<path>\t<bytes>\t<crc32 hex>"; files at <base>/<path>.
 //

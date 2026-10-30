@@ -1,5 +1,5 @@
 {
-  "_about": "Kid-version word table: every text that gets spoken (TTS) or shown (Display Text) on the nursery Hatch is passed through this first (scripts/kidify.py). Keys are matched as whole words, case-insensitive; the replacement keeps a leading capital. Map to \"\" to drop a word. Chris's rules: 'No fart. Only toot.'",
+  "_about": "Kid-version word table: every text that gets spoken (TTS) or shown (Display Text) on the nursery Hatch is passed through this first (scripts/kidify.py). Keys are matched as whole words, case-insensitive; the replacement keeps a leading capital. Map to \"\" to drop a word. The maintainer's rules: 'No fart. Only toot.'",
   "words": {
     "fart": "toot",
     "farts": "toots",
