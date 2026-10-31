@@ -20,18 +20,19 @@ Columns: **B** = blocker (must pass), **L** = needs someone listening or watchin
 |---|---|---|---|---|
 | BI1 | B | | `esphome config` on `unhatched.yaml` (no secrets), and on `hatch-rest.yaml`, `hatch-rest-minimal.yaml` and `hatch-rest-ble.yaml` with `secrets.yaml.example` | All four validate |
 | BI2 | B | | Clean checkout, release build | Compiles; image sizes recorded |
-| BI3 | B | | OTA to the release candidate | Reconnects within 2 min; the version is reported; last Sound resumes |
+| BI3 | B | | OTA to the release candidate | Reconnects within 2 min; the version is reported; the light and `Clock Display` come back as they were (`Sound` boots Off by design) |
 | BI4 | B | | OTA back to the previous release, then forward again | Both directions work |
 | BI5 | B | | Web installer on a spare ESP32 dev board (generic image) | Flashes from the browser; the fallback hotspot and captive portal set Wi-Fi; Home Assistant discovers it |
 | BI6 | | | Update entity on the generic image | Sees the release manifest and installs an update over the air |
 | BI7 | B | | Follow the README from a fresh checkout up to the flashing step | Every command works as written; no step relies on knowledge outside the docs |
 | BI8 | B | | Backup and eFuse gate script on the bench (read only) | Reads the eFuses, stops on a bad gate, verifies two reads of the flash |
+| BI9 | B | | A config outside the checkout that pulls `unhatched.yaml` from the release tag (`packages:` with `github://`) | Validates and builds; the components come from the same tag (`components_source`) |
 
 ## 2. The device on its own
 
 | ID | B | L | Check | Pass when |
 |---|---|---|---|---|
-| D1 | B | L | Power up | Boots to the last Sound and light state; the loop plays without a gap over two cycles |
+| D1 | B | L | Power up, then pick a `Sound` | The light and `Clock Display` come back as they were and `Sound` is Off (it is not restored, by design); the picked loop plays without a gap over two cycles |
 | D2 | B | L | Every stock Sound from the `Sound` select | Each plays at the right speed and pitch |
 | D3 | B | L | Volume up/down, brightness up/down, nightlight buttons | Each acts on the device and shows an overlay |
 | D4 | | L | Touch ring tap, double, triple and hold; connect button toot ([gestures.md](gestures.md)) | Each does what the doc says |

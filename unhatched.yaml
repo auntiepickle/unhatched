@@ -30,6 +30,9 @@ substitutions:
   name: nursery-hatch
   friendly_name: Nursery Hatch
   ha_url: http://homeassistant.local:8123   # Home Assistant base URL (hosts /local/hatch); override in your config
+  # Where the custom components (components/) come from: a local path, or github://<owner>/<repo>@<tag> so that a
+  # config pulling this package from GitHub gets the matching components. A release sets the tag here.
+  components_source: components
 
 esphome:
   name: ${name}
@@ -702,9 +705,7 @@ script:
             - switch.turn_off: amp_enable
 
 external_components:
-  - source:
-      type: local
-      path: components
+  - source: ${components_source}
     components: [speaker, hatch_led, hatch_rest]
 
 # Board support (components/hatch_rest/): SD-card loop player, Card Sync, on-screen overlays, display art.

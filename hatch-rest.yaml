@@ -14,6 +14,7 @@ substitutions:
   name: nursery-hatch
   friendly_name: Nursery Hatch
   ha_url: !secret ha_url
+  components_source: components   # build from this checkout
 
 packages:
   unhatched: !include unhatched.yaml
