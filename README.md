@@ -151,7 +151,8 @@ Read it completely before you pick up the soldering iron.
   produces what was confirmed to sound right: 48 kHz, 16-bit, mono FLAC, high-pass at 150 Hz, peaks around
   -5 dB. Never feed the device 44.1 kHz audio directly ([Known issues](#known-issues)).
 - **Buttons and touch.** Volume buttons change the speaker volume. Brightness buttons dim the light in 10 %
-  steps. The nightlight button toggles warm white at 30 % brightness. Touching the ring toggles the light.
+  steps. The nightlight button toggles warm white at 30 % brightness. A tap on the ring toggles the light;
+  double tap, triple tap and hold are in [docs/gestures.md](docs/gestures.md).
 - **Clock.** 12-hour time; shows `----` until the time is synchronised. Use the
   `Clock Display` switch to blank it at night.
 
@@ -168,8 +169,22 @@ More: [docs/audio.md](docs/audio.md), [docs/home-assistant.md](docs/home-assista
   ESPHome 2026.7.4 and has to be re-applied when upgrading.
 - **Tested on a single unit** in one nursery. No second device, no long-term data yet.
 - **Rest+ 2nd gen is untested.**
-- The clock is 12-hour only, has a fixed brightness, and the time zone is set in the YAML.
+- **`Sound = Off` does not stop a stream**; it only stops the card loop.
+- **Turning the light on from off drops the effect.** Set the effect after the light is on (the Home Assistant
+  script `hatch_set_effect` does this).
+- **Small clicks** on some audio transitions, and an occasional glitch at the start of a card song while the
+  light and the display change at the same moment.
+- **After a Wi-Fi stall a stream reconnects** and keeps playing as far as the logs show; whether it is always
+  audible afterwards is not yet confirmed. The Home Assistant story routines stop a stream that runs well past
+  its length.
+- **Spotify:** a toot during a Spotify story does nothing, and direct mode (no Home Assistant) is untested on
+  the device.
+- The clock is 12-hour only, has a fixed brightness, and the time zone is set in the YAML. The 7-segment
+  display cannot draw K, M, W or X, so some scrolled names read oddly.
+- The heartbeat sound is barely audible at night volumes.
 - The status indicator LEDs, the accelerometer and Bluetooth are not used.
+
+The full list, with status and detail, is [docs/ISSUES.md](docs/ISSUES.md).
 
 ## Roadmap
 
