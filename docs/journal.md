@@ -160,3 +160,8 @@ It is a historical record, not documentation: for the current state read the [RE
   `unhatched.yaml` device package and the per-unit `hatch-rest.yaml` (resolved config unchanged). Port to ESPHome
   2026.10.1 on branch `esphome-2026.10`: every speaker patch applied cleanly, the build is 46 KB smaller with all of
   our functions; not flashed.
+- 2026-10-30 (night): Release pre-flight, the rows that need no device
+  ([test-runs/preflight-2026-10-30.md](test-runs/preflight-2026-10-30.md)): configs, a fresh-clone build, CI steps,
+  identifier scan, file inventory and links all pass. Fixed on the way: README known issues, the test plan's
+  reboot expectation (`Sound` boots Off by design), one dead link. The component source is now the
+  `components_source` substitution, so a release can point it at its tag.

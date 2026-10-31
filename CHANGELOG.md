@@ -59,6 +59,8 @@ Everything below has been on the device as release candidates rc5 to rc23 of `0.
 - The project is named **Unhatched**.
 - The root headers are now the header-only `components/hatch_rest/` component, loaded with `hatch_rest:`
   (design review D5). The build is unchanged.
+- The firmware config is split into `unhatched.yaml` (the device package, no credentials) and `hatch-rest.yaml`
+  (one unit's name and secrets). Where the components come from is the `components_source` substitution.
 - Hatch Studio's file moved to `custom_components/hatch_rest/www/hatch-portal.js`.
 - `hatch-status.py` and `hatch-monitor.py` accept a list of addresses in `HATCH_HOST`; the monitor prints the reset
   reason only when it changes.
