@@ -29,7 +29,7 @@ jobs:
       - name: Validate the ESPHome configurations
         run: |
           for y in unhatched.yaml unhatched.factory.yaml hatch-rest.yaml hatch-rest-minimal.yaml hatch-rest-ble.yaml; do
-            echo "::group::$y"; esphome config "$y" > /dev/null; echo "::endgroup::"
+            echo "::group::$y"; esphome -s components_source components config "$y" > /dev/null; echo "::endgroup::"
           done
       - name: Python compiles
         run: python -m compileall -q components custom_components homeassistant runtime scripts tests
