@@ -34,7 +34,7 @@ use the same main board but is untested, and its battery hardware is not support
 - **Optional, around the device.** The Playtime show, a container that runs a daytime programme of songs,
   jokes and stories from the card ([runtime/](../runtime/README.md)); a Spotify Connect receiver and bridge
   that lets a phone play to the Hatch ([runtime/spotify/](../runtime/spotify/README.md)); and a scrubbed export
-  of one household's Home Assistant configuration ([homeassistant/](../homeassistant/NOTES.md)).
+  of one household's Home Assistant configuration ([homeassistant/](../homeassistant/README.md)).
 - **Install from the browser.** A ready-made release image with no credentials inside, flashed from Chrome or
   Edge at <https://auntiepickle.github.io/unhatched/> over the same four soldered wires. The device then takes
   its Wi-Fi through the `Hatch-Rest Fallback` hotspot's captive portal, and Home Assistant discovers it as

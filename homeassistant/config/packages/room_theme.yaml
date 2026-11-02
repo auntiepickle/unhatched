@@ -1,7 +1,7 @@
 # Room Theme (the parent 2026-10-03: "theme all the lights in the room with the lamp as another mode"). While on during
 # Playtime (the laptop's show) or HA's Theme Songs list, the nursery lamp (Hue A19), the galaxy projector's nebula and the
-# cloud lamp follow the colour the Hatch light shows for each song; the two LIFX floods too (the parent 2026-10-03: "her whole
-# room is open for theming").
+# cloud lamp follow the colour the Hatch light shows for each song; the two LIFX floods too (2026-10-03: the whole room
+# is open for theming).
 # Rules: 07:00 UNTIL BEDTIME (since 2026-10-06; was 07:00-19:00) - sleep mode / Grandparents Mode / bedtime + nap routines all off; never the Hatch's
 # effect, never flashing; 2 s transitions on the Hue lamp (the projector steps once); at most one change per song
 # (debounce 3 s + nothing within 20 s of the last apply); red/orange hues (<40° or >340°) become pink (255,100,170).

@@ -69,6 +69,18 @@ async def main():
             row(f'D2 {s}', ok and bool(m) and still is True,
                 f'{m.group(1)} {m.group(2)} Hz {m.group(3)} ch {m.group(5)} s {m.group(6)}' if m else f'no playing line; Now Playing={state.get("Now Playing")}')
         c.select_command(key['Sound'], 'Off'); await wait_for('Now Playing', lambda v: v == 'idle', 10)
+        # #43: switch to a sound, then Off one second later, while the old loop is still fading out: silence must win
+        c.select_command(key['Sound'], 'Water'); await wait_for('Now Playing', lambda v: v == 'loop|Water', 10); await asyncio.sleep(6)
+        t0 = time.monotonic()
+        c.select_command(key['Sound'], 'Birds'); await asyncio.sleep(1.0)
+        c.select_command(key['Sound'], 'Off')
+        await asyncio.sleep(10)
+        started = [l for t, l in logs if t >= t0 and 'playing /sdcard/Rest_Sounds' in l]
+        busy = [l for t, l in logs if t >= t0 and 'Parent bus is busy' in l]
+        row('#43 Off during a switch', not started and state.get('SD Sound Playing') is False and state.get('Now Playing') == 'idle',
+            f'after Water -> Birds -> Off (1 s apart): started {[l.split("/WAV/")[-1].split(":")[0] for l in started]}, SD Sound Playing={state.get("SD Sound Playing")}, Now Playing={state.get("Now Playing")}')
+        all_busy = [l for t, l in logs if 'Parent bus is busy' in l]
+        row('#43 bus busy', not all_busy, f'{len(all_busy)} "Parent bus is busy" lines during the run')
         # D8: every Display mode is accepted and the device stays healthy
         heap0 = state.get('Heap Free')
         for d in displays:
