@@ -23,7 +23,7 @@ includes every header of a loaded component in the generated main file, so the l
 | `components/speaker/` | Patched ESPHome `speaker` component, loaded with `external_components` |
 | `components/hatch_led/` | The RGBW light output with the stock duty mapping |
 
-Both YAML files use the same node name, so either can be sent to the device over the air.
+`hatch-rest.yaml` and `hatch-rest-minimal.yaml` use the same node name, so either can be sent to the device over the air; `unhatched.factory.yaml` builds the release image under the name `hatch-rest` (plus a MAC suffix at runtime).
 
 ## Build, flash, logs
 
@@ -131,13 +131,22 @@ releases, not from tags alone. The maintainer pushes and publishes in person.
    git push github publish:main
    git push github v<version>
    ```
-7. Create the GitHub release from the tag with `docs/release-notes-<version>.md` as its body
-   (`gh release create v<version> --title 'Unhatched <version>' --notes-file docs/release-notes-<version>.md`).
-8. Check that the hassfest and HACS jobs of `.github/workflows/ci.yml` are green on `main`. If one fails, fix it on
+7. The tag push runs `.github/workflows/release.yml`: it checks that `esphome: project: version` equals the tag,
+   compiles `unhatched.factory.yaml` and creates a **draft** release titled `Unhatched <version>` with
+   `docs/release-notes-<version>.md` as its body and three assets: `unhatched-<version>.factory.bin` (browser
+   install), `unhatched-<version>.ota.bin` and `unhatched.manifest.json` (one manifest for ESP Web Tools and the
+   devices' update entity, which fetches `releases/latest/download/unhatched.manifest.json`; its name never changes).
+   Review the draft and publish it as a full release, not a pre-release, or `latest` does not move. If the build
+   fails, fix on `master`, snapshot again, move the tag and re-run the workflow; it replaces the draft's assets.
+8. Publishing the release runs `.github/workflows/pages.yml`, which deploys `static/` to GitHub Pages with a copy of
+   the three assets (GitHub release downloads have no CORS headers, so the installer reads the manifest from its
+   own origin). Open the Pages site and check that the install button shows the new version. Pages also redeploys
+   on a push to `main` that touches `static/`, and by hand from the Actions tab.
+9. Check that the hassfest and HACS jobs of `.github/workflows/ci.yml` are green on `main`. If one fails, fix it on
    `master`, snapshot again, move the tag and edit the release; do not leave a red release.
-9. After publishing, add the repository to HACS as a custom repository (type Integration) on a test instance and
-   install the release (test plan I1). Confirm the config flow picks the device and the panel appears.
-10. Open the next release: an empty `## [Unreleased]` section above the release in `CHANGELOG.md`, a line in
+10. After publishing, add the repository to HACS as a custom repository (type Integration) on a test instance and
+    install the release (test plan I1). Confirm the config flow picks the device and the panel appears.
+11. Open the next release: an empty `## [Unreleased]` section above the release in `CHANGELOG.md`, a line in
     `docs/journal.md`, and the next pre-release string (`<next>-rc.1`) in `unhatched.yaml` with the first change.
 
 ## Upgrading ESPHome
@@ -168,7 +177,7 @@ Other build settings to re-check after an upgrade, because they work around ESPH
   without it).
 - Integration: in a virtual environment with `pip install pytest-homeassistant-custom-component`, run
   `python -m pytest` from the repository root (`pytest.ini` points at `tests/`).
-- CI runs both, validates the three YAML files, builds the firmware and runs hassfest and the HACS check.
+- CI runs both, validates the five YAML files, builds the firmware and runs hassfest and the HACS check.
 
 Release test rows that a laptop on the LAN can run against the device are in `scripts/release-test/` (currently
 `cardtest.py`: C1, C2 and the #42 case, at volume 0.10, restoring the Sound and volume it found).

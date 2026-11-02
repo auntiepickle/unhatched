@@ -7,6 +7,8 @@
 #   ap_password: "..."            # fallback AP, >= 8 chars
 #   api_encryption_key: "..."     # generate: openssl rand -base64 32
 #   ota_password: "..."
+#   web_username: "..."            # the device's own web page
+#   web_password: "..."
 #   ha_url: "http://homeassistant.local:8123"
 # =============================================================================
 
@@ -30,6 +32,14 @@ api:
   encryption:
     key: !secret api_encryption_key
 
+web_server:
+  auth:
+    username: !secret web_username
+    password: !secret web_password
+
 ota:
   - id: !extend ota_esphome
     password: !secret ota_password
+
+# Credentials are compiled in, so the release image must never be installed over this build: no update entity.
+update: !remove

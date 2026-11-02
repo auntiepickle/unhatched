@@ -18,16 +18,17 @@ Columns: **B** = blocker (must pass), **L** = needs someone listening or watchin
 
 | ID | B | L | Check | Pass when |
 |---|---|---|---|---|
-| BI1 | B | | `esphome config` on `unhatched.yaml` (no secrets), and on `hatch-rest.yaml`, `hatch-rest-minimal.yaml` and `hatch-rest-ble.yaml` with `secrets.yaml.example` | All four validate |
+| BI1 | B | | `esphome config` on `unhatched.yaml` and `unhatched.factory.yaml` (no secrets), and on `hatch-rest.yaml`, `hatch-rest-minimal.yaml` and `hatch-rest-ble.yaml` with `secrets.yaml.example` | All five validate |
 | BI2 | B | | Clean checkout, release build | Compiles; image sizes recorded |
 | BI3 | B | | OTA to the release candidate | Reconnects within 2 min; the version is reported; the light and `Clock Display` come back as they were (`Sound` boots Off by design) |
 | BI4 | B | | OTA back to the previous release, then forward again | Both directions work |
-| BI5 | B | | Web installer on a spare ESP32 dev board (generic image) | Flashes from the browser; the fallback hotspot and captive portal set Wi-Fi; Home Assistant discovers it |
-| BI6 | | | Update entity on the generic image | Sees the release manifest and installs an update over the air |
+| BI5 | B | | Install page (<https://auntiepickle.github.io/unhatched/>) with the release image (`unhatched.factory.yaml`) from Chrome or Edge, on a spare ESP32 board first and then on the device | Flashes from the browser; Wi-Fi set from the `Hatch-Rest Fallback` hotspot's captive portal; the device comes up as `hatch-rest-<MAC suffix>`; Home Assistant discovers it; an API encryption key set from Home Assistant survives a reboot |
+| BI6 | | | Update entity on the release image | `Firmware` reads the manifest at `releases/latest/download/unhatched.manifest.json` and reports the latest release; a build from `hatch-rest.yaml` has no update entity |
 | BI7 | B | | Follow the README from a fresh checkout up to the flashing step | Every command works as written; no step relies on knowledge outside the docs |
 | BI8 | B | | Backup and eFuse gate script on the bench (read only) | Reads the eFuses, stops on a bad gate, verifies two reads of the flash |
 | BI9 | B | | A config outside the checkout that pulls `unhatched.yaml` from the release tag (`packages:` with `github://`) | Validates and builds; the components come from the same tag (`components_source`) |
 | BI10 | B | | Opening the case is documented in [flashing.md](flashing.md): fasteners, clips, which cable to unplug, where the module sits | A reader can open the unit from the text alone (written by the maintainer, who opened it) |
+| BI11 | | | Update from the previous release to the new one through the `Firmware` entity on the release image | Home Assistant shows "Update available" with the release notes; Install downloads and flashes the image over the air; the device comes back on the new version with its Wi-Fi and API key. First possible with the second release; the first release records "manifest read, version compared" |
 
 ## 2. The device on its own
 
@@ -43,6 +44,8 @@ Columns: **B** = blocker (must pass), **L** = needs someone listening or watchin
 | D8 | | L | Clock, display modes, text, face, overlays | Correct time; each mode shows; overlays return to the mode |
 | D9 | B | | Power cut during card playback, and during a stream | Clean boot; card intact; `Card Sync Status` not in error |
 | D10 | B | | Health over 24 hours (monitor log) | No reboots; free heap stable; no repeated loop stalls |
+| W1 | B | | The device's web page at `http://<device-ip>/`, on a build with `web_server: auth:` set and on the release image | Reachable; every control listed in the README acts on the device; with auth set the page asks for the user name and password from secrets and refuses without them; the release image opens without a password |
+| W2 | B | L | The on-device schedule: set `Bedtime` and `Wake Time` two minutes ahead, pick a `Bedtime Sound`, switch `Schedule` on, with Home Assistant disconnected | At Bedtime the chosen sound starts, the light goes dim pink and the clock display turns off; at Wake Time the clock display turns on, the sound stops and the light goes off; the four settings are still there after a reboot |
 
 ## 3. Card library
 

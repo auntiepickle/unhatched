@@ -26,13 +26,14 @@ Contents: [1. Goals and audience](#1-goals-and-audience) · [2. The message](#2-
    ([CONTRIBUTING.md](../CONTRIBUTING.md)).
 2. **Be findable** by someone searching "Hatch Rest ESPHome" or "Hatch Rest Home Assistant local" in a year.
    One good forum topic and a device page on devices.esphome.io do that; a burst of Reddit posts does not.
-3. **Set expectations correctly** so that nobody flashes without a verified backup, nobody expects a
-   browser installer, and nobody is surprised that the Hatch app no longer controls the device.
+3. **Set expectations correctly** so that nobody flashes without a verified backup (the browser installer makes
+   the flash easy, not the soldering or the backup), nobody expects the release image to be encrypted or
+   password-protected out of the box, and nobody is surprised that the Hatch app no longer controls the device.
 4. **Not** to get as many stars as possible, not to get press, and not to make claims the one-unit evidence
    does not support.
 
-**Audience:** Home Assistant power users who own a Hatch Rest 2nd gen, already run ESPHome (or are willing
-to install it), can solder four wires to a module, and understand what "erase the flash" means. Secondary:
+**Audience:** Home Assistant power users who own a Hatch Rest 2nd gen, run ESPHome or are willing to install a
+ready-made image from the browser, can solder four wires to a module, and understand what "erase the flash" means. Secondary:
 ESPHome users interested in the board (ESP32-WROVER-E, AW9110B expander, TM1652 clock, I2S amplifier, SDMMC
 card) as a reference. Not the audience: parents looking for a Hatch app alternative, anyone who wants a
 plug-and-play product, anyone without a stock backup.
@@ -53,15 +54,19 @@ The same message everywhere, adapted in length, not in content.
   - **Alpha.** Known issues are listed in the README ([Known issues](../README.md#known-issues)): 44.1 kHz
     audio plays at half speed, a patched copy of ESPHome's `speaker` component is required, small clicks on
     some transitions, 12-hour clock only, Rest+ 2nd gen untested.
-  - **You build the firmware yourself**, with ESPHome **2026.7.4** exactly. A browser installer and a
-    generic image are planned for 0.2.
+  - **The release image installs from the browser** (Chrome or Edge, over the same four wires) and has no
+    Wi-Fi password, API key or OTA password inside: Wi-Fi is set afterwards, an API key from Home Assistant once
+    adopted, and until then the API is open on your network, like every ready-made ESPHome image. Building your
+    own copy with the credentials compiled in needs ESPHome **2026.7.4** exactly.
   - **Warranty void**, cloud identity erased, the Hatch app no longer controls the device. Restoring the
     backup brings all of that back.
   - It is a nursery device. Test in daytime before relying on it at bedtime.
 - **What makes it worth it.** No account, no subscription, no cloud dependency for the core functions;
   sounds keep playing with the network down; light, clock and sound become automations like any other;
   the speaker is a media player (music, TTS, a Spotify Connect receiver through the bridge); a library of
-  songs and stories on the card plays without Wi-Fi; optional Playtime show and the Hatch Studio panel.
+  songs and stories on the card plays without Wi-Fi; the device has its own web page and a bedtime and wake-time
+  schedule that run without Home Assistant; updates arrive as an update entity; optional Playtime show and the
+  Hatch Studio panel.
 - **Tone.** Plain English. No hype, no exclamation marks, no "finally", no "revolutionary". Kid-safe wording
   throughout: it is a **toot**, never the other word. Nothing about Hatch's business, subscriptions or
   servers beyond "the firmware does not use them". The project is not affiliated with, endorsed by or
@@ -137,23 +142,27 @@ post as questions come in (the forum lets the author edit), rather than adding r
 > - After flashing, the **Hatch app no longer controls the device**. Restoring the backup brings it back exactly
 >   as it was.
 > - It has been tested on **one unit**. Yours may differ.
-> - There is **no browser installer yet**. You build the firmware yourself with ESPHome 2026.7.4 (a patched copy
->   of the `speaker` component is pinned to that release). A generic image and a web installer are planned for 0.2.
+> - The **release image has no credentials inside**: you install it from the browser, set Wi-Fi afterwards and set
+>   an API key from Home Assistant once it is adopted. Until then the API is open on your network, like every
+>   ready-made ESPHome image, so use a home network you trust, or build your own copy with ESPHome 2026.7.4 (a
+>   patched copy of the `speaker` component is pinned to that release) and the credentials compiled in.
 > - It is alpha software for a nursery device. Try it in daytime before you rely on it at bedtime.
 >
 > **What works** (on the one unit, in nightly use since October): RGBW light with the stock duty limits; the
 > 4-digit clock, with animations, a ticker and a talking face; the 13 stock sounds looping losslessly from the
 > card, chosen with a `select`; the speaker as a `media_player` for music and TTS; every button and the touch
 > ring, with tap, double tap, triple tap and hold gestures; light effects that follow the sound; a library of
-> your own songs and stories synced to the card and played without Wi-Fi; OTA, encrypted API, fallback AP.
-> Optional extras: a Home Assistant integration (Playback sensor, stop action, the Hatch Studio panel), the
-> Playtime show, and a Spotify Connect receiver that streams to the device through a small bridge.
+> your own songs and stories synced to the card and played without Wi-Fi; the device's own web page and an
+> on-device bedtime and wake-time schedule, so it works without Home Assistant; OTA, an update entity for new
+> releases, fallback AP. Optional extras: a Home Assistant integration (Playback sensor, stop action, the Hatch
+> Studio panel), the Playtime show, and a Spotify Connect receiver that streams to the device through a small bridge.
 >
 > **Install** (short version; the full procedure with the wiring table is in `docs/flashing.md`): solder GND,
-> TXD0, RXD0 and IO0; run the backup and eFuse gate script; compile and flash the minimal config over serial;
-> then the full config over the air; add the device in Home Assistant through the ESPHome integration. The
-> integration installs from the Marketplace (Settings > Marketplace > Add from link) on 2026.11, or as a HACS
-> custom repository on older versions.
+> TXD0, RXD0 and IO0; run the backup and eFuse gate script; then either install the release image from
+> https://auntiepickle.github.io/unhatched/ in Chrome or Edge and give it your Wi-Fi through the fallback hotspot,
+> or compile and flash the minimal config over serial and the full config over the air; add the device in
+> Home Assistant through the ESPHome integration. The integration installs from the Marketplace (Settings >
+> Marketplace > Add from link) on 2026.11, or as a HACS custom repository on older versions.
 >
 > **Known issues** are listed in the README: 44.1 kHz audio plays at half speed (48 kHz is fine), small clicks
 > on some transitions, 12-hour clock only, the Rest+ 2nd gen is untested, and the speaker patch has to be
@@ -232,8 +241,10 @@ Do not cross-post the same post; write each one for its audience.
 >
 > What you need to know before trying it: you solder four UART wires, you take a verified 16 MB flash backup
 > first (it is the only way back to stock), the warranty is gone, and the Hatch app no longer controls the
-> device afterwards. It is alpha, tested on one unit, and you build it yourself with ESPHome 2026.7.4 because
-> it carries a patched copy of the `speaker` component; a generic image and web installer are planned for 0.2.
+> device afterwards. It is alpha and tested on one unit. There is a ready-made image you install from the browser
+> (ESP Web Tools over the same wires; Wi-Fi through the fallback AP, no credentials inside, so set an
+> API key after adoption), or you build it yourself with ESPHome 2026.7.4 because it carries a patched copy of the
+> `speaker` component. The device has its own web page and a bedtime schedule, so Home Assistant is optional.
 >
 > Two things I would like input on: 44.1 kHz audio plays at exactly half speed on this I2S setup while 32 and
 > 48 kHz are correct (details in the README), and the shared-speaker patches that might be worth an upstream
@@ -255,8 +266,10 @@ Do not cross-post the same post; write each one for its audience.
 >
 > Please read before you get excited: you have to open it and solder four wires; you take a full flash backup
 > first and keep it, because it is the only way back to stock; the Hatch app stops controlling the device;
-> it has been tested on exactly one unit; and there is no browser installer yet, you compile it with ESPHome
-> 2026.7.4. It is a nursery device, so test it in daytime before bedtime use. Known issues are in the README.
+> and it has been tested on exactly one unit. You can install the ready-made image from the browser (Chrome or
+> Edge, over the soldered wires) and set Wi-Fi afterwards; it has no API key inside until you set one from Home
+> Assistant, so use it on a network you trust, or compile your own with ESPHome 2026.7.4. It is a nursery device,
+> so test it in daytime before bedtime use. Known issues are in the README.
 >
 > On Home Assistant 2026.11 the integration installs from Settings > Marketplace > Add from link; on older
 > versions as a HACS custom repository. The firmware itself needs only the ESPHome integration.
@@ -299,8 +312,8 @@ maintainer of Unhatched (auntiepickle on GitHub)", no real name.
 > expander driving the power rails and buttons, TM1652 display over 8O1 UART, SDMMC card), the eFuse gate and
 > double-read flash backup before erasing, a header-only ESPHome component that loops WAV files gaplessly from
 > the card while the speaker is also a media player, and a 44.1 kHz half-speed mystery that is still open.
-> Soldering four wires is required, it is tested on one unit so far, and users build it themselves with ESPHome
-> 2026.7.4; a web installer is planned for 0.2.
+> Soldering four wires is required and it is tested on one unit so far. It installs from the browser with ESP Web
+> Tools over those wires, or users build it themselves with ESPHome 2026.7.4.
 >
 > Not affiliated with Hatch Baby, Inc.; "Hatch" and "Hatch Rest" are their trademarks. No Hatch firmware or
 > audio is distributed.
@@ -338,8 +351,8 @@ repository README. Title under 80 characters, no adjectives.
 > (ESP32-WROVER-E) with ESPHome. The light, clock, buttons, touch ring and speaker become Home Assistant
 > entities and the stock sounds loop from the device's own microSD card without any network. It needs four
 > soldered UART wires and a verified full flash backup first, because the backup is the only way back to stock
-> and the Hatch app no longer controls the device afterwards. Tested on one unit; alpha; you build it yourself
-> with ESPHome 2026.7.4 for now. The repo has the board notes, the pin map, the issue list and a journal of what
+> and the Hatch app no longer controls the device afterwards. Tested on one unit; alpha; a ready-made image
+> installs from the browser, or you build it yourself with ESPHome 2026.7.4. The repo has the board notes, the pin map, the issue list and a journal of what
 > went wrong along the way. Happy to answer questions about the hardware or the audio path. Not affiliated with
 > Hatch Baby, Inc.
 
@@ -371,11 +384,20 @@ Nothing is posted until every line is ticked. Items marked (H) come from [HANDOF
 - [ ] Tag `v0.1.0` and a **GitHub release** (not just a tag) with the CHANGELOG section as the body. HACS and the
       Marketplace read releases, "Just publishing tags is not enough"
       ([hacs.xyz publish](https://hacs.xyz/docs/publish/start)).
-- [ ] CI green on the tag: ESPHome config validation, firmware build, tests, hassfest, HACS action.
+- [ ] CI green on the tag: ESPHome config validation, firmware build, tests, hassfest, HACS action; the release
+      image (`unhatched.factory.yaml`) and `unhatched.manifest.json` attached to the release, and the install page at
+      <https://auntiepickle.github.io/unhatched/> live and pointing at that release.
 
 **Install paths verified by someone other than the maintainer's own instance**
-- [ ] Firmware: a clean machine with ESPHome 2026.7.4 compiles `hatch-rest-minimal.yaml` and `hatch-rest.yaml`
-      from the public repository following `docs/flashing.md` only.
+- [ ] Release image: a clean machine with Chrome or Edge and no ESPHome installs it from the install page over the
+      wires following `docs/flashing.md` only; Wi-Fi set from the `Hatch-Rest Fallback` hotspot; Home Assistant discovers it; an API key set from Home Assistant survives a reboot
+      (release test BI5).
+- [ ] Update entity: `Firmware` on the release image reads the manifest and reports 0.1.0 (release test BI6; the
+      install from one release to the next is first possible with the second release, BI11).
+- [ ] Firmware, own build: a clean machine with ESPHome 2026.7.4 compiles `hatch-rest-minimal.yaml` and
+      `hatch-rest.yaml` from the public repository following `docs/flashing.md` only.
+- [ ] Without Home Assistant: the web page and the schedule (release test W1 and W2) checked with Home Assistant
+      disconnected.
 - [ ] Integration on Home Assistant **2026.11**: Settings > Marketplace > Add from link >
       `auntiepickle/unhatched` installs and the config flow finds the device
       ([Marketplace docs](https://next.home-assistant.io/integrations/marketplace/)).
@@ -438,12 +460,23 @@ untested and its battery hardware is not supported; if you try it, back up first
 out of scope. Rest Mini and Restore have not been opened by this project; nothing is known about their
 boards. Requests for other models are collected in a pinned issue, not promised.
 
-**Why is there no browser installer yet?**
-A web installer flashes a generic image, and this release has none: the firmware is built from YAML that
-includes your Wi-Fi credentials and API key, and the patched `speaker` component is pinned to one ESPHome
-release. 0.2 adds a generic factory image built by GitHub Actions (Wi-Fi through the fallback access point or
-Improv Serial, adoption in ESPHome Builder) and an ESP Web Tools install page. Even then the browser installer
-does not replace the backup step; it flashes over the same four wires.
+**Is there a browser installer?**
+Yes: <https://auntiepickle.github.io/unhatched/> flashes the release image from Chrome or Edge (ESP Web Tools)
+over the same four soldered wires, after the backup and eFuse gate, which it does not replace. The image is built by
+CI from `unhatched.factory.yaml` and attached to each GitHub release; it has no Wi-Fi password, API key or OTA
+password inside. After the install the device opens the `Hatch-Rest Fallback` hotspot with a captive portal that
+takes your Wi-Fi, and Home Assistant discovers it as `hatch-rest-`
+plus the last six digits of its MAC address. Set an API encryption key from Home Assistant once it is adopted; the
+device keeps it, and the Wi-Fi, in flash across updates. Until a key is set the API is unencrypted and there is no
+OTA password, like every ready-made ESPHome image, so this is for a home network you trust. If you want the
+credentials compiled in, copy `hatch-rest.yaml` and build your own with ESPHome 2026.7.4, as before.
+
+**How do updates work?**
+On the release image, a `Firmware` update entity checks the latest GitHub release once a day; Home Assistant shows
+"Update available" with the release notes and an Install button that flashes the release over the air. 0.1.0 is the
+first release, so there is nothing to update to yet: the entity reads the manifest and compares versions, and the
+first real update happens when the second release exists. A build from `hatch-rest.yaml` has no update entity; it is
+updated by rebuilding from the new tag with `esphome run`, or from ESPHome Builder after adopting the device.
 
 **Why ESPHome 2026.7.4 only?**
 The firmware ships a patched copy of ESPHome's `speaker` component (needed so the card loop survives a
@@ -453,10 +486,18 @@ getting the general parts upstream, is on the roadmap. Do not update the device 
 is not 2026.7.4.
 
 **Does it need Home Assistant?**
-For the core functions, no: sounds from the card, the light, the clock, the buttons and the touch ring work
-with Wi-Fi down. Home Assistant (through the standard ESPHome integration) is how you automate it, stream to
-it and use the Unhatched integration, the panel, the Playtime show and the Spotify bridge. The bridge has a
-direct mode that works without Home Assistant, but that mode is untested on hardware.
+No. With no network at all, the buttons, the touch gestures, the card sounds and the clock work on the device.
+On your home network the device has its own web page at `http://<device-ip>/` (ESPHome's web server) with every
+control: `Sound`, the light, `Display`, volume, `Card Play` for one library file by path, and an on-device schedule:
+a `Schedule` switch, `Bedtime`, `Wake Time` and a `Bedtime Sound`. At Bedtime it starts the sound, sets the light to
+a dim pink and turns the clock display off; at Wake Time it turns the clock display on, stops the sound and turns
+the light off. The settings survive reboots. The page is password-protected when `web_server: auth:` is set (your
+own build takes the user name and password from secrets); the release image has no password. What still needs
+Home Assistant, or any other ESPHome API client: picking stories and songs from the card library by name, the
+Playtime show, Spotify start and stop, and routines beyond the two schedule times. Home Assistant (through the
+standard ESPHome integration) is also where you stream to it and use the Unhatched integration, the panel and the
+update entity. The Spotify bridge has a direct mode that works without Home Assistant, but that mode is untested
+on hardware.
 
 **Is this legal? What about the trademarks?**
 This is not legal advice. The project distributes only its own code under GPL-3.0-or-later plus a patched
@@ -525,8 +566,8 @@ rules), merge small ones quickly, ask for a hardware test note on anything else.
 `max_power`, card writes outside `/Playtime/`, or `use_apll` is declined with the reason.
 
 **End of week two.** Count the unit reports, list the top three issues, decide whether 0.1.1 is needed
-before the 0.2 work (generic image, web installer, ESPHome port) starts, and update the roadmap in the
-README. Then decide whether the optional channels (Hackaday, HN) are still worth it.
+before the 0.2 work (the ESPHome port) starts, and update the roadmap in the README. A 0.1.1 or 0.2 is also the
+first chance to see the update entity install a release on a real device (release test BI11); record it. Then decide whether the optional channels (Hackaday, HN) are still worth it.
 
 ## 7. What not to do
 

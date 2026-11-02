@@ -137,11 +137,26 @@ wifi:
 
 captive_portal:
 
+# Control without Home Assistant: the device's own web page (http://<device-ip>/) shows every control (Sound, light,
+# Display, volume, Card Play, ...) and has a REST API. No password by default, like the ESPHome API without a key: set
+# `web_server: auth:` in your own config (hatch-rest.yaml shows how) if the network is not yours alone.
+web_server:
+  version: 3
+  local: true          # the page's assets are in the firmware, nothing is fetched from the internet
+
+# ESPHome Builder can adopt the device from this package (Settings > Add-ons > ESPHome Builder, "Adopt"); a copy of
+# the config with your own secrets is then kept there, and the firmware is rebuilt and updated from it.
+dashboard_import:
+  package_import_url: github://auntiepickle/unhatched/unhatched.yaml@main
+  import_full_config: false
+
 api:
   # Never reboot just because Home Assistant is away: a reboot stops the white noise.
   reboot_timeout: 0s
 
 ota:
+  - platform: http_request
+    id: ota_http
   - id: ota_esphome
     platform: esphome
     # Show update progress on the clock: "P  0" .. "P 99", "donE" at the end, "Err" on failure.
@@ -172,6 +187,22 @@ logger:
   # console and stalled the main loop. Nothing reads the serial port in the nursery; logs go over the API.
   # For bench work, set baud_rate back to 115200.
   baud_rate: 0
+
+# Updates without a computer (the release image): the device reads the release manifest once a day and offers a new
+# version as an update entity; Home Assistant shows the release notes and an Install button, and the device fetches
+# and flashes the image itself (the manifest carries the image's MD5). A build with compiled-in credentials
+# (hatch-rest.yaml) removes this entity with `update: !remove`: installing the release image over it would drop its
+# Wi-Fi password and API key.
+http_request:
+  id: http_client
+  timeout: 20s
+
+update:
+  - platform: http_request
+    id: firmware_update
+    name: Firmware
+    source: https://github.com/auntiepickle/unhatched/releases/latest/download/unhatched.manifest.json
+    update_interval: 24h
 
 button:
   - platform: restart
@@ -309,6 +340,14 @@ output:
             ESP_LOGW("aw9110b", "OUT1 (SD power) write failed");
 
 switch:
+  # On-device schedule (works without Home Assistant): at Bedtime start the chosen sound, dim pink light, clock
+  # display off; at Wake Time clock display on, sound off, light off. Times and sound below; all kept across reboots.
+  - platform: template
+    id: schedule_enabled
+    name: Schedule
+    icon: mdi:calendar-clock
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_OFF
   # Clock display on/off (off = all segments blank; survives reboots). HA turns it off at night.
   - platform: template
     id: clock_display
@@ -536,6 +575,29 @@ event:
     event_types: [tap, double_tap, triple_tap, hold, toot]
 
 script:
+  # The on-device schedule (Schedule switch, Bedtime, Wake Time, Bedtime Sound).
+  - id: schedule_bedtime
+    then:
+      - switch.turn_off: clock_display
+      - light.turn_on:
+          id: hatch_light
+          brightness: 15%
+          red: 100%
+          green: 30%
+          blue: 55%
+          transition_length: 3s
+      - select.set:
+          id: sd_sound
+          option: !lambda 'return id(bedtime_sound).current_option().c_str();'
+  - id: schedule_wake
+    then:
+      - switch.turn_on: clock_display
+      - select.set:
+          id: sd_sound
+          option: "Off"
+      - light.turn_off:
+          id: hatch_light
+          transition_length: 3s
   # Touch-ring gestures (see the touch_ring binary_sensor).
   - id: gesture_colour
     then:
@@ -879,6 +941,36 @@ uart:
     data_bits: 8
     parity: ODD
     stop_bits: 1
+
+datetime:
+  - platform: template
+    id: bedtime
+    name: Bedtime
+    type: time
+    icon: mdi:weather-night
+    optimistic: true
+    restore_value: true
+    initial_value: "19:30:00"
+    on_time:
+      - if:
+          condition:
+            switch.is_on: schedule_enabled
+          then:
+            - script.execute: schedule_bedtime
+  - platform: template
+    id: wake_time
+    name: Wake Time
+    type: time
+    icon: mdi:weather-sunny
+    optimistic: true
+    restore_value: true
+    initial_value: "06:30:00"
+    on_time:
+      - if:
+          condition:
+            switch.is_on: schedule_enabled
+          then:
+            - script.execute: schedule_wake
 
 time:
   - platform: sntp
@@ -1335,6 +1427,15 @@ select:
       - lambda: |-
           std::string o = x.c_str();   // show the new mode's name (not for Talk/Text: they carry speech/phonics right away)
           if (o != "Talk" && o != "Text") hatch_osd::show(o, 900);
+  # The sound the schedule starts at Bedtime.
+  - platform: template
+    id: bedtime_sound
+    name: Bedtime Sound
+    icon: mdi:sleep
+    optimistic: true
+    restore_value: true
+    initial_option: "Water"
+    options: ["Water", "White Noise", "Ocean", "Rain", "Wind", "Crickets", "Heartbeat", "Dryer", "Birds", "Brahms", "Twinkle", "Rock-a-bye"]
   - platform: template
     id: sd_sound
     name: Sound

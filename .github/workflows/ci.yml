@@ -28,7 +28,7 @@ jobs:
           sed "s|^api_encryption_key: \"REPLACE\"|api_encryption_key: \"${key}\"|" secrets.yaml.example > secrets.yaml
       - name: Validate the ESPHome configurations
         run: |
-          for y in unhatched.yaml hatch-rest.yaml hatch-rest-minimal.yaml hatch-rest-ble.yaml; do
+          for y in unhatched.yaml unhatched.factory.yaml hatch-rest.yaml hatch-rest-minimal.yaml hatch-rest-ble.yaml; do
             echo "::group::$y"; esphome config "$y" > /dev/null; echo "::endgroup::"
           done
       - name: Python compiles

@@ -1,0 +1,81 @@
+<!doctype html>
+<!--
+  Unhatched browser installer (GitHub Pages, deployed by .github/workflows/pages.yml).
+
+  Manifest location. ESP Web Tools fetches the manifest and the firmware parts with CORS, so they must be served
+  from this page's origin or with Access-Control-Allow-Origin. GitHub release downloads
+  (github.com/<owner>/<repo>/releases/latest/download/... and the release-assets.githubusercontent.com host they
+  redirect to) send no such header (checked 2026-11-02), so the release URL cannot be used in the manifest
+  attribute. pages.yml therefore copies the latest published release's unhatched.manifest.json and the two .bin
+  files next to this page at deploy time, and the button points at the local copy. The manifest's part paths are
+  relative, so the same file serves both places. Devices fetch the release copy for updates (no CORS there).
+  The site goes stale only if a release is published without pages.yml running; "Run workflow" fixes that.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Unhatched</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body { font-family: system-ui, sans-serif; line-height: 1.5; max-width: 40rem; margin: 2rem auto; padding: 0 1rem; }
+    .warning { border: 2px solid #c0392b; border-radius: 6px; padding: 0.75rem 1rem; margin: 1.5rem 0; }
+    .warning p:first-child { margin-top: 0; }
+    .warning ul { margin-bottom: 0; }
+    .install { margin: 2rem 0; }
+    footer { margin-top: 3rem; font-size: 0.9rem; opacity: 0.8; border-top: 1px solid currentColor; padding-top: 1rem; }
+  </style>
+  <script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+</head>
+<body>
+  <h1>Unhatched</h1>
+
+  <p>
+    Unhatched is <a href="https://esphome.io/">ESPHome</a> firmware for the Hatch Rest 2nd gen nursery sound
+    machine. It replaces the stock firmware so the device keeps playing the sounds on its own microSD card
+    without a cloud account, and its light, sounds, clock, buttons and touch ring become ordinary Home Assistant
+    entities on your local network. Source, documentation and releases are on
+    <a href="https://github.com/auntiepickle/unhatched">GitHub</a>.
+  </p>
+
+  <div class="warning">
+    <p><strong>Read before installing.</strong></p>
+    <ul>
+      <li><strong>Back up the stock flash first.</strong> Installing erases the stock firmware and the device's cloud
+        identity; the only way back is a full 16 MB flash backup taken beforehand. The procedure, with the wiring
+        table and the backup script, is in
+        <a href="https://github.com/auntiepickle/unhatched/blob/main/docs/flashing.md">docs/flashing.md</a>.</li>
+      <li><strong>Soldered UART wires are needed.</strong> The device has no USB port: four wires (TX, RX, GND and
+        IO0) go from the board to a USB serial adapter, as described in the flashing guide.</li>
+      <li><strong>Chrome or Edge is required</strong> (Web Serial). Other browsers cannot talk to the serial adapter.</li>
+      <li>This image has no Wi-Fi credentials, API key or OTA password baked in. Until it is adopted in ESPHome
+        Builder, anyone on your network can talk to it.</li>
+    </ul>
+  </div>
+
+  <div class="install">
+    <esp-web-install-button manifest="unhatched.manifest.json">
+      <span slot="unsupported">This browser cannot use Web Serial. Open this page in Chrome or Edge on a computer.</span>
+      <span slot="not-allowed">Web Serial needs a secure (https) page.</span>
+    </esp-web-install-button>
+  </div>
+
+  <h2>After installing</h2>
+  <p>
+    The device starts a Wi-Fi hotspot named <strong>Hatch-Rest Fallback</strong>. Join it from a phone or laptop and
+    the captive portal asks for your network; this is the only way to set the Wi-Fi on this release (the installer
+    does not offer Wi-Fi setup over the serial wires). Once the device is on your network, Home Assistant discovers
+    it and offers to add it. The installed version is the
+    <a href="https://github.com/auntiepickle/unhatched/releases/latest">latest release</a>; later releases appear
+    on the device as an update entity in Home Assistant.
+  </p>
+
+  <footer>
+    <p>"Hatch" and "Hatch Rest" are trademarks of Hatch Baby, Inc. This project is not affiliated with or endorsed
+      by Hatch. Use it at your own risk.</p>
+    <p>Unhatched is free software under the
+      <a href="https://github.com/auntiepickle/unhatched/blob/main/LICENSE">GNU General Public License,
+      version 3 or later</a> (GPL-3.0-or-later). It comes with no warranty.</p>
+  </footer>
+</body>
+</html>

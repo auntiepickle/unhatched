@@ -10,10 +10,33 @@ All notable changes to this project are documented in this file. The format is b
 
 First public release. ESPHome 2026.7.4 (ESP-IDF) on a Hatch Rest 2nd gen (HBREST2). Everything below has been on
 the device as release candidates rc5 to rc23 of `0.1.0-alpha.4` (2026-10-03 to 2026-10-11); 0.1.0 is that firmware
-plus the configuration split and the #42 fix. Tested on one unit; the Rest+ 2nd gen is untested. The release notes
+plus the configuration split, the #42 fix, the release image with its install page and update entity, and the web
+page and schedule for use without Home Assistant. Tested on one unit; the Rest+ 2nd gen is untested. The release notes
 are in [docs/release-notes-0.1.0.md](docs/release-notes-0.1.0.md).
 
 ### Added
+- **Install from the browser** (`unhatched.factory.yaml`): a release image with no Wi-Fi password, API key or OTA
+  password inside. CI builds it and attaches it to each GitHub release; the install page at
+  <https://auntiepickle.github.io/unhatched/> (ESP Web Tools) flashes it from Chrome or Edge over the same four UART
+  wires. The device then opens the `Hatch-Rest Fallback` hotspot with a captive portal to take your Wi-Fi, and Home
+  Assistant discovers it. The name is `hatch-rest-` plus the last
+  six digits of the MAC address. Wi-Fi and an API encryption key set later from Home Assistant are stored in flash
+  and survive updates. Until a key is set the API is unencrypted and there is no OTA password, like every ready-made
+  ESPHome image. `hatch-rest.yaml` still builds a copy with credentials compiled in. The backup and eFuse gate stay
+  mandatory before either path.
+- **Updates from the device**: a `Firmware` update entity reads the release manifest
+  (`https://github.com/auntiepickle/unhatched/releases/latest/download/unhatched.manifest.json`) once a day; Home
+  Assistant shows "Update available" with the release notes and an Install button that flashes the release image
+  over the air (ESPHome's `http_request` OTA). Release image only: a build with compiled-in credentials removes the
+  entity (`update: !remove`) and is updated by rebuilding from the new tag with `esphome run`. `dashboard_import`
+  lets ESPHome Builder adopt the device and rebuild it. Installing from one release to the next is first possible
+  with the second release.
+- **Use without Home Assistant**: the device's own web page at `http://<device-ip>/` (ESPHome `web_server`, every
+  control and a REST API), password-protected when `web_server: auth:` is set (`hatch-rest.yaml` takes
+  `web_username` and `web_password` from secrets; the release image has no password). An on-device schedule:
+  `Schedule` switch, `Bedtime` and `Wake Time` times, `Bedtime Sound` select. At Bedtime the device starts the
+  chosen sound, sets the light to a dim pink and turns the clock display off; at Wake Time it turns the clock display
+  on, stops the sound and turns the light off. Kept across reboots; changeable from the web page or Home Assistant.
 - **Unhatched Home Assistant integration (preview)** (`custom_components/hatch_rest/`, `hacs.json`): pick the
   ESPHome device in a config flow, a Playback sensor from the firmware's own `Now Playing`, a `stop` service,
   and Hatch Studio served and registered by the integration. Tests in `tests/`.

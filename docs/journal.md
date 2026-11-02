@@ -173,3 +173,13 @@ It is a historical record, not documentation: for the current state read the [RE
   (`scripts/publish-snapshot.sh`). Added: the 0.1.0 changelog and release notes, a release procedure, issue forms,
   and the announcement plan. Home Assistant 2026.11 (11-04) turns HACS into the Marketplace; custom repositories are
   added with "Add from link".
+- 2026-11-02 (afternoon): The maintainer authorised device work with a rollback image at hand: rc.1 flashed, rolled
+  back and forward (BI3/BI4), C1/C2/#42, every stock sound and display mode checked from the laptop. Then two
+  requests, "non-HA users need a way to do things" and "updates baked in", became firmware: the device's own web
+  page (web_server v3, REST by entity name), an on-device schedule (Schedule, Bedtime, Wake Time, Bedtime Sound; fires
+  as set), the Firmware update entity reading the GitHub release manifest, `dashboard_import`, and
+  `unhatched.factory.yaml` as the credential-free release image; `release.yml` drafts a release with the images and
+  manifest, `pages.yml` mirrors them onto GitHub Pages for the ESP Web Tools installer (release downloads have no
+  CORS headers). Improv Serial waits for the 2026.10 port. The private GitHub repository got its first snapshot push
+  and CI: hassfest, integration tests and config checks green; the HACS check only runs on public repositories.
+
