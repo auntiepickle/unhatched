@@ -50,7 +50,15 @@ second unit. See [Known issues](#known-issues).
 - **Around the device** (optional): the Playtime show, Hatch Studio (a Home Assistant panel) and a Home
   Assistant configuration for bedtime, stories, songs and toots. See [docs/home-assistant.md](docs/home-assistant.md),
   [portal/](portal/README.md), [homeassistant/](homeassistant/NOTES.md) and the [HACS plan](docs/hacs-plan.md).
-- **OTA updates**, encrypted native API, fallback access point.
+- **Install from the browser**: a ready-made image with no credentials inside, flashed from Chrome or Edge at
+  <https://auntiepickle.github.io/unhatched/> over the same four soldered wires; Wi-Fi comes from the fallback hotspot
+  or the install page, then Home Assistant discovers the device. Or build your own with your credentials compiled in.
+- **Updates from the device**: a `Firmware` update entity checks the latest GitHub release once a day and installs it
+  over the air from Home Assistant (release image only; see [Updates](#updates)).
+- **Works without Home Assistant**: the device has its own web page with every control, and an on-device schedule
+  (Bedtime and Wake Time) that starts the sound, dims the light and blanks the clock on its own
+  ([Without Home Assistant](#without-home-assistant)).
+- **OTA updates**, native API (encrypted when a key is set), fallback access point.
 
 ## Hardware
 
@@ -99,6 +107,10 @@ Names as defined in [`unhatched.yaml`](unhatched.yaml). More detail and example 
 | Card Ack | `text_sensor` | The answer to `Card Play`, with the request's tag: `playing:<path>#tag`, then `done:`, `stopped:` or `error:<reason>:<path>#tag` (reasons `not-found`, `bad-wav`, `no-card`, `bad-request`, `read`). |
 | Now Playing | `text_sensor` | What the device plays, from the device itself: `card\|<path>\|<start s>\|<tag>`, `loop\|<Sound>`, `stream\|<state>` or `idle`. |
 | Echo | `text` | Ordered round trip: write any value and wait for the entity to report it back. Every state the device sent before it has then arrived, so "echo back, no ack" means a request did not start. |
+| Schedule | `switch` | Turns the on-device schedule on or off. Kept across reboots. |
+| Bedtime, Wake Time | `time` | When the schedule acts: at Bedtime the device starts `Bedtime Sound`, sets the light to a dim pink and turns the clock display off; at Wake Time it turns the clock display on, stops the sound and turns the light off. Kept across reboots. |
+| Bedtime Sound | `select` | The stock sound the schedule starts at Bedtime. |
+| Firmware | `update` | Release image only: the latest GitHub release, with release notes and an Install button ([Updates](#updates)). Removed from builds with compiled-in credentials. |
 | WiFi Signal, Uptime, Heap Free, PSRAM Free, Loop Time, Reset Reason | `sensor` | Health. |
 | LED Power Enable, Amp Enable | `switch` (config) | Low-level power enables. Managed by the firmware; leave them alone. |
 | Restart | `button` | Reboots the device. |
@@ -112,31 +124,47 @@ Read it completely before you pick up the soldering iron.
 
 - A Hatch Rest 2nd gen with its microSD card and its own 5 V power supply.
 - A 3.3 V USB-UART adapter, a soldering iron, four thin wires.
-- A computer with `esptool` 5.x and ESPHome 2026.7.4. Other ESPHome versions are untested, and the patched
-  `speaker` component is a copy of that release.
+- A computer with `esptool` 5.x. To install from the browser, Chrome or Edge. To build your own firmware,
+  ESPHome 2026.7.4 as well: other ESPHome versions are untested, and the patched `speaker` component is a copy of
+  that release.
+
+**Two ways to install.** The release image (A) is ready-made and has no Wi-Fi password, API key or OTA password
+inside; you flash it from the browser and set Wi-Fi afterwards. Building your own (B) compiles your credentials in
+and is the path for people who want an encrypted API and an OTA password from the first boot. Steps 1 to 3 are the
+same for both, and the backup in step 3 is never skipped.
 
 **Steps**
 
-1. **Configure.** Copy `secrets.yaml.example` to `secrets.yaml` and fill it in. Set the `timezone` substitution (IANA
-   name) in `hatch-rest.yaml` or your copy of it; `unhatched.yaml` itself is not edited for one unit.
+1. **Configure** (path B only). Copy `secrets.yaml.example` to `secrets.yaml` and fill it in. Set the `timezone`
+   substitution (IANA name) in `hatch-rest.yaml` or your copy of it; `unhatched.yaml` itself is not edited for one unit.
 2. **Wire.** Solder GND, TXD0, RXD0 and IO0 to the module ([solder map](docs/wrover-solder-map.html), download it and open it locally).
    Power the device from its own supply and hold IO0 low while applying power to enter download mode.
 3. **Backup and eFuse gate.** Run `VERIFY=1 scripts/backup-and-gate.sh /dev/ttyUSB0`. It checks the eFuses
    and stops if flash encryption or secure boot is enabled, then reads the whole 16 MB flash twice and
    compares the reads. Copy the backup off the computer before going on.
-4. **First flash.** Compile `hatch-rest-minimal.yaml` (boot, Wi-Fi, light only), erase the flash and write
+4. **A: install from the browser.** With the device still in download mode and the UART adapter plugged in, open
+   <https://auntiepickle.github.io/unhatched/> in Chrome or Edge, click Install and pick the adapter's serial port.
+   The page erases the flash and writes the release image (`unhatched.factory.yaml`, built and published by CI with
+   each GitHub release). Then either enter your Wi-Fi on the install page (it is sent over the same serial wires), or
+   release IO0, power-cycle, and join the hotspot `Hatch-Rest Fallback` from a phone to enter it there. The device
+   comes up as `hatch-rest-` followed by the last six digits of its MAC address and Home Assistant discovers it.
+   The release image has no API encryption key and no OTA password until you set a key from Home Assistant
+   (next step), so install it on a home network you trust. Then skip to step 6.
+5. **B: build your own.** Compile `hatch-rest-minimal.yaml` (boot, Wi-Fi, light only), erase the flash and write
    the factory image at offset 0:
    ```sh
    esphome compile hatch-rest-minimal.yaml
    esptool --port /dev/ttyUSB0 erase-flash
    esptool --port /dev/ttyUSB0 write-flash 0x0 .esphome/build/nursery-hatch/build/firmware.factory.bin
    ```
-5. **Full config over the air.** Release IO0, power-cycle, wait for the device to join Wi-Fi, then:
+   Release IO0, power-cycle, wait for the device to join Wi-Fi, then send the full configuration over the air:
    ```sh
    esphome run hatch-rest.yaml --device <device-ip>     # or your copy of it (see Repository layout)
    ```
-6. **Add to Home Assistant.** The ESPHome integration discovers the device; enter the
-   `api_encryption_key` from your `secrets.yaml` when asked.
+6. **Add to Home Assistant.** The ESPHome integration discovers the device. Path B: enter the
+   `api_encryption_key` from your `secrets.yaml` when asked. Path A: the device is added without a key; set an API
+   encryption key from the device's ESPHome settings in Home Assistant afterwards (ESPHome lets a key be set at
+   runtime), and the device keeps it in flash across updates, as it does the Wi-Fi settings.
 7. **Optional: the Unhatched integration (preview).** On Home Assistant 2026.11 or newer open Settings > Marketplace,
    choose *Add from link* and paste `https://github.com/auntiepickle/unhatched`; on 2026.10 or older add the same
    link in HACS as a custom repository (type Integration). Install **Unhatched**, or copy
@@ -162,6 +190,41 @@ Read it completely before you pick up the soldering iron.
   `Clock Display` switch to blank it at night.
 
 More: [docs/audio.md](docs/audio.md), [docs/home-assistant.md](docs/home-assistant.md).
+
+## Without Home Assistant
+
+The device does not need Home Assistant to be useful.
+
+- **No network at all.** The buttons, the touch gestures, the card sounds and the clock (once it has had the time
+  from the network at least once since power-up) work on the device itself.
+- **The device's own web page.** Open `http://<device-ip>/` on your home network. It is ESPHome's web server with
+  every control: `Sound`, the light, `Display`, volume, `Card Play` (plays one library file by its path), the
+  schedule below, and the health sensors; a REST API sits behind it for scripts. When `web_server: auth:` is set,
+  the page asks for a user name and a password: `hatch-rest.yaml` takes them from `web_username` and `web_password`
+  in `secrets.yaml`. The release image has no password on the page, so use it on a home network you trust.
+- **An on-device schedule.** The `Schedule` switch, a `Bedtime` time, a `Wake Time` time and a `Bedtime Sound`
+  select (one of the stock sounds). At Bedtime the device starts the chosen sound, sets the light to a dim pink and
+  turns the clock display off; at Wake Time it turns the clock display on, stops the sound and turns the light off.
+  The settings are kept across reboots and can be changed from the web page or from Home Assistant. The schedule
+  needs the time, so the device must have reached an NTP server since it was powered up.
+
+What still needs Home Assistant (or any other ESPHome API client): picking stories and songs from the card library
+by name (the web page plays one file by path), the Playtime show, Spotify start and stop, and routines beyond the
+two schedule times.
+
+## Updates
+
+- **Release image** (installed from the browser): the `Firmware` update entity reads
+  `https://github.com/auntiepickle/unhatched/releases/latest/download/unhatched.manifest.json` once a day. When a
+  newer release exists, Home Assistant shows "Update available" with the release notes and an Install button, which
+  downloads the release image and flashes it over the air (ESPHome's `http_request` OTA). Wi-Fi and the API key
+  survive the update. The first release can only read the manifest and compare versions; installing from one release
+  to the next is first possible with the second release.
+- **Your own build** (`hatch-rest.yaml` or a copy): the update entity is removed (`update: !remove`), because the
+  release image would not carry your credentials. Update by checking out the new tag and running
+  `esphome run hatch-rest.yaml --device <device-ip>`, as ESPHome users do. ESPHome Builder in Home Assistant can
+  also adopt the device (`dashboard_import`) and rebuild it from there; it must run ESPHome 2026.7.4.
+- Flash by day, and never while audio plays. If an update fails, see [Recovery and rollback](#recovery-and-rollback).
 
 ## Known issues
 
@@ -197,9 +260,8 @@ The full list, with status and detail, is [docs/ISSUES.md](docs/ISSUES.md).
 
 ## Roadmap
 
-- **Planned for 0.2:** a browser installer (ESP Web Tools) with a credential-free generic image that gets its
-  Wi-Fi from the fallback hotspot or Improv Serial, and the port to ESPHome 2026.10. 0.1.0 is built from a
-  checkout with ESPHome 2026.7.4.
+- **Planned for 0.2:** the port to ESPHome 2026.10. 0.1.0 is built with ESPHome 2026.7.4.
+- A story and song picker on the device itself, so the card library can be browsed by name without Home Assistant.
 - The Home Assistant integration, distributed through HACS, takes over the YAML packages and the show
   container step by step: [docs/hacs-plan.md](docs/hacs-plan.md).
 - On-device routines (Settle, Nightlight, Sunrise, Off fade, Lantern), triggered from Home Assistant but
@@ -227,6 +289,7 @@ The full list, with status and detail, is [docs/ISSUES.md](docs/ISSUES.md).
 | Path | Content |
 |---|---|
 | `unhatched.yaml` | The device package: the full firmware without credentials. Include it from your own config |
+| `unhatched.factory.yaml` | The release image: the device package with no credentials, a MAC-suffixed name, Improv Serial and the update entity. CI builds it and attaches it to each GitHub release; the install page flashes it |
 | `hatch-rest.yaml` | The maintainer's unit: the device package plus name and secrets; copy it for yours |
 | `hatch-rest-minimal.yaml` | Boot + Wi-Fi + light only, used for the first serial flash |
 | `hatch-rest-ble.yaml` | Experimental: the full config plus a passive Bluetooth proxy |
@@ -237,7 +300,7 @@ The full list, with status and detail, is [docs/ISSUES.md](docs/ISSUES.md).
 | `custom_components/hatch_rest/`, `hacs.json` | The Unhatched Home Assistant integration (preview): device picker, Playback sensor, `stop` service, and Hatch Studio served from `www/` |
 | `portal/` | Hatch Studio documentation ([README](portal/README.md)); the panel file lives in the integration's `www/` |
 | `tests/`, `pytest.ini` | Integration tests (Home Assistant's custom-integration test harness) |
-| `.github/workflows/ci.yml` | CI: configuration validation, Python and shell checks, tests, firmware build, hassfest, HACS |
+| `.github/workflows/ci.yml` | CI: configuration validation, Python and shell checks, tests, firmware build, hassfest, HACS; on a release, the release image, its manifest and the install page |
 | `runtime/` | Container that runs the Playtime show next to Home Assistant |
 | `scripts/` | Backup and eFuse gate, audio preparation, API helper, SD-card tools; the Playtime show (`hatch-show.py`), content build (`show/`) and room-light conductor (`conductor/`) |
 | `docs/` | [Hardware](docs/hardware.md), [flashing](docs/flashing.md), [audio](docs/audio.md), [Home Assistant](docs/home-assistant.md), [development](docs/development.md), [journal](docs/journal.md) |
