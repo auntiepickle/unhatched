@@ -205,7 +205,7 @@ only then write. Never flash ESPHome before `backups/stock-flash-16MB.bin` exist
 sha256 is recorded; the backup is the only way back to the Hatch cloud identity.
 
 ```sh
-cd ~/projects/hatch-rest-hack
+cd ~/unhatched
 # 1. secrets (never commit)
 cat > secrets.yaml <<'EOF'
 wifi_ssid: "..."

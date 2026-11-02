@@ -62,6 +62,12 @@ class TestPackets(unittest.TestCase):
         self.assertEqual(f, (0, 1, *c, 300, 1.0, 0, 3, 1, 1, 1, 0))
 
 
+# Tests marked needs_content read the song beatmaps and colour manifest built locally under extracted/ (audio-derived,
+# never committed). They skip in a clean checkout and in CI.
+HAVE_CONTENT = os.path.isdir(C.BEATMAPS) and os.path.isfile(C.MANIFEST)
+needs_content = unittest.skipUnless(HAVE_CONTENT, 'needs the local beatmaps and colour manifest (extracted/)')
+
+
 class TestNeverRed(unittest.TestCase):
     def test_swaps(self):
         for red in [(1, 0, 0), (1, 0.5, 0), (0.9, 0.1, 0.15), (1, 0.6, 0.62), (0.8, 0.2, 0.3)]:
@@ -69,6 +75,7 @@ class TestNeverRed(unittest.TestCase):
         for ok in [(1, 0.9, 0.9), C.PINK, (1.0, 0.3, 0.55), (1, 0, 1), (0, 0, 1), (0.3, 1, 0.4), (1, 1, 1), (0, 0, 0)]:
             self.assertEqual(C.never_red(ok), tuple(float(v) for v in ok), ok)
 
+    @needs_content
     def test_pair_and_manifest_colours(self):
         m = json.load(open(os.path.join(C.ROOT, 'extracted/sounds/themes/manifest.json')))
         for it in m['items']:
@@ -91,6 +98,7 @@ class TestNeverRed(unittest.TestCase):
         dim = C.galaxy_pct(C.PINK, 1.2, CFG['galaxy'])                  # floors would distort a dim pink to red
         self.assertFalse(C.is_red(tuple(v / max(dim) for v in dim)))
 
+    @needs_content
     def test_every_real_timeline_is_safe(self):
         for fn in sorted(os.listdir(C.BEATMAPS)):
             bm = json.load(open(os.path.join(C.BEATMAPS, fn)))
@@ -247,6 +255,7 @@ def sampled_red(tl, skip_flashes, step=0.01):
 
 
 class TestPalettes(unittest.TestCase):
+    @needs_content
     def test_make_palette(self):
         self.assertEqual(C.make_palette([[1, 0, 0], [0, 1, 0]]), [C.PINK, (0.0, 1.0, 0.0)])      # red -> pink
         self.assertEqual(len(C.make_palette((0.3, 1.0, 0.4))), 2)                                # single colour: B + toward-blue
@@ -312,6 +321,7 @@ class TestPalettes(unittest.TestCase):
         tl = C.build_timeline(cases[1], None, CFG, palette=NASTY)
         self.assertTrue(any(c.tag == 'leg' for c in tl))                               # ballads detour smoothly
 
+    @needs_content
     def test_real_songs_never_red_sampled(self):
         for stem in ('hop_little_bunnies', 'little_mermaid', 'peter_pan', 'beauty_beast'):
             tl = C.build_timeline(C.load_beatmap(stem), None, CFG)

@@ -127,7 +127,7 @@ hatch_portal:
           wait_template: "{{ is_state('input_boolean.nursery_hatch_toot_hold', 'off') }}"
           timeout: "00:00:15"
         - alias: one player at a time - Playtime (or a task scene run by the show) ends first
-          if: "{{ is_state('input_boolean.playtime_mode', 'on') or is_state('sensor.cutter_playtime_status', 'on') }}"
+          if: "{{ is_state('input_boolean.playtime_mode', 'on') or is_state('sensor.playtime_status', 'on') }}"
           then:
             - action: script.playtime_stop
               continue_on_error: true

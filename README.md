@@ -8,19 +8,21 @@ the touch ring and the speaker become ordinary Home Assistant entities, and the 
 device's own microSD card keep playing with no cloud and no Wi-Fi.
 
 ![status: alpha](https://img.shields.io/badge/status-alpha-orange)
-![version: 0.1.0-alpha.4](https://img.shields.io/badge/version-0.1.0--alpha.4-blue)
+![version: 0.1.0](https://img.shields.io/badge/version-0.1.0-blue)
 ![licence: GPL-3.0-or-later](https://img.shields.io/badge/licence-GPL--3.0--or--later-blue)
 ![ESPHome 2026.7.4](https://img.shields.io/badge/ESPHome-2026.7.4-lightgrey)
 ![framework: esp-idf](https://img.shields.io/badge/framework-esp--idf-lightgrey)
 
-**Status: alpha.** Every subsystem works on one unit that is in nightly use. Nothing has been tested on a
+**Status: alpha.** Every subsystem is in nightly use on one unit; the release test ([docs/release-test-plan.md](docs/release-test-plan.md)) records what has been checked and what only the maintainer has listened to. Nothing has been tested on a
 second unit. See [Known issues](#known-issues).
 
 > [!WARNING]
 > - This project is **not affiliated with, endorsed by or supported by Hatch**. "Hatch" and "Hatch Rest" are
->   their owner's trademarks and are used here only to name the device this firmware runs on.
+>   trademarks of Hatch Baby, Inc. and are used here only to name the device this firmware runs on.
 > - You have to **open the device and solder four wires** to the ESP32 module. That voids the warranty and
 >   can permanently break the device.
+> - **After a power cut the sound does not come back.** The light and the clock setting are restored; `Sound` starts
+>   at Off until you (or Home Assistant) pick it again.
 > - Flashing **erases the stock firmware and the device's cloud identity**. The only way back is the full
 >   16 MB flash backup you take first. Make it, verify it, and keep a second copy somewhere else.
 > - **No Hatch firmware and no Hatch audio is distributed here.** The sound loops are read from the microSD
@@ -64,14 +66,14 @@ Hatch Rest 2nd gen, main board "RIoT Main V1.5". Details and evidence: [docs/har
 | Clock | TM1652 display driver, UART TX GPIO27, 19200 baud 8O1 |
 | Audio | I2S (BCLK GPIO26, WS GPIO25, DOUT GPIO21, MSB format) into an NS4188 class-D amplifier |
 | microSD | SDMMC 1-bit: CLK GPIO14, CMD GPIO15, D0 GPIO2 |
-| Not used yet | DA213 accelerometer (I2C 0x27), two status indicator LEDs (GPIO13 / GPIO32 / GPIO23) |
+| Not used yet | DA213 accelerometer (I2C 0x27), two status indicator LEDs (GPIO13 and GPIO32; GPIO23 is a reference pin) |
 
 The Rest+ 2nd gen appears to use the same main board, but it is **untested** and its battery hardware is
 not supported.
 
 ## Home Assistant entities
 
-Names as defined in [`hatch-rest.yaml`](hatch-rest.yaml). More detail and example automations:
+Names as defined in [`unhatched.yaml`](unhatched.yaml). More detail and example automations:
 [docs/home-assistant.md](docs/home-assistant.md).
 
 | Entity | Type | What it does |
@@ -115,9 +117,9 @@ Read it completely before you pick up the soldering iron.
 
 **Steps**
 
-1. **Configure.** Copy `secrets.yaml.example` to `secrets.yaml` and fill it in. Set your time zone in the
-   `time:` section of `hatch-rest.yaml`.
-2. **Wire.** Solder GND, TXD0, RXD0 and IO0 to the module ([solder map](docs/wrover-solder-map.html)).
+1. **Configure.** Copy `secrets.yaml.example` to `secrets.yaml` and fill it in. Set the `timezone` substitution (IANA
+   name) in `hatch-rest.yaml` or your copy of it; `unhatched.yaml` itself is not edited for one unit.
+2. **Wire.** Solder GND, TXD0, RXD0 and IO0 to the module ([solder map](docs/wrover-solder-map.html), download it and open it locally).
    Power the device from its own supply and hold IO0 low while applying power to enter download mode.
 3. **Backup and eFuse gate.** Run `VERIFY=1 scripts/backup-and-gate.sh /dev/ttyUSB0`. It checks the eFuses
    and stops if flash encryption or secure boot is enabled, then reads the whole 16 MB flash twice and
@@ -131,10 +133,17 @@ Read it completely before you pick up the soldering iron.
    ```
 5. **Full config over the air.** Release IO0, power-cycle, wait for the device to join Wi-Fi, then:
    ```sh
-   esphome run hatch-rest.yaml --device <device-ip>
+   esphome run hatch-rest.yaml --device <device-ip>     # or your copy of it (see Repository layout)
    ```
 6. **Add to Home Assistant.** The ESPHome integration discovers the device; enter the
    `api_encryption_key` from your `secrets.yaml` when asked.
+7. **Optional: the Unhatched integration (preview).** On Home Assistant 2026.11 or newer open Settings > Marketplace,
+   choose *Add from link* and paste `https://github.com/auntiepickle/unhatched`; on 2026.10 or older add the same
+   link in HACS as a custom repository (type Integration). Install **Unhatched**, or copy
+   `custom_components/hatch_rest/` into your Home Assistant's `custom_components/`. Restart, then add **Unhatched**
+   under Settings > Devices & services and pick the Hatch. It needs firmware 0.1.0 or newer (rc23 or newer during
+   the preview). On its own it gives a Playback sensor, the `hatch_rest.stop` action and Hatch Studio's Now view in
+   the sidebar; the Library, Scenes and Modes tabs need the Home Assistant packages in `homeassistant/`.
 
 ## Using it
 
@@ -147,7 +156,8 @@ Read it completely before you pick up the soldering iron.
   produces what was confirmed to sound right: 48 kHz, 16-bit, mono FLAC, high-pass at 150 Hz, peaks around
   -5 dB. Never feed the device 44.1 kHz audio directly ([Known issues](#known-issues)).
 - **Buttons and touch.** Volume buttons change the speaker volume. Brightness buttons dim the light in 10 %
-  steps. The nightlight button toggles warm white at 30 % brightness. Touching the ring toggles the light.
+  steps. The nightlight button toggles warm white at 30 % brightness. A tap on the ring toggles the light;
+  double tap, triple tap and hold are in [docs/gestures.md](docs/gestures.md).
 - **Clock.** 12-hour time; shows `----` until the time is synchronised. Use the
   `Clock Display` switch to blank it at night.
 
@@ -164,13 +174,34 @@ More: [docs/audio.md](docs/audio.md), [docs/home-assistant.md](docs/home-assista
   ESPHome 2026.7.4 and has to be re-applied when upgrading.
 - **Tested on a single unit** in one nursery. No second device, no long-term data yet.
 - **Rest+ 2nd gen is untested.**
-- The clock is 12-hour only, has a fixed brightness, and the time zone is set in the YAML.
+- **`Sound = Off` does not stop a stream**; it only stops the card loop.
+- **Turning the light on from off drops the effect.** Set the effect after the light is on (the Home Assistant
+  script `hatch_set_effect` does this).
+- **A one-second gap and a red log line** (`Parent bus is busy`) when switching between card sounds of different sample
+  rates, sometimes.
+- **Small clicks** on some audio transitions, and an occasional glitch at the start of a card song while the
+  light and the display change at the same moment.
+- **After a Wi-Fi stall a stream reconnects** and keeps playing as far as the logs show; whether it is always
+  audible afterwards is not yet confirmed. The Home Assistant story routines stop a stream that runs well past
+  its length.
+- **Spotify:** a toot during a Spotify story does nothing, and direct mode (no Home Assistant) is untested on
+  the device.
+- **A `Card Ack` for an item that another `Card Play` or `STOP` replaced could be lost** to the API's 100 ms state
+  batch (#42). The fix is in 0.1.0; the release test checks it (rows C1 and C2).
+- The clock is 12-hour only, has a fixed brightness, and the time zone is set in the YAML. The 7-segment
+  display cannot draw K, M, W or X, so some scrolled names read oddly.
+- The heartbeat sound is barely audible at night volumes.
 - The status indicator LEDs, the accelerometer and Bluetooth are not used.
+
+The full list, with status and detail, is [docs/ISSUES.md](docs/ISSUES.md).
 
 ## Roadmap
 
-- A Home Assistant integration distributed through HACS, replacing the YAML packages and the show
-  container: [docs/hacs-plan.md](docs/hacs-plan.md).
+- **Planned for 0.2:** a browser installer (ESP Web Tools) with a credential-free generic image that gets its
+  Wi-Fi from the fallback hotspot or Improv Serial, and the port to ESPHome 2026.10. 0.1.0 is built from a
+  checkout with ESPHome 2026.7.4.
+- The Home Assistant integration, distributed through HACS, takes over the YAML packages and the show
+  container step by step: [docs/hacs-plan.md](docs/hacs-plan.md).
 - On-device routines (Settle, Nightlight, Sunrise, Off fade, Lantern), triggered from Home Assistant but
   running on the device on their own.
 - Bluetooth (BLE proxy / room presence sensor): `hatch-rest-ble.yaml` compiles; needs a soak.
@@ -183,7 +214,8 @@ More: [docs/audio.md](docs/audio.md), [docs/home-assistant.md](docs/home-assista
 
 - **Bad update:** if the device no longer joins Wi-Fi it opens the `Hatch-Rest Fallback` access point. If
   it does not boot at all, re-attach the UART wires and flash again as in the first flash.
-- **Back to stock:** write your backup to offset 0. This restores the stock firmware and the cloud identity
+- **Back to stock:** write your backup to offset 0. This should restore the stock firmware and the cloud identity (the
+  maintainer has not performed a rollback on the reference unit; the backup is a byte-for-byte copy of the flash)
   exactly as they were.
   ```sh
   esptool --port /dev/ttyUSB0 write-flash 0 backups/stock-flash-16MB-<date>.bin
@@ -194,21 +226,24 @@ More: [docs/audio.md](docs/audio.md), [docs/home-assistant.md](docs/home-assista
 
 | Path | Content |
 |---|---|
-| `hatch-rest.yaml` | The full ESPHome configuration |
+| `unhatched.yaml` | The device package: the full firmware without credentials. Include it from your own config |
+| `hatch-rest.yaml` | The maintainer's unit: the device package plus name and secrets; copy it for yours |
 | `hatch-rest-minimal.yaml` | Boot + Wi-Fi + light only, used for the first serial flash |
 | `hatch-rest-ble.yaml` | Experimental: the full config plus a passive Bluetooth proxy |
 | `homeassistant/` | Scrubbed export of the Home Assistant configuration (packages, scripts, dashboard views) |
-| `hatch_sd.h` | microSD mount and WAV loop player, included by the full config |
-| `hatch_card.h`, `hatch_osd.h`, `display_art.h` | Card library sync and play-once, display overlays, clock art; included by the full config |
+| `components/hatch_rest/` | Board support loaded by the full config: microSD WAV loop player (`hatch_sd.h`), card library sync and play-once (`hatch_card.h`), display overlays (`hatch_osd.h`), clock art (`display_art.h`) |
 | `components/speaker/` | Patched copy of ESPHome's `speaker` component (GPLv3) |
 | `secrets.yaml.example` | Template for your `secrets.yaml` |
-| `portal/` | Hatch Studio, a Home Assistant panel for the library, looks and modes ([README](portal/README.md)) |
+| `custom_components/hatch_rest/`, `hacs.json` | The Unhatched Home Assistant integration (preview): device picker, Playback sensor, `stop` service, and Hatch Studio served from `www/` |
+| `portal/` | Hatch Studio documentation ([README](portal/README.md)); the panel file lives in the integration's `www/` |
+| `tests/`, `pytest.ini` | Integration tests (Home Assistant's custom-integration test harness) |
+| `.github/workflows/ci.yml` | CI: configuration validation, Python and shell checks, tests, firmware build, hassfest, HACS |
 | `runtime/` | Container that runs the Playtime show next to Home Assistant |
 | `scripts/` | Backup and eFuse gate, audio preparation, API helper, SD-card tools; the Playtime show (`hatch-show.py`), content build (`show/`) and room-light conductor (`conductor/`) |
 | `docs/` | [Hardware](docs/hardware.md), [flashing](docs/flashing.md), [audio](docs/audio.md), [Home Assistant](docs/home-assistant.md), [development](docs/development.md), [journal](docs/journal.md) |
 | `notes/` | Reverse-engineering working notes ([index](notes/README.md)) |
 | `dumps/` | Non-secret listings and checksums from the original unit |
-| `CHANGELOG.md`, `CONTRIBUTING.md`, `HANDOFF.md` | Release notes, contribution guide, maintainer notes |
+| `CHANGELOG.md`, `CONTRIBUTING.md` | Release notes, contribution guide |
 
 `backups/`, `firmware/`, `extracted/`, `analysis/`, `logs/` and `secrets.yaml` are local only and ignored by git.
 
@@ -217,7 +252,8 @@ More: [docs/audio.md](docs/audio.md), [docs/home-assistant.md](docs/home-assista
 - [ESPHome](https://esphome.io) and its contributors: the firmware framework, and the `speaker` component
   vendored under `components/speaker/`.
 - [Espressif](https://www.espressif.com) for ESP-IDF and esptool.
-- "Hatch" and "Rest" are trademarks of their owner and are used here only to identify the hardware.
+- "Hatch" and "Hatch Rest" are trademarks of Hatch Baby, Inc. and are used here only to identify the hardware. This
+  project is not affiliated with or endorsed by Hatch.
 
 ## Licence
 

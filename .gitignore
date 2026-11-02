@@ -41,3 +41,4 @@ runtime/spotify/secrets.env
 runtime/spotify/state/
 runtime/spotify/cache/
 runtime/spotify/docker-compose.yml
+builds/

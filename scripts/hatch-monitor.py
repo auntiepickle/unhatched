@@ -1,17 +1,29 @@
 #!/usr/bin/env python3
 """Read-only monitor of the Hatch over the ESPHome native API: logs state changes, warnings/errors, reboots and
 reconnects, one line per event, to stdout. Reads the API key from secrets.yaml (never prints it).
-Run it as a user service (see docs/development.md); HATCH_HOST overrides the address."""
+Run it as a user service (see docs/development.md); HATCH_HOST overrides the address. It may be a comma-separated
+list (e.g. the LAN address, then the address a VPN maps it to): the first one that completes the encrypted
+handshake is used, so a different device at the same address elsewhere is never mistaken for the Hatch."""
 import asyncio, os, re, time
 from aioesphomeapi import APIClient
-HOST = os.environ.get('HATCH_HOST', '192.168.1.4')
+HOSTS = [h.strip() for h in os.environ.get('HATCH_HOST', '192.168.1.4').split(',') if h.strip()]
 key = re.search(r'^api_encryption_key:\s*"?([^"\n]+)"?', open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'secrets.yaml')).read(), re.M).group(1)
 def p(*a): print(time.strftime('%F %T'), *a, flush=True)
 UP = [None, 0.0]                                    # last uptime reading, wall time
 RR = [None]                                         # last Reset Reason, kept across reconnects
 WATCH = ('Card Sync Status', 'SD Sound Playing', 'Sound', 'Reset Reason', 'Card Play', 'Card Ack', 'Now Playing', 'Display')
+async def connect_any():
+    err = None
+    for h in HOSTS:
+        c = APIClient(h, 6053, None, noise_psk=key)
+        try: await asyncio.wait_for(c.connect(login=True), 15); return c, h
+        except Exception as e:
+            err = e
+            try: await c.disconnect()
+            except Exception: pass
+    raise err
 async def once():
-    c = APIClient(HOST, 6053, None, noise_psk=key); await c.connect(login=True); p('connected')
+    c, h = await connect_any(); p('connected' + (' via ' + h if len(HOSTS) > 1 else ''))
     ents, _ = await c.list_entities_services(); names = {e.key: e.name for e in ents}; last = {}
     def on(s):
         n = names.get(s.key, '?'); v = getattr(s, 'state', None)

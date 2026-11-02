@@ -1,0 +1,1353 @@
+# =============================================================================
+# Unhatched: ESPHome firmware for the Hatch Rest 2nd gen ("RIoT Main V1.5", HW v7.0.0)
+# =============================================================================
+# The device package: everything the Hatch needs except your credentials. Do not
+# edit it for one unit; include it from your own config and add Wi-Fi, the API key
+# and the OTA password there (hatch-rest.yaml is the maintainer's example):
+#
+#   packages:
+#     unhatched: !include unhatched.yaml
+#
+# Override the substitutions below (name, friendly_name, ha_url) in your config.
+#
+# Hardware facts come from the reverse-engineering notes:
+#   notes/gpio-map.md          - ESP32 GPIO map + AW9110B expander pin roles
+#   notes/audio-init.md        - I2S config + amp enable (AW9110B OUT2)
+#   notes/board-inventory.md   - chips
+#   notes/flashing-procedure.md- backup + flash runbook (BACK UP STOCK FIRST)
+#   notes/hardware-details.md  - button<->expander pin map, LED topology
+#
+# What runs (all confirmed on hardware):
+#   - Wi-Fi (+ AP fallback + captive portal), API, OTA, logger
+#   - RGBW light on the 4 LEDC channels + LED/boost enable (AW9110B OUT0)
+#   - I2S media_player (speaker platform) + amp enable (AW9110B OUT2) with the
+#     stock 3 s "linger" before the amp is switched off
+#   - SD-card loop playback of the stock tracks (components/hatch_rest, `Sound` select)
+#   - buttons, touch ring, TM1652 clock
+# =============================================================================
+
+substitutions:
+  name: nursery-hatch
+  friendly_name: Nursery Hatch
+  ha_url: http://homeassistant.local:8123   # Home Assistant base URL (hosts /local/hatch); override in your config
+  # Where the custom components (components/) come from: a local path, or github://<owner>/<repo>@<tag> so that a
+  # config pulling this package from GitHub gets the matching components. A release sets the tag here.
+  components_source: components
+  timezone: America/Los_Angeles   # override in your own config (hatch-rest.yaml shows how)
+
+esphome:
+  name: ${name}
+  friendly_name: ${friendly_name}
+  min_version: 2026.7.0          # tested only on 2026.7.4 (components/speaker is a patched copy of that release)
+  project:
+    name: auntiepickle.unhatched
+    version: "0.1.0-rc.1"
+  on_boot:
+    - priority: -100
+      then:
+        - lambda: 'hatch_level::attach(id(i2s_speaker));'   # light sync follows the DAC (hatch_sd.h)
+    # Priority 900 = after the I2C buses (setup_priority::BUS = 1000) and
+    # before outputs/switches/lights (setup_priority::HARDWARE = 800), so the
+    # expander is in a known state before anything drives it.
+    - priority: 900
+      then:
+        - lambda: |-
+            // ---- AW9110B GPIO expander bring-up (I2C0 @ 7-bit 0x58) ----
+            // Register map (Awinic AW9110B; cross-checked with the Linux
+            // register writes of the stock firmware's own gpioe_aw9110b driver, notes/audit.md):
+            //   0x00/0x01 INPUT_P0/P1   0x02/0x03 OUTPUT_P0/P1
+            //   0x04/0x05 CONFIG_P0/P1  (bit=1 -> input, 0 -> output)
+            //   0x06/0x07 INT_P0/P1     (bit=1 -> interrupt masked)
+            //   0x11 CTL (bit4 GPOMD: 1 -> OUT4-9 push-pull)
+            //   0x12/0x13 GPMD_P0/P1    (bit=1 -> GPIO mode, 0 -> LED/breath mode)
+            //   0x7F SW_RSTN            (write 0x00 -> soft reset)
+            // Port mapping: P1 bits 0-3 = OUT0..OUT3, P0 bits 0-5 = OUT4..OUT9.
+            //
+            // Expander pin roles (gpio-map.md / audio-init.md):
+            //   OUT0 = LED/boost enable   OUT1 = SD power (ACTIVE-HIGH)   OUT2 = amp enable
+            //   OUT3 = ID_OUT (hw-ID sense w/ GPIO35)   OUT9 = touch-IC enable   (all confirmed)
+            //   OUT4-8 = 5 buttons: expander INPUTS on P0 (reg 0x00), active-low, INT->GPIO34
+            //     bit0=OUT4 vol   bit1=OUT5 bright   bit2=OUT6 nightlight   bit3=OUT7 vol   bit4=OUT8 bright
+            //
+            // Policy for this first draft: only OUT0 and OUT2 are driven as
+            // outputs. Everything else stays INPUT (high-Z) so an unknown
+            // button line can never be driven against its pull-up.
+            auto wr = [](uint8_t reg, uint8_t val) {
+              const uint8_t buf[2] = {reg, val};
+              auto err = id(i2c_bus0)->write(0x58, buf, 2);
+              if (err != i2c::ERROR_OK) {
+                ESP_LOGW("aw9110b", "write reg 0x%02X <- 0x%02X failed (%d)", reg, val, (int) err);
+              }
+              return err == i2c::ERROR_OK;
+            };
+            // Mirror the STOCK gpioe_aw9110b bring-up exactly (notes/audit.md): stock never
+            // touches 0x7F (soft reset) or 0x12/0x13 (GPMD), so neither do we. Dir reg: 1=input.
+            uint8_t ctl = 0;
+            { uint8_t r = 0x11; id(i2c_bus0)->write_readv(0x58, &r, 1, &ctl, 1); }
+            wr(0x11, ctl | 0x10);      // CTL |= 0x10: OUT4-9 push-pull (stock RMW)
+            wr(0x06, 0x3F);            // INT_P0 masked - buttons unused in this config (GPIO34 idle)
+            wr(0x07, 0x0F);            // INT_P1 masked
+            id(aw_out_p1) = 0x00;      // shadow of OUTPUT_P1: OUT0..3 all LOW (amp off, LED enable off)
+            wr(0x03, id(aw_out_p1));   // OUTPUT_P1 = 0   (stock drives OUT0-3 low at init)
+            wr(0x02, 0x20);            // OUTPUT_P0: OUT9 HIGH = touch IC (SGL8022K) enabled; buttons OUT4-8 are inputs
+            wr(0x05, 0x00);            // CONFIG_P1: OUT0-3 ALL outputs (stock; OUT1 SD-power & OUT3 ID_OUT driven low, not floating)
+            wr(0x04, 0x1F);            // CONFIG_P0: OUT4-8 inputs (buttons), OUT9 output (stock)
+            ESP_LOGI("aw9110b", "expander configured");
+    # SD card: power on via expander OUT1 (active-high), wait like stock (1 s), mount read-mostly.
+    - priority: 200
+      then:
+        - output.turn_on: aw_out1_sd_power
+        - delay: 1s
+        - lambda: |-
+            hatch_sd::mount();
+
+# -----------------------------------------------------------------------------
+# MCU: ESP32-WROVER-E, 16 MB GigaDevice flash, 8 MB PSRAM (board-inventory.md)
+# -----------------------------------------------------------------------------
+esp32:
+  # "esp-wrover-kit" is Espressif's WROVER-based board entry (variant esp32).
+  # Under ESP-IDF the board name is informational only; flash_size below is
+  # what actually sets the partition layout / CONFIG_ESPTOOLPY_FLASHSIZE.
+  board: esp-wrover-kit
+  flash_size: 16MB
+  cpu_frequency: 240MHz          # audio decoding headroom
+  framework:
+    type: esp-idf                # required by i2s_audio speaker + speaker media_player
+    advanced:
+      include_builtin_idf_components: [fatfs, wear_levelling]   # ESPHome drops these by default; needed for the SD card
+    sdkconfig_options:
+      CONFIG_FATFS_LFN_NONE: n        # ESPHome defaults to no long-file-name support; must be switched off explicitly
+      CONFIG_FATFS_LFN_HEAP: y        # the stock tracks have long file names
+      CONFIG_FATFS_MAX_LFN: "255"
+      CONFIG_VFS_SUPPORT_DIR: y                      # mkdir/rename/unlink/stat for Card Sync (ESPHome turns it off)
+      CONFIG_FREERTOS_USE_TRACE_FACILITY: y          # per-task CPU accounting (stutter diagnosis, docs/ISSUES.md #21)
+      CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS: y
+
+psram:
+  mode: quad                     # WROVER-E = quad-SPI ESP-PSRAM64H
+  speed: 40MHz                   # conservative; 80MHz also valid on ESP32
+
+# -----------------------------------------------------------------------------
+# Connectivity / core services
+# -----------------------------------------------------------------------------
+wifi:
+  power_save_mode: none          # avoids audio stream stutter
+  ap:
+    ssid: "Hatch-Rest Fallback"
+
+captive_portal:
+
+api:
+  # Never reboot just because Home Assistant is away: a reboot stops the white noise.
+  reboot_timeout: 0s
+
+ota:
+  - id: ota_esphome
+    platform: esphome
+    # Show update progress on the clock: "P  0" .. "P 99", "donE" at the end, "Err" on failure.
+    on_begin:
+      - lambda: |-
+          const uint8_t fr[6] = {0x08, 0x73, 0x00, 0x00, 0x3F, 0x00};
+          id(clock_uart).write_array(fr, 6); id(clock_uart).flush();
+    on_progress:
+      - lambda: |-
+          static const uint8_t F[10] = {0x3F,0x06,0x5B,0x4F,0x66,0x6D,0x7D,0x07,0x7F,0x6F};
+          static int last = -1; int p = (int) x; if (p > 99) p = 99; if (p == last) return; last = p;
+          const uint8_t fr[6] = {0x08, 0x73, 0x00, (uint8_t) (p >= 10 ? F[p / 10] : 0x00), F[p % 10], 0x00};
+          id(clock_uart).write_array(fr, 6); id(clock_uart).flush();
+    on_end:
+      - lambda: |-
+          const uint8_t fr[6] = {0x08, 0x5E, 0x5C, 0x54, 0x79, 0x00};   // "donE"
+          id(clock_uart).write_array(fr, 6); id(clock_uart).flush();
+    on_error:
+      - lambda: |-
+          const uint8_t fr[6] = {0x08, 0x79, 0x50, 0x50, 0x00, 0x00};   // "Err"
+          id(clock_uart).write_array(fr, 6); id(clock_uart).flush();
+
+logger:
+  # UART0 = GPIO1 TX / GPIO3 RX, 115200 (gpio-map.md: stock console, same pins
+  # used for the serial flash in flashing-procedure.md).
+  level: DEBUG
+  # 10-06 15:00 task-watchdog reset: a Card Sync connect-error burst blocked in uart_write_bytes on the serial
+  # console and stalled the main loop. Nothing reads the serial port in the nursery; logs go over the API.
+  # For bench work, set baud_rate back to 115200.
+  baud_rate: 0
+
+button:
+  - platform: restart
+    name: Restart
+  # Copy the Playtime library from HA onto the card (/Playtime/ only; pauses while audio plays).
+  - platform: template
+    name: Card Sync
+    icon: mdi:sd
+    on_press:
+      - lambda: 'hatch_card::start("${ha_url}/local/hatch/card");'
+  - platform: template
+    name: Card Sync Stop
+    icon: mdi:stop
+    entity_category: config
+    on_press:
+      - lambda: 'hatch_card::stop();'
+
+# -----------------------------------------------------------------------------
+# I2C
+# -----------------------------------------------------------------------------
+i2c:
+  # Bus 0: AW9110B expander @0x58 + DA213 accelerometer (gpio-map.md).
+  # GPIO0 is also the boot-strap pin: fine as SDA at run time (idle-high),
+  # but it must not be held low at power-up except to enter download mode.
+  # Stock deliberately drives it high before rebooting. The scan below will
+  # show 0x58 (expander) and the DA213 if the bus is healthy.
+  - id: i2c_bus0
+    sda: GPIO0
+    scl: GPIO22
+    frequency: 400kHz
+    scan: true
+  # NOTE: the plain Rest has NO I2C bus 1. On this unit GPIO13/23/32 are a
+  # low-speed LEDC group (171 Hz, function unconfirmed); an I2C bus on 13/23 and
+  # the 0x01/0x4C devices exist only on the Rest+ (hardware-details.md).
+  # Do NOT add an i2c bus on GPIO13/23 on a Rest.
+
+globals:
+  # Shadow copy of AW9110B OUTPUT_P1 (reg 0x03), bits 0-3 = OUT0..OUT3.
+  - id: aw_out_p1
+    type: uint8_t
+    restore_value: no
+    initial_value: "0"
+  # Audio Reactive effect is (or was last seen) running; used to reset the driver's modulation when it stops.
+  - id: reactive_on
+    type: bool
+    restore_value: no
+    initial_value: "false"
+  # Beat effect hits (count + time of the last one), read by the display animations.
+  - id: beat_hits
+    type: uint32_t
+    restore_value: no
+    initial_value: "0"
+  - id: beat_last_ms
+    type: uint32_t
+    restore_value: no
+    initial_value: "0"
+  # The Card Play request the Card Ack sensor last answered "playing" for (path relative to /Playtime, request tag),
+  # so its end can be reported as done/stopped/error with the same tag.
+  - id: ack_path
+    type: std::string
+    restore_value: no
+  - id: ack_tag
+    type: std::string
+    restore_value: no
+  - id: ack_open
+    type: bool
+    restore_value: no
+    initial_value: "false"
+  - id: ack_closed_ms      # when card_ack_close last published; the next Card Ack waits out the API batch (#42)
+    type: uint32_t
+    restore_value: no
+    initial_value: "0"
+
+# -----------------------------------------------------------------------------
+# Outputs
+# -----------------------------------------------------------------------------
+output:
+  # --- LEDs: 4x LEDC PWM, 12-bit @ ~19.5 kHz (gpio-map.md LED_task_main) ---
+  # Colour->pin order is medium confidence (R=5, G=18, B=19, W=4); if colours
+  # come out swapped, permute the pins here.
+  - platform: ledc
+    id: pwm_red
+    pin: GPIO5                   # LEDC ch0 - red   (gpio-map.md)
+    frequency: 19531Hz           # -> 12-bit resolution, matches stock 19.5 kHz
+    max_power: 49.97%            # stock scale: duty = v>>5, max 2047 of 4096. Never raise.
+  - platform: ledc
+    id: pwm_green
+    pin: GPIO18                  # LEDC ch1 - green (gpio-map.md)
+    frequency: 19531Hz
+    max_power: 37.47%            # stock scale: duty = v*3>>7, max 1535 of 4096. Never raise.
+  - platform: ledc
+    id: pwm_blue
+    pin: GPIO19                  # LEDC ch2 - blue  (gpio-map.md)
+    frequency: 19531Hz
+    max_power: 24.97%            # stock scale: duty = v>>6, max 1023 of 4096. Never raise.
+  - platform: ledc
+    id: pwm_white
+    pin: GPIO4                   # LEDC ch3 - warm-white W1-W12 (gpio-map.md)
+    frequency: 19531Hz
+    max_power: 24.97%            # stock scale: duty = v>>6, max 1023 of 4096. Never raise.
+
+  # --- AW9110B OUT0: LED / boost-converter (U1) enable. Nothing lights
+  #     without it (gpio-map.md hal_enable_leds, med conf.).
+  #     OUT0 = LED enable (confirmed on the bench 2026-10-01; notes/hardware-details.md).
+  - platform: template
+    id: aw_out0_led_enable
+    type: binary
+    write_action:
+      - lambda: |-
+          if (state) id(aw_out_p1) |= 0x01; else id(aw_out_p1) &= (uint8_t) ~0x01;
+          const uint8_t buf[2] = {0x03, id(aw_out_p1)};
+          if (id(i2c_bus0)->write(0x58, buf, 2) != i2c::ERROR_OK)
+            ESP_LOGW("aw9110b", "OUT0 (LED enable) write failed");
+
+  # --- AW9110B OUT2: audio amp enable, active HIGH (audio-init.md, high conf.)
+  - platform: template
+    id: aw_out2_amp_enable
+    type: binary
+    write_action:
+      - lambda: |-
+          if (state) id(aw_out_p1) |= 0x04; else id(aw_out_p1) &= (uint8_t) ~0x04;
+          const uint8_t buf[2] = {0x03, id(aw_out_p1)};
+          if (id(i2c_bus0)->write(0x58, buf, 2) != i2c::ERROR_OK)
+            ESP_LOGW("aw9110b", "OUT2 (amp enable) write failed");
+
+  # --- AW9110B OUT1: SD card power, ACTIVE HIGH (hardware-details.md)
+  - platform: template
+    id: aw_out1_sd_power
+    type: binary
+    write_action:
+      - lambda: |-
+          if (state) id(aw_out_p1) |= 0x02; else id(aw_out_p1) &= (uint8_t) ~0x02;
+          const uint8_t buf[2] = {0x03, id(aw_out_p1)};
+          if (id(i2c_bus0)->write(0x58, buf, 2) != i2c::ERROR_OK)
+            ESP_LOGW("aw9110b", "OUT1 (SD power) write failed");
+
+switch:
+  # Clock display on/off (off = all segments blank; survives reboots). HA turns it off at night.
+  - platform: template
+    id: clock_display
+    name: Clock Display
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+  # Exposed so both enables can be poked from HA during bring-up.
+  - platform: output
+    id: led_power
+    name: LED Power Enable
+    output: aw_out0_led_enable
+    restore_mode: ALWAYS_ON      # keep the LED rail up; light on/off is done by PWM
+    entity_category: config
+  - platform: output
+    id: amp_enable
+    name: Amp Enable
+    output: aw_out2_amp_enable
+    restore_mode: ALWAYS_OFF     # driven automatically by the media_player below
+    entity_category: config
+
+# -----------------------------------------------------------------------------
+# Light: ONE RGBW light (8x RGB D1-D8 + 12x warm-white W1-W12), not addressable
+# -----------------------------------------------------------------------------
+light:
+  # Local driver (components/hatch_led): the stock firmware's brightness mapping - curve on intensity only,
+  # linear colour, per-channel floors - instead of ESPHome's gamma-2.8 rgbw light, which made 15 % look
+  # like stock's 1 % and distorted mixed colours. See notes/stock-led-mapping.md.
+  - platform: hatch_led
+    id: hatch_light
+    output_id: hatch_out
+    name: Light
+    red: pwm_red
+    green: pwm_green
+    blue: pwm_blue
+    white: pwm_white
+    curve: 2.0
+    gamma_correct: 1.0           # unused by this driver; kept neutral so nothing else re-curves the values
+    default_transition_length: 0.4s
+    restore_mode: RESTORE_DEFAULT_OFF
+    effects:
+      # The light dips with the audio that is playing (card loop or stream). The effect only scales the LED
+      # outputs through the driver; it never changes the light's own brightness or colour state, so
+      # brightness commands, the HA state and switching the effect off all behave normally.
+      - lambda:
+          name: Audio Reactive
+          update_interval: 20ms
+          lambda: |-
+            // Auto-gain start/floor are tuned for the alpha.3 levels (card stock gain, streams at half scale).
+            static float env = 0, env2 = 0, gain_ref = 0.025f;
+            if (initial_run) { env = 0.7f; env2 = 0.7f; }
+            // Night guard (ISSUES #12): with the clock display off (night) the light never moves with sound.
+            if (!id(clock_display).state) { id(reactive_on) = true; id(hatch_out).set_modulation(1.0f); return; }
+            // Theme: each card sound has its own colour (r, g, b; all zero = warm white). Streams keep the current colour.
+            struct Theme { const char *sound; float r, g, b; };
+            static const Theme THEMES[] = {
+              {"Water", 0.0f, 0.06f, 1.0f}, {"Ocean", 0.0f, 0.45f, 1.0f}, {"Rain", 0.15f, 0.3f, 1.0f}, {"Wind", 0.4f, 0.8f, 1.0f},
+              {"White Noise", 0, 0, 0}, {"Dryer", 0, 0, 0}, {"Crickets", 0.1f, 1.0f, 0.1f}, {"Birds", 0.5f, 1.0f, 0.1f},
+              {"Heartbeat", 1.0f, 0.35f, 0.6f}, {"Brahms", 0.5f, 0.25f, 1.0f}, {"Twinkle", 0.7f, 0.7f, 1.0f}, {"Rock-a-bye", 1.0f, 0.3f, 0.55f}};
+            // Nursery colour rule: pinks with a clear blue part, lavender, blues, greens; never red or orange.
+            static std::string themed;
+            std::string sound = id(sd_sound).current_option().c_str();
+            if (initial_run || sound != themed) {
+              themed = sound;
+              for (const auto &t : THEMES) {
+                if (sound != t.sound) continue;
+                auto c = id(hatch_light).make_call();
+                if (t.r == 0 && t.g == 0 && t.b == 0) { c.set_color_mode(light::ColorMode::WHITE); c.set_white(1.0f); }
+                else { c.set_color_mode(light::ColorMode::RGB); c.set_rgb(t.r, t.g, t.b); }
+                c.set_transition_length(1500); c.set_publish(true); c.set_save(false); c.perform();
+              }
+            }
+            float lvl = hatch_level::current();
+            if (lvl > gain_ref) gain_ref += (lvl - gain_ref) * 0.05f; else gain_ref += (0.005f - gain_ref) * 0.0003f;   // slow auto-gain
+            float x = gain_ref > 0.002f ? lvl / gain_ref : 0;
+            if (x > 1.0f) x = 1.0f;
+            // Smoothing 0 = snappy ... 100 = very slow swell (time constant ~0.05 s ... 3 s); Depth = how far the
+            // light dips below the set level. Two cascaded low-pass stages: no kinks, no sudden steps.
+            float sm = id(reactive_smoothing).state / 100.0f, depth = id(reactive_depth).state / 100.0f;
+            float tau = 0.05f + 2.95f * sm * sm;
+            float a_up = 0.02f / (tau * 0.5f), a_down = 0.02f / tau;
+            if (a_up > 1.0f) a_up = 1.0f;
+            if (a_down > 1.0f) a_down = 1.0f;
+            env += (x - env) * (x > env ? a_up : a_down);
+            env2 += (env - env2) * (env > env2 ? a_up : a_down);
+            float m = 1.0f - depth + depth * env2;
+            id(reactive_on) = true;
+            id(hatch_out).set_modulation(m * m);          // squared: the driver's output is linear light, eyes are not
+      # Flashes on beats for songs: the light rests at a dimmed base and jumps to its set level on each hit, then
+      # decays. Hits come from the 3-band onset detector in the level tap (hatch_sd.h, validated offline against the
+      # songs), timed to when the audio reaches the amplifier. Colour is never touched: whatever is set stays.
+      # Base level = Reactive Depth (shared), threshold = Beat Sensitivity, fall time = Beat Decay.
+      - lambda:
+          name: Beat
+          update_interval: 16ms
+          lambda: |-
+            static float env = 0; static uint32_t seen = 0, last_t = 0;
+            if (initial_run) { env = 1.0f; last_t = millis(); seen = hatch_level::hits; }
+            if (!id(clock_display).state) { id(reactive_on) = true; id(hatch_out).set_modulation(1.0f); return; }   // night guard
+            hatch_level::sens = id(beat_sensitivity).state / 100.0f;
+            hatch_level::current();
+            uint32_t now = millis(); float dt = (now - last_t) / 1000.0f; last_t = now;
+            if (dt <= 0 || dt > 0.2f) dt = 0.016f;
+            if (hatch_level::hits != seen) {
+              seen = hatch_level::hits;
+              float strength = 0.6f + 0.4f * fminf(1.0f, fmaxf(0.0f, hatch_level::hit_strength - 1.0f));   // harder hits flash brighter
+              if (strength > env) env = strength;
+              id(beat_hits)++; id(beat_last_ms) = now;
+            }
+            float tau_d = id(beat_decay).state / 1000.0f;
+            env *= expf(-dt / (tau_d > 0.02f ? tau_d : 0.02f));
+            float depth = id(reactive_depth).state / 100.0f;
+            float m = 1.0f - depth + depth * env;
+            id(reactive_on) = true;
+            id(hatch_out).set_modulation(m * m);
+    on_state:
+      - lambda: |-
+          // On-screen feedback: on/off, brightness, colour, effect (whoever changed it: buttons, gestures, HA).
+          static bool init = false, lon = false, lwhite = false; static float lb = 0, lr = 0, lg = 0, lbl = 0; static std::string lfx;
+          auto &v = id(hatch_light).remote_values;
+          bool on = v.is_on(), white = v.get_color_mode() == light::ColorMode::WHITE;
+          float b = v.get_brightness(), r = v.get_red(), g = v.get_green(), bl = v.get_blue();
+          std::string fx = id(hatch_light).get_effect_name().c_str();
+          if (init) {
+            if (on != lon) hatch_osd::show(on ? "ON" : "OFF");
+            else if (on && fx != lfx && fx != "None") hatch_osd::show(fx == "Beat" ? "BEAT" : fx == "Audio Reactive" ? "FLOW" : fx.substr(0, 4));
+            else if (on && fabsf(b - lb) > 0.005f) hatch_osd::show(hatch_osd::pct('b', b));
+            else if (on && (white != lwhite || fabsf(r - lr) + fabsf(g - lg) + fabsf(bl - lbl) > 0.05f)) hatch_osd::show(hatch_osd::colour_name(r, g, bl, white));
+          }
+          init = true; lon = on; lwhite = white; lb = b; lr = r; lg = g; lbl = bl; lfx = fx;
+    on_turn_on:
+      # Belt and braces: make sure the boost rail is on whenever the light is.
+      - switch.turn_on: led_power
+
+# -----------------------------------------------------------------------------
+# Audio: I2S port -> NS4188 (I2S-input mono class-D amp), enable on AW9110B OUT2
+# -----------------------------------------------------------------------------
+i2s_audio:
+  - id: i2s_out
+    i2s_lrclk_pin: GPIO25        # WS / LRCK   (audio-init.md: ws=25)
+    i2s_bclk_pin: GPIO26         # BCLK        (audio-init.md: bclk=26; on the 2x6 header)
+    # no MCLK (mclk_io = -1 in stock), no DIN
+
+speaker:
+  - platform: i2s_audio
+    id: i2s_speaker
+    i2s_audio_id: i2s_out
+    i2s_dout_pin: GPIO21         # DOUT        (audio-init.md: dout=21)
+    dac_type: external
+    # CRITICAL: stock uses bit_shift=0 = MSB / left-justified framing, NOT
+    # Philips. In ESPHome 2026.7 the option value is `stand_msb`, which maps to
+    # I2S_STD_MSB_SLOT_DEFAULT_CONFIG (verified in
+    # i2s_audio/speaker/__init__.py + i2s_audio_speaker_standard.cpp).
+    # The default `stand_i2s` (Philips) would be wrong here.
+    i2s_comm_fmt: stand_msb
+    bits_per_sample: 16bit
+    sample_rate: 48000           # default only; the driver follows each stream's rate
+    # 44.1 kHz streams play at exactly half speed on this unit (measured 2026-10-01), with or without
+    # the APLL; 32k and 48k are correct. Keep everything at 32k/48k until that is understood.
+    # use_apll: true   # tried 2026-10-01: did not fix 44.1k and made audio scratchy -> off
+    # `mono` = one channel, sent into BOTH slots, so it works whichever L/R
+    # slot the amp is strapped to. Stock renders mono with slot_mask=RIGHT.
+    channel: mono
+    buffer_duration: 3000ms   # 500 ms stuttered at stream start; 3 s (PSRAM) rides out decoder/network hiccups.
+                              # The light no longer assumes this value: it follows the DAC (hatch_level::attach).
+    # timeout: never             # keep BCLK/WS running between tracks (closer to
+                                 # stock, which never stops I2S) if you hear pops
+
+media_player:
+  - platform: speaker
+    id: hatch_player
+    name: Speaker
+    # Single pipeline: with only an announcement_pipeline, the speaker
+    # media_player routes ALL playback (media + TTS) through it. The two
+    # pipelines cannot share one speaker; adding a `mixer` speaker (see the
+    # stretch section) enables true media + announcement ducking.
+    # 10-06: the bedroom spot gets -66..-77 dBm and streams stuttered when throughput dipped. 2.5 MB of
+    # compressed audio in PSRAM = ~30 s of a 48k FLAC song, ~95 s of a 32k story (default 1 MB).
+    buffer_size: 2500000
+    announcement_pipeline:
+      speaker: i2s_speaker
+      format: FLAC               # HA transcodes to this via its ffmpeg proxy
+      sample_rate: 48000         # 48k measured correct
+      num_channels: 1
+    volume_initial: 40%
+    on_state:
+      - lambda: |-
+          static float last_v = -1;
+          float v = id(hatch_player).volume;
+          if (last_v >= 0 && fabsf(v - last_v) > 0.004f) hatch_osd::show(hatch_osd::pct('U', v));
+          last_v = v;
+    # --- Amp enable sequencing (audio-init.md sec.4): OUT2 high before
+    #     rendering, low ~3 s after playback stops (stock one-shot timer).
+    on_announcement:
+      - lambda: 'hatch_sd::player.stop(id(i2s_speaker));'   # a stream owns the speaker now: no fade, stop at once
+      - lambda: 'hatch_level::reset();'   # a new stream starts with an empty speaker buffer (light sync)
+      - select.set: { id: sd_sound, option: "Off" }
+      - script.stop: amp_off_delayed
+      - switch.turn_on: amp_enable
+    on_play:
+      - lambda: 'hatch_sd::player.stop(id(i2s_speaker));'
+      - lambda: 'hatch_level::reset();'   # a new stream starts with an empty speaker buffer (light sync)
+      - select.set: { id: sd_sound, option: "Off" }
+      - script.stop: amp_off_delayed
+      - switch.turn_on: amp_enable
+    # on_idle/on_pause also fire on every state publish (e.g. a volume change) while the
+    # player sits idle, so they must not touch the amp while the SD loop is using it.
+    on_pause:
+      - if:
+          condition:
+            lambda: 'return !hatch_sd::player.playing;'
+          then:
+            - script.execute: amp_off_delayed
+    on_idle:
+      - if:
+          condition:
+            lambda: 'return !hatch_sd::player.playing;'
+          then:
+            - script.execute: amp_off_delayed
+
+event:
+  - platform: template
+    id: gesture
+    name: Gesture
+    icon: mdi:gesture-tap
+    event_types: [tap, double_tap, triple_tap, hold, toot]
+
+script:
+  # Touch-ring gestures (see the touch_ring binary_sensor).
+  - id: gesture_colour
+    then:
+      - lambda: |-
+          // Nursery palette: pinks, lavender, blues, greens, warm white. Never red-dominant (night rule).
+          struct C { float r, g, b; };
+          static const C PAL[] = {{1.0f, 0.3f, 0.55f}, {0.6f, 0.35f, 1.0f}, {0.0f, 0.25f, 1.0f}, {0.0f, 0.8f, 0.7f},
+                                  {0.3f, 1.0f, 0.4f}, {0, 0, 0}};
+          static int i = -1; i = (i + 1) % 6;
+          auto c = id(hatch_light).make_call();
+          c.set_state(true);
+          if (PAL[i].r == 0 && PAL[i].g == 0 && PAL[i].b == 0) { c.set_color_mode(light::ColorMode::WHITE); c.set_white(1.0f); }
+          else { c.set_color_mode(light::ColorMode::RGB); c.set_rgb(PAL[i].r, PAL[i].g, PAL[i].b); }
+          std::string fx = id(hatch_light).get_effect_name().c_str();
+          if (fx != "None" && !fx.empty()) c.set_effect(fx);
+          c.set_transition_length(400); c.perform();
+  - id: gesture_skip
+    then:
+      - lambda: |-
+          // Card sound looping: go to the next card sound. A stream is skipped by whoever plays the playlist
+          // (it listens to the Gesture event).
+          hatch_osd::show("SKIP", 900);
+          if (!hatch_sd::player.playing || hatch_sd::player.once) return;   // play-once: the show skips
+          const auto &opts = id(sd_sound).traits.get_options();
+          std::string cur = id(sd_sound).current_option().c_str();
+          size_t n = opts.size(), k = 0;
+          for (; k < n; k++) if (std::string(opts[k]) == cur) break;
+          for (size_t s = 1; s <= n; s++) {
+            std::string nx = opts[(k + s) % n];
+            if (nx != "Off") { auto call = id(sd_sound).make_call(); call.set_option(nx); call.perform(); break; }
+          }
+  - id: gesture_pause
+    then:
+      - lambda: |-
+          static std::string paused_sound;
+          if (id(hatch_player).state != media_player::MEDIA_PLAYER_STATE_IDLE) {
+            hatch_osd::show("PAUS");
+            auto call = id(hatch_player).make_call();
+            call.set_command(media_player::MEDIA_PLAYER_COMMAND_STOP); call.set_announcement(true); call.perform();
+          } else if (hatch_sd::player.playing) {
+            hatch_osd::show("PAUS");
+            if (hatch_sd::player.once) { hatch_sd::player.fade_out(); return; }   // play-once: the show resumes it
+            paused_sound = id(sd_sound).current_option().c_str();
+            auto call = id(sd_sound).make_call(); call.set_option("Off"); call.perform();
+          } else if (!paused_sound.empty()) {
+            hatch_osd::show("PLAY");
+            auto call = id(sd_sound).make_call(); call.set_option(paused_sound); call.perform(); paused_sound.clear();
+          }
+  - id: card_play_script
+    mode: restart
+    parameters:
+      req: string
+    then:
+      # Request: "<path>[@seconds][#tag]" or "STOP[#tag]". The optional tag (any short string without '#') comes
+      # back on the Card Ack sensor, so a caller can tell its own answer from a resume or another caller's play.
+      - if:
+          condition:
+            lambda: 'return req == "STOP" || req.empty() || req.rfind("STOP#", 0) == 0;'
+          then:
+            - lambda: |-
+                if (hatch_sd::player.playing && hatch_sd::player.once) hatch_sd::player.stop(id(i2s_speaker));
+                id(card_ack_close).execute();
+            # The API sends one state per entity per 100 ms batch (#42): if an item was just closed, let its
+            # "stopped:" ack leave before this request's own answer replaces it.
+            - wait_until:
+                condition:
+                  lambda: 'return millis() - id(ack_closed_ms) > 120;'
+                timeout: 200ms
+            - lambda: |-
+                size_t h = req.rfind('#');
+                if (h != std::string::npos) id(card_ack).publish_state("stopped:STOP#" + req.substr(h + 1));
+                id(amp_off_delayed).execute();
+          else:
+            # A stream owns the speaker: stop it and wait for the pipeline to let go first.
+            - if:
+                condition:
+                  lambda: 'return id(hatch_player).state != media_player::MEDIA_PLAYER_STATE_IDLE;'
+                then:
+                  - media_player.stop:
+                      id: hatch_player
+                      announcement: true
+                  - wait_until:
+                      condition:
+                        media_player.is_idle: hatch_player
+                      timeout: 3s
+                  - delay: 200ms
+            # Stop whatever the card plays now and let the I2S driver release the bus before starting the next file.
+            # (Starting while it was still stopping logged "Parent bus is busy" and started ~1 s late.)
+            - lambda: |-
+                if (hatch_sd::player.playing) hatch_sd::player.stop(id(i2s_speaker));
+                if (id(sd_sound).current_option() != "Off") { auto c = id(sd_sound).make_call(); c.set_option("Off"); c.perform(); }
+            - wait_until:
+                condition:
+                  lambda: 'return id(i2s_speaker).is_stopped();'
+                timeout: 1500ms
+            - lambda: 'id(card_ack_close).execute();'          # the previous item ended (stopped) before this one
+            - wait_until:                                       # and its ack has left the API batch (#42, see STOP above)
+                condition:
+                  lambda: 'return millis() - id(ack_closed_ms) > 120;'
+                timeout: 200ms
+            - lambda: |-
+                std::string r = req, tag; float off = 0;
+                size_t h = r.rfind('#');
+                if (h != std::string::npos) { tag = r.substr(h + 1); r = r.substr(0, h); }
+                size_t at = r.rfind('@');
+                if (at != std::string::npos) { off = atof(r.c_str() + at + 1); r = r.substr(0, at); }
+                std::string sfx = tag.empty() ? "" : "#" + tag;
+                if (r.find("..") != std::string::npos || r.empty() || r[0] == '/') { id(card_ack).publish_state("error:bad-request:" + r + sfx); return; }
+                id(amp_off_delayed).stop(); id(amp_enable).turn_on();
+                if (id(sd_sound).current_option() != "Off") { auto c = id(sd_sound).make_call(); c.set_option("Off"); c.perform(); }
+                if (!hatch_sd::player.play_once(id(i2s_speaker), std::string("/sdcard/Playtime/") + r, off)) {
+                  id(card_ack).publish_state(std::string("error:") + (hatch_sd::player.error ? hatch_sd::player.error : "failed") + ":" + r + sfx);
+                  id(amp_off_delayed).execute(); return;
+                }
+                id(ack_path) = r; id(ack_tag) = tag; id(ack_open) = true;
+                id(card_ack).publish_state("playing:" + r + sfx);
+  # Report how the acknowledged play-once item ended, once: done (ran to its end), error:read (card read failed) or
+  # stopped (STOP, a new Card Play, the Sound select, a stream or a toot took over).
+  - id: card_ack_close
+    then:
+      - lambda: |-
+          if (!id(ack_open)) return;
+          id(ack_open) = false;
+          std::string sfx = id(ack_tag).empty() ? "" : "#" + id(ack_tag);
+          const char *how = hatch_sd::player.finished ? "done:" : hatch_sd::player.read_error ? "error:read:" : "stopped:";
+          id(card_ack).publish_state(how + id(ack_path) + sfx);
+          id(ack_closed_ms) = millis();
+  - id: sd_takeover
+    mode: restart
+    parameters:
+      opt: string
+    then:
+      # A stream owns the speaker: stop it and wait for the pipeline to let go before the card takes over.
+      - if:
+          condition:
+            lambda: 'return opt != "Off" && id(hatch_player).state != media_player::MEDIA_PLAYER_STATE_IDLE;'
+          then:
+            - media_player.stop:
+                id: hatch_player
+                announcement: true
+            - wait_until:
+                condition:
+                  media_player.is_idle: hatch_player
+                timeout: 3s
+            - delay: 200ms
+      # Let the I2S driver finish stopping before a loop starts (a loop already playing switches by itself).
+      - wait_until:
+          condition:
+            lambda: 'return opt == "Off" || hatch_sd::player.playing || id(i2s_speaker).is_stopped();'
+          timeout: 1500ms
+      - lambda: |-
+          static const std::map<std::string, std::string> FILES = {
+            {"Water", "002_waterstreamsmallclose16.wav"}, {"White Noise", "003_pinknoise16.wav"},
+            {"Ocean", "005_oceanwaves16.wav"}, {"Rain", "007_rain16.wav"}, {"Wind", "006_wind16.wav"},
+            {"Crickets", "010_crickets16.wav"}, {"Heartbeat", "001_heartbeat.wav"}, {"Dryer", "004_dryerclothes16.wav"},
+            {"Birds", "009_birdschorus16.wav"}, {"Brahms", "011_brahms16.wav"}, {"Twinkle", "013_twinkle16.wav"},
+            {"Rock-a-bye", "014_rockabye16.wav"}};
+          auto it = FILES.find(opt);
+          if (it == FILES.end()) {                      // "Off": fade out; the 10 ms interval switches the amp off afterwards
+            hatch_sd::player.fade_out();
+            id(amp_off_delayed).execute();
+            return;
+          }
+          std::string path = "/sdcard/Rest_Sounds/WAV/" + it->second;
+          id(amp_off_delayed).stop();
+          id(amp_enable).turn_on();
+          if (!hatch_sd::player.request(id(i2s_speaker), path)) {
+            // No card / file missing: be truthful so HA can fall back to streaming.
+            id(sd_sound).publish_state("Off");
+          }
+  - id: amp_off_delayed
+    mode: restart                # re-triggering restarts the 3 s countdown
+    then:
+      - delay: 3s
+      - if:
+          condition:
+            # Only drop the amp when NOTHING is using the speaker: not the SD loop, and not a
+            # media_player stream (a story/song/TTS). The stream path sets the Sound select to Off,
+            # which runs this script, so checking the SD player alone silenced a playing stream.
+            lambda: |-
+              return !hatch_sd::player.playing &&
+                     id(hatch_player).state == media_player::MEDIA_PLAYER_STATE_IDLE;
+          then:
+            - switch.turn_off: amp_enable
+
+external_components:
+  - source: ${components_source}
+    components: [speaker, hatch_led, hatch_rest]
+
+# Board support (components/hatch_rest/): SD-card loop player, Card Sync, on-screen overlays, display art.
+hatch_rest:
+# Pin notes for hardware this config does not drive (status indicator LEDs, Rest+ gauge, GPIO36 button,
+# two-pipeline audio) are in notes/gpio-map.md, notes/ls-ledc-group.md and docs/hardware.md.
+
+# ===== ACTIVE: buttons, touch, clock (added on the bench 2026-10-01) ============
+# Buttons: AW9110B inputs OUT4-8 (P0 bits 0-4, active-low), polled like stock (stock: 30 ms).
+# Neutral names until the physical mapping is confirmed by pressing each one.
+binary_sensor:
+  - platform: template
+    id: btn_out4
+    name: Volume Up Button            # AW9110B OUT4 (confirmed on hardware)
+    on_press:
+      - media_player.volume_up: hatch_player
+  - platform: template
+    id: btn_out5
+    name: Brightness Up Button        # AW9110B OUT5 (confirmed)
+    on_press:
+      - light.dim_relative:
+          id: hatch_light
+          relative_brightness: 10%
+          transition_length: 0.2s
+  - platform: template
+    id: btn_out6
+    name: Nightlight Button           # AW9110B OUT6 (confirmed): warm white at a low level, toggle
+    on_press:
+      - if:
+          condition:
+            light.is_on: hatch_light
+          then:
+            - light.turn_off: hatch_light
+          else:
+            - light.turn_on:
+                id: hatch_light
+                color_mode: WHITE
+                white: 100%
+                brightness: 30%
+  - platform: template
+    id: btn_out7
+    name: Volume Down Button          # AW9110B OUT7 (confirmed)
+    on_press:
+      - media_player.volume_down: hatch_player
+  - platform: template
+    id: btn_out8
+    name: Brightness Down Button      # AW9110B OUT8 (confirmed)
+    on_press:
+      # Below ~5 % switch off cleanly (float steps otherwise leave the light "on" at ~0 %).
+      - if:
+          condition:
+            lambda: 'return id(hatch_light).remote_values.get_brightness() < 0.15f;'
+          then:
+            - light.turn_off: hatch_light
+          else:
+            - light.dim_relative:
+                id: hatch_light
+                relative_brightness: -10%
+                transition_length: 0.2s
+  - platform: template
+    id: sd_playing
+    name: SD Sound Playing            # true while a track is looping from the SD card (the media_player stays idle then)
+    lambda: |-
+      return hatch_sd::player.playing;
+  - platform: gpio
+    id: btn_connect
+    name: Connect Button            # "two arrows" button, GPIO36, active-low, input-only pin
+    pin:
+      number: GPIO36
+      mode: input
+      inverted: true
+    # Toot button (daytime only: Clock Display on). Plays a random toot when the speaker is free; a playlist
+    # player also gets the "toot" Gesture event and slots the toot in itself.
+    on_press:
+      - if:
+          condition:
+            switch.is_on: clock_display
+          then:
+            - lambda: 'hatch_osd::show("TOOT", 900);'
+            - event.trigger: { id: gesture, event_type: toot }
+            - if:
+                condition:
+                  lambda: 'return id(hatch_player).state == media_player::MEDIA_PLAYER_STATE_IDLE && !hatch_sd::player.playing;'
+                then:
+                  - media_player.play_media:
+                      id: hatch_player
+                      announcement: true
+                      media_url: !lambda |-
+                        static const char *T[] = {"toot_short", "toot_pffff", "toot_squeak", "toot_rumble", "toot_long"};
+                        return std::string("${ha_url}/local/hatch/sfx/") + T[esp_random() % 5] + ".flac";
+  - platform: gpio
+    id: touch_ring
+    name: Touch Ring                # SGL8022K output, active-high, stock uses pull-down (needs OUT9 high)
+    filters:
+      - delayed_on: 30ms
+    # Gestures on the touch ring (docs/gestures.md):
+    #   tap        = light on/off            double tap = skip to next track
+    #   triple tap = next colour              hold 1 s   = pause / resume
+    # At night (Clock Display off) only tap works, so nobody can skip or stop the night sound by accident.
+    # Every gesture is also published on the "Gesture" event, so a playlist player (HA / laptop) can react.
+    on_multi_click:
+      - timing:
+          - ON for at most 450ms
+          - OFF for at most 350ms
+          - ON for at most 450ms
+          - OFF for at most 350ms
+          - ON for at most 450ms
+          - OFF for at least 350ms
+        then:
+          - if:
+              condition:
+                switch.is_on: clock_display   # daytime only: at night the ring just toggles the light
+              then:
+                - script.execute: { id: gesture_colour }
+                - event.trigger: { id: gesture, event_type: triple_tap }
+      - timing:
+          - ON for at most 450ms
+          - OFF for at most 350ms
+          - ON for at most 450ms
+          - OFF for at least 350ms
+        then:
+          - if:
+              condition:
+                switch.is_on: clock_display   # daytime only: at night the ring just toggles the light
+              then:
+                - script.execute: { id: gesture_skip }
+                - event.trigger: { id: gesture, event_type: double_tap }
+      - timing:
+          - ON for at least 1s
+        then:
+          - if:
+              condition:
+                switch.is_on: clock_display   # daytime only: at night the ring just toggles the light
+              then:
+                - script.execute: { id: gesture_pause }
+                - event.trigger: { id: gesture, event_type: hold }
+      - timing:
+          - ON for at most 450ms
+          - OFF for at least 350ms
+        then:
+          - light.toggle: hatch_light
+          - event.trigger: { id: gesture, event_type: tap }
+    pin:
+      number: GPIO33
+      mode:
+        input: true
+        pulldown: true
+
+# Clock: TM1652 on UART1 TX GPIO27, 19200 8O1 (notes/tm1652-display.md).
+uart:
+  - id: clock_uart
+    tx_pin: GPIO27
+    baud_rate: 19200
+    data_bits: 8
+    parity: ODD
+    stop_bits: 1
+
+time:
+  - platform: sntp
+    id: sntp_time
+    timezone: ${timezone}
+
+interval:
+  - interval: 10ms
+    then:
+      - lambda: |-
+          static bool was_playing = false;
+          hatch_sd::player.pump(id(i2s_speaker));
+          if (was_playing && !hatch_sd::player.playing) id(amp_off_delayed).execute();   // loop ended (fade-out or error)
+          was_playing = hatch_sd::player.playing;
+          if (id(ack_open) && !(hatch_sd::player.playing && hatch_sd::player.once)) id(card_ack_close).execute();
+          // The player stops itself on a read error (card pulled, bad sector): make the select and the amp follow.
+          if (!hatch_sd::player.playing && id(sd_sound).current_option() != "Off" && !id(sd_takeover).is_running()) {
+            id(sd_sound).make_call().set_option("Off").perform();
+          }
+  - interval: 50ms
+    then:
+      - lambda: |-
+          uint8_t reg = 0x00, p0 = 0xFF;
+          if (id(i2c_bus0)->write_readv(0x58, &reg, 1, &p0, 1) != i2c::ERROR_OK) return;
+          id(btn_out4).publish_state(!(p0 & 0x01));
+          id(btn_out5).publish_state(!(p0 & 0x02));
+          id(btn_out6).publish_state(!(p0 & 0x04));
+          id(btn_out7).publish_state(!(p0 & 0x08));
+          id(btn_out8).publish_state(!(p0 & 0x10));
+  - interval: 1s
+    then:
+      - lambda: |-
+          // Audio Reactive / Beat stopped (effect changed or light turned off): give the light its full set level back.
+          std::string fx = id(hatch_light).get_effect_name().c_str();
+          if (id(reactive_on) && fx != "Audio Reactive" && fx != "Beat") {
+            id(reactive_on) = false; id(hatch_out).set_modulation(1.0f);
+          }
+          // TM1652 frames: 0x08 + 4 seven-segment bytes + GRID5 (bit0 = colon); 0x18 + brightness byte.
+          static const uint8_t F[10] = {0x3F,0x06,0x5B,0x4F,0x66,0x6D,0x7D,0x07,0x7F,0x6F};
+          static uint8_t last[6] = {0}; static uint32_t n = 0;
+          if (n == 0) {                       // first run: set brightness (mid table value), like stock's 0x18 frame
+            const uint8_t br[2] = {0x18, 0xAE};
+            id(clock_uart).write_array(br, 2); id(clock_uart).flush(); delay(10);
+          }
+          uint8_t fr[6] = {0x08, 0x40, 0x40, 0x40, 0x40, 0x00};   // "----" until the time is valid (stock does the same)
+          auto t = id(sntp_time).now();
+          if (t.is_valid()) {
+            int h = t.hour % 12; if (h == 0) h = 12;
+            fr[1] = h >= 10 ? F[h / 10] : 0x00;                    // blank leading zero, like stock
+            fr[2] = F[h % 10]; fr[3] = F[t.minute / 10]; fr[4] = F[t.minute % 10];
+            fr[5] = 0x01;                                          // colon on
+          }
+          if (!id(clock_display).state) { fr[1] = fr[2] = fr[3] = fr[4] = fr[5] = 0x00; }   // display off
+          else if (id(display_mode).current_option() != "Clock" || hatch_osd::active()) { last[0] = 0; n++; return; }   // an animation or the OSD owns it
+          if (memcmp(fr, last, 6) != 0 || (n % 10) == 0) {         // send on change, refresh every 10 s
+            id(clock_uart).write_array(fr, 6); id(clock_uart).flush(); memcpy(last, fr, 6);
+          }
+          n++;
+  # Display animations (Display select). Bunny: one digit with both upper verticals + the lower loop
+  # (b c d e f g = 0x7E) reads as two ears over a round head. It hops one digit per Beat hit (Beat effect
+  # running), or on its own every 0.7 s when no beats come in. Hop = crouch (ears down, 0x5C) -> in the air
+  # on the next digit (head only, upper loop 0x63) -> land (0x7E). Bounces between the ends; colon blinks on hits.
+  - interval: 30ms
+    then:
+      - lambda: |-
+          // On-screen feedback (volume, colour, sound name, gestures, ...) takes the display for a moment.
+          { static uint8_t last_o[6] = {0}; uint8_t of[6];
+            if (id(clock_display).state && hatch_osd::frame(of)) {
+              if (memcmp(of, last_o, 6) != 0) { id(clock_uart).write_array(of, 6); id(clock_uart).flush(); memcpy(last_o, of, 6); }
+              return;
+            }
+            last_o[0] = 0; }
+          if (!id(clock_display).state || id(display_mode).current_option() == "Clock") return;
+          // Ticker: the Display Text scrolls right to left, one character every Ticker Speed ms, in the stock
+          // firmware's 7-segment ASCII font (notes/tm1652-display.md); 4 blanks between repeats.
+          if (id(display_mode).current_option() == "Ticker") {
+            static const uint8_t FONT[96] = {
+              0x00,0x86,0x22,0x7e,0x6d,0xd2,0x46,0x20,0x29,0x0b,0x21,0x70,0x10,0x40,0x80,0x52,
+              0x3f,0x06,0x5b,0x4f,0x66,0x6d,0x7d,0x07,0x7f,0x6f,0x09,0x0d,0x61,0x48,0x43,0xd3,
+              0x5f,0x77,0x7c,0x39,0x5e,0x79,0x71,0x3d,0x76,0x30,0x1e,0x75,0x38,0x15,0x37,0x3f,
+              0x73,0x6b,0x33,0x6d,0x78,0x3e,0x3e,0x2a,0x76,0x6e,0x5b,0x39,0x64,0x0f,0x23,0x08,
+              0x02,0x5f,0x7c,0x58,0x5e,0x7b,0x71,0x6f,0x74,0x10,0x0c,0x75,0x30,0x14,0x54,0x5c,
+              0x73,0x67,0x50,0x6d,0x78,0x1c,0x1c,0x14,0x76,0x6e,0x5b,0x46,0x30,0x70,0x01,0x00 };
+            static uint32_t t_step = 0, idx = 0, last_tx = 0; static std::string shown; static uint8_t last[6] = {0};
+            std::string txt = "    " + std::string(id(display_text).state.c_str());
+            if (txt != shown) { shown = txt; idx = 0; }
+            uint32_t now = millis();
+            if (now - t_step >= (uint32_t) id(ticker_speed).state) { t_step = now; idx = (idx + 1) % txt.size(); }
+            uint8_t fr[6] = {0x08, 0, 0, 0, 0, 0};
+            for (int k = 0; k < 4; k++) {
+              unsigned char ch = (unsigned char) txt[(idx + k) % txt.size()];
+              fr[1 + k] = (ch >= 32 && ch < 128) ? (FONT[ch - 32] & 0x7F) : 0x00;   // no DP (unverified)
+            }
+            if (memcmp(fr, last, 6) != 0 || now - last_tx > 5000) {
+              id(clock_uart).write_array(fr, 6); id(clock_uart).flush(); memcpy(last, fr, 6); last_tx = now;
+            }
+            return;
+          }
+          // Text: the first 4 characters of Display Text, centred and still (phonics letters/words: "B", "CAT").
+          // Custom: an animation sent as text in Display Art (generated by the local AI): frames separated by ';',
+          // each "DDDDDDDD[:]/ms" = 4 digit bytes in hex, ':' = colon on, then the frame time in ms (>= 60).
+          // A leading '!' means on-beat (one frame per Beat hit while beats come in).
+          static const uint8_t TXT_FONT[96] = {
+            0x00,0x86,0x22,0x7e,0x6d,0xd2,0x46,0x20,0x29,0x0b,0x21,0x70,0x10,0x40,0x80,0x52,
+            0x3f,0x06,0x5b,0x4f,0x66,0x6d,0x7d,0x07,0x7f,0x6f,0x09,0x0d,0x61,0x48,0x43,0xd3,
+            0x5f,0x77,0x7c,0x39,0x5e,0x79,0x71,0x3d,0x76,0x30,0x1e,0x75,0x38,0x15,0x37,0x3f,
+            0x73,0x6b,0x33,0x6d,0x78,0x3e,0x3e,0x2a,0x76,0x6e,0x5b,0x39,0x64,0x0f,0x23,0x08,
+            0x02,0x5f,0x7c,0x58,0x5e,0x7b,0x71,0x6f,0x74,0x10,0x0c,0x75,0x30,0x14,0x54,0x5c,
+            0x73,0x67,0x50,0x6d,0x78,0x1c,0x1c,0x14,0x76,0x6e,0x5b,0x46,0x30,0x70,0x01,0x00 };
+          static uint8_t last_x[6] = {0}; static uint32_t last_x_tx = 0;
+          auto send = [&](const uint8_t *fr) {
+            uint32_t now = millis();
+            if (memcmp(fr, last_x, 6) != 0 || now - last_x_tx > 5000) {
+              id(clock_uart).write_array(fr, 6); id(clock_uart).flush(); memcpy(last_x, fr, 6); last_x_tx = now;
+            }
+          };
+          if (id(display_mode).current_option() == "Text") {
+            std::string t = id(display_text).state.c_str(); if (t.size() > 4) t.resize(4);
+            int off = (4 - (int) t.size()) / 2;
+            uint8_t fr[6] = {0x08, 0, 0, 0, 0, 0};
+            for (size_t k = 0; k < t.size(); k++) { unsigned char ch = t[k]; fr[1 + off + k] = (ch >= 32 && ch < 128) ? (TXT_FONT[ch - 32] & 0x7F) : 0; }
+            send(fr); return;
+          }
+          // Talk: a face for jokes and stories. Eyes in digits 0 and 3 (blink every few seconds), a mouth across
+          // digits 1+2 that opens with the voice: closed "__", half "c=", wide "[]". Same auto-gain idea as Audio
+          // Reactive, so it follows the speech whatever the level.
+          if (id(display_mode).current_option() == "Talk") {
+            static float ref = 0.02f, sm = 0; static uint32_t blink_at = 0;
+            uint32_t now = millis();
+            float lvl = hatch_level::current();
+            if (lvl > ref) ref += (lvl - ref) * 0.1f; else ref += (0.004f - ref) * 0.002f;
+            float x = ref > 0.002f ? lvl / ref : 0;
+            sm += (x - sm) * (x > sm ? 0.6f : 0.25f);
+            if (now >= blink_at + 160) blink_at = now + 2500 + esp_random() % 3500;   // schedule the next blink
+            bool blink = now >= blink_at;
+            uint8_t eye = blink ? 0x40 : 0x63;
+            uint8_t m1 = 0x08, m2 = 0x08;                         // closed
+            if (sm > 0.55f) { m1 = 0x39; m2 = 0x0F; }              // wide "[ ]"
+            else if (sm > 0.22f) { m1 = 0x58; m2 = 0x4C; }         // half
+            uint8_t el = eye, er = eye;
+            // Expressions set by the show at the punchline (Face select): Surprised -> Happy -> Wink -> back to Talk.
+            std::string face = id(face_mode).current_option().c_str();
+            if (face == "Surprised") { el = er = 0x3F; m1 = 0x39; m2 = 0x0F; }                  // big round eyes, mouth wide open
+            else if (face == "Happy") { el = er = 0x23; m1 = 0x18; m2 = 0x0C; }                 // ^ ^ eyes, smile
+            else if (face == "Wink") { el = 0x40; er = 0x23; m1 = 0x18; m2 = 0x0C; }            // one eye shut, smile
+            uint8_t fr[6] = {0x08, el, m1, m2, er, 0x00};
+            send(fr); return;
+          }
+          if (id(display_mode).current_option() == "Custom") {
+            struct CF { uint8_t d[4]; bool colon; uint16_t ms; };
+            static std::vector<CF> frames; static bool beat_mode = false; static std::string parsed = "\x01";
+            static size_t fi = 0; static uint32_t t_frame = 0, seen = 0;
+            std::string src = id(display_art_text).state.c_str();
+            if (src != parsed) {
+              parsed = src; frames.clear(); fi = 0; t_frame = millis(); beat_mode = !src.empty() && src[0] == '!';
+              size_t p = beat_mode ? 1 : 0;
+              while (p < src.size() && frames.size() < 40) {
+                size_t e = src.find(';', p); if (e == std::string::npos) e = src.size();
+                std::string f = src.substr(p, e - p); p = e + 1;
+                if (f.size() < 10) continue;
+                CF cf{}; bool ok = true;
+                for (int k = 0; k < 4 && ok; k++) {
+                  char *end = nullptr; std::string hx = f.substr(k * 2, 2);
+                  long v = strtol(hx.c_str(), &end, 16); ok = end && *end == 0; cf.d[k] = (uint8_t) (v & 0x7F);
+                }
+                size_t q = 8; cf.colon = f.size() > q && f[q] == ':'; if (cf.colon) q++;
+                if (!ok || q >= f.size() || f[q] != '/') continue;
+                long ms = strtol(f.c_str() + q + 1, nullptr, 10); cf.ms = (uint16_t) (ms < 60 ? 60 : ms > 5000 ? 5000 : ms);
+                frames.push_back(cf);
+              }
+              ESP_LOGI("display", "Custom animation: %u frames%s", (unsigned) frames.size(), beat_mode ? " (on beat)" : "");
+            }
+            if (frames.empty()) return;
+            uint32_t now = millis();
+            if (fi >= frames.size()) fi = 0;
+            if (beat_mode && now - id(beat_last_ms) < 1500) { if (id(beat_hits) != seen) { seen = id(beat_hits); fi = (fi + 1) % frames.size(); } }
+            else if (now - t_frame >= frames[fi].ms) { fi = (fi + 1) % frames.size(); t_frame = now; seen = id(beat_hits); }
+            const CF &f = frames[fi];
+            uint8_t fr[6] = {0x08, f.d[0], f.d[1], f.d[2], f.d[3], (uint8_t) (f.colon ? 1 : 0)};
+            send(fr); return;
+          }
+          if (id(display_mode).current_option() != "Bunny") {
+            // Clock art (display_art.h): frames on their own timing; on_beat animations step once per Beat hit
+            // while beats are coming in (Beat light effect running), and fall back to their timing otherwise.
+            static const display_art::Anim *cur = nullptr; static uint16_t fi = 0;
+            static uint32_t t_frame = 0, seen = 0, last_tx = 0; static uint8_t last[6] = {0};
+            std::string name = id(display_mode).current_option().c_str();
+            if (cur == nullptr || name != cur->name) {
+              cur = nullptr;
+              for (uint16_t k = 0; k < display_art::N_ANIMS; k++) if (name == display_art::ANIMS[k].name) cur = &display_art::ANIMS[k];
+              if (cur == nullptr) return;
+              fi = 0; t_frame = millis(); seen = id(beat_hits);
+            }
+            uint32_t now = millis();
+            bool beats = cur->on_beat && now - id(beat_last_ms) < 1500;
+            if (beats) { if (id(beat_hits) != seen) { seen = id(beat_hits); fi = (fi + 1) % cur->n; t_frame = now; } }
+            else if (now - t_frame >= cur->frames[fi].ms) { fi = (fi + 1) % cur->n; t_frame = now; seen = id(beat_hits); }
+            const auto &f = cur->frames[fi];
+            uint8_t fr[6] = {0x08, (uint8_t) (f.d[0] & 0x7F), (uint8_t) (f.d[1] & 0x7F), (uint8_t) (f.d[2] & 0x7F),
+                             (uint8_t) (f.d[3] & 0x7F), (uint8_t) (f.colon ? 0x01 : 0x00)};
+            if (memcmp(fr, last, 6) != 0 || now - last_tx > 5000) {
+              id(clock_uart).write_array(fr, 6); id(clock_uart).flush(); memcpy(last, fr, 6); last_tx = now;
+            }
+            return;
+          }
+          static const uint8_t SIT = 0x7E, CROUCH = 0x5C, AIR = 0x63;
+          static int pos = 0, dir = 1, phase = 0; static uint32_t t_phase = 0, seen_hits = 0, last_hop = 0;
+          static uint8_t last[6] = {0}; static uint32_t last_tx = 0;
+          uint32_t now = millis();
+          bool beat = id(beat_hits) != seen_hits; seen_hits = id(beat_hits);
+          bool idle_hop = now - id(beat_last_ms) > 1500 && now - last_hop > 700;
+          if (phase == 0 && (beat || idle_hop)) { phase = 1; t_phase = now; last_hop = now; }
+          // phase 1 crouch 70 ms -> 2 air 110 ms -> 3 land
+          if (phase == 1 && now - t_phase > 70) { if (pos + dir < 0 || pos + dir > 3) dir = -dir; pos += dir; phase = 2; t_phase = now; }
+          else if (phase == 2 && now - t_phase > 110) { phase = 0; }
+          uint8_t fr[6] = {0x08, 0, 0, 0, 0, 0};
+          fr[1 + pos] = phase == 1 ? CROUCH : phase == 2 ? AIR : SIT;
+          fr[5] = (now - id(beat_last_ms) < 120) ? 0x01 : 0x00;
+          if (memcmp(fr, last, 6) != 0 || now - last_tx > 5000) {
+            id(clock_uart).write_array(fr, 6); id(clock_uart).flush(); memcpy(last, fr, 6); last_tx = now;
+          }
+
+  # (10-06: the 10 s per-task CPU log was removed. It allocated strings/vectors in internal RAM every 10 s and
+  # was what aborted when a Card Sync had squeezed the heap. Rebuild it from git history for a stutter hunt.)
+
+  - interval: 250ms
+    then:
+      - lambda: |-
+          // 10-06 (the maintainer): the card sync keeps downloading while CARD audio plays (Water, card songs): the SD card
+          // has plenty of headroom and those don't use Wi-Fi. It still pauses for STREAMS, which share the weak Wi-Fi.
+          hatch_card::audio_busy = id(hatch_player).state != media_player::MEDIA_PLAYER_STATE_IDLE;
+          if (hatch_card::status_dirty) id(card_sync_status).publish_state(hatch_card::get_status());
+      # What the device is playing, owned here (design review F1): "card|<path>|<start offset s>|<tag>",
+      # "loop|<Sound option>", "stream|<media player state>" or "idle". Published on change only.
+      - lambda: |-
+          std::string np = "idle";
+          auto &p = hatch_sd::player;
+          if (p.playing && p.once) {
+            std::string rel = p.path.rfind("/sdcard/Playtime/", 0) == 0 ? p.path.substr(17) : p.path;
+            char o[16]; snprintf(o, sizeof o, "%.1f", p.start_offset);
+            np = "card|" + rel + "|" + o + "|" + (id(ack_open) && id(ack_path) == rel ? id(ack_tag) : std::string());
+          } else if (p.playing) {
+            np = "loop|" + std::string(id(sd_sound).current_option());
+          } else if (id(hatch_player).state != media_player::MEDIA_PLAYER_STATE_IDLE) {
+            np = std::string("stream|") + media_player::media_player_state_to_string(id(hatch_player).state);
+          }
+          if (np != id(now_playing).state) id(now_playing).publish_state(np);
+
+# Health sensors: baseline for memory and main-loop timing (needed before Bluetooth is added, see
+# docs/issues/bluetooth.md) and for spotting audio starvation.
+debug:
+  update_interval: 30s
+
+text_sensor:
+  - platform: template
+    id: card_sync_status
+    name: Card Sync Status
+    icon: mdi:sd
+    update_interval: never
+  # Answers to Card Play requests, with the request's tag: "playing:<path>#tag", "done:<path>#tag",
+  # "stopped:<path>#tag", "stopped:STOP#tag", "error:<not-found|bad-wav|no-card|bad-request|read>:<path>#tag".
+  - platform: template
+    id: card_ack
+    name: Card Ack
+    icon: mdi:sd
+    update_interval: never
+  - platform: template
+    id: now_playing
+    name: Now Playing
+    icon: mdi:play-box-outline
+    update_interval: never
+  - platform: debug
+    reset_reason:
+      name: Reset Reason
+      entity_category: diagnostic
+
+sensor:
+  - platform: debug
+    free:
+      name: Heap Free
+      entity_category: diagnostic
+    block:
+      name: Heap Max Block
+      entity_category: diagnostic
+    loop_time:
+      name: Loop Time
+      entity_category: diagnostic
+    psram:
+      name: PSRAM Free
+      entity_category: diagnostic
+  - platform: wifi_signal
+    name: WiFi Signal
+    update_interval: 60s
+    entity_category: diagnostic
+  # When did the Hatch last start, and why (diagnosis of dropped connections, docs/ISSUES.md #27).
+  - platform: uptime
+    name: Uptime
+    update_interval: 60s
+    entity_category: diagnostic
+
+# Text the Display "Ticker" mode scrolls.
+text:
+  - platform: template
+    id: display_text
+    name: Display Text
+    icon: mdi:message-text
+    mode: text
+    max_length: 60
+    optimistic: true
+    initial_value: "HELLO BABY"
+    restore_value: true
+  # Play a file from the card's Playtime library once: "<path>[@seconds]" (path relative to /Playtime, e.g.
+  # "themes/moana_how_far.wav@42.5"); "STOP" stops it. Used by the Playtime show when the card has the item.
+  - platform: template
+    id: card_play
+    name: Card Play
+    icon: mdi:sd
+    mode: text
+    max_length: 120
+    optimistic: true
+    initial_value: ""
+    on_value:
+      - script.execute:
+          id: card_play_script
+          req: !lambda 'return std::string(x.c_str());'
+  # Ordered round trip for Home Assistant: write any value (e.g. "ping:<tag>") and wait for this entity to report it
+  # back. The native API is one ordered stream, so by then every state the device sent before it has arrived:
+  # "no Card Ack yet, but the echo came back" means the request really did not start.
+  - platform: template
+    id: echo
+    name: Echo
+    icon: mdi:swap-horizontal
+    entity_category: diagnostic
+    mode: text
+    max_length: 40
+    optimistic: true
+    initial_value: ""
+  # A short message from HA (mode changes etc.), shown like the other on-screen feedback; long text scrolls once.
+  - platform: template
+    id: display_message
+    name: Display Message
+    icon: mdi:message-flash
+    mode: text
+    max_length: 40
+    optimistic: true
+    initial_value: ""
+    on_value:
+      - lambda: 'hatch_osd::show(std::string(x.c_str()), 1800);'
+  # Display "Custom" animation (format in the display interval; written by scripts/ai-display-art.py).
+  - platform: template
+    id: display_art_text
+    name: Display Art
+    icon: mdi:animation-play
+    mode: text
+    max_length: 255
+    optimistic: true
+    initial_value: "7E000000/400;5C000000/90;00630000/120;007E0000/400;00005C00/90;00006300/120;0000007E/400"
+    restore_value: true
+
+# Tuning for the Audio Reactive light effect (adjustable live from Home Assistant, kept across reboots).
+number:
+  - platform: template
+    id: reactive_smoothing
+    name: Reactive Smoothing
+    icon: mdi:sine-wave
+    entity_category: config
+    min_value: 0
+    max_value: 100
+    step: 5
+    initial_value: 80
+    optimistic: true
+    restore_value: true
+  - platform: template
+    id: reactive_depth
+    name: Reactive Depth
+    icon: mdi:contrast
+    entity_category: config
+    min_value: 0
+    max_value: 100
+    step: 5
+    initial_value: 35
+    optimistic: true
+    restore_value: true
+  # Display Ticker: ms per one-character scroll step.
+  - platform: template
+    id: ticker_speed
+    name: Ticker Speed
+    icon: mdi:speedometer
+    entity_category: config
+    unit_of_measurement: ms
+    min_value: 100
+    max_value: 1000
+    step: 25
+    initial_value: 350
+    optimistic: true
+    restore_value: true
+  # Beat effect: how easily a transient counts as a hit, and how fast the flash falls back (ms).
+  - platform: template
+    id: beat_sensitivity
+    name: Beat Sensitivity
+    icon: mdi:metronome
+    entity_category: config
+    min_value: 0
+    max_value: 100
+    step: 5
+    initial_value: 50
+    optimistic: true
+    restore_value: true
+  - platform: template
+    id: beat_decay
+    name: Beat Decay
+    icon: mdi:timer-sand
+    entity_category: config
+    unit_of_measurement: ms
+    min_value: 40
+    max_value: 600
+    step: 10
+    initial_value: 150
+    optimistic: true
+    restore_value: true
+
+# Decoders compiled into the firmware. Without this only FLAC is built (the pipeline format),
+# and .wav / .mp3 URLs fail with "Media reader encountered an error: ESP_ERR_NOT_SUPPORTED".
+audio:
+  codecs:
+    flac:
+    mp3:
+    wav:
+
+# ===== SD-card sound loops (the stock tracks, lossless, no Wi-Fi needed) =========
+# Selecting a sound loops that WAV from the card until "Off". Volume = the speaker volume
+# (media player volume / the volume buttons). Starting a media_player stream switches this Off.
+select:
+  # Talk-face expression (set by the Playtime show at punchlines; Talk = the face follows the voice).
+  - platform: template
+    id: face_mode
+    name: Face
+    icon: mdi:emoticon-happy-outline
+    optimistic: true
+    restore_value: false
+    initial_option: "Talk"
+    options: ["Talk", "Surprised", "Happy", "Wink"]
+  # What the 4-digit display shows. Animations still obey Clock Display (off = blank), so night stays dark.
+  - platform: template
+    id: display_mode
+    name: Display
+    icon: mdi:numeric
+    optimistic: true
+    restore_value: false
+    initial_option: "Clock"
+    options: ["Clock", "Bunny", "Ticker", "Text", "Talk", "Custom", "Zzz", "Twinkle", "Moon", "Sunrise", "Rain", "Waves", "Fish", "Heartbeat",
+              "Snake", "Peekaboo", "Pac-Man", "Fireworks", "Dance", "Equalizer"]   # art names = display_art.h
+    on_value:
+      - lambda: |-
+          std::string o = x.c_str();   // show the new mode's name (not for Talk/Text: they carry speech/phonics right away)
+          if (o != "Talk" && o != "Text") hatch_osd::show(o, 900);
+  - platform: template
+    id: sd_sound
+    name: Sound
+    optimistic: true
+    restore_value: false
+    initial_option: "Off"
+    options: ["Off", "Water", "White Noise", "Ocean", "Rain", "Wind", "Crickets", "Heartbeat", "Dryer", "Birds", "Brahms", "Twinkle", "Rock-a-bye"]
+    on_value:
+      # On-screen feedback: the sound's name, or OFF when a playing sound is switched off (not when a stream takes over).
+      - lambda: |-
+          std::string o = x.c_str();
+          if (o != "Off") hatch_osd::show(o, 1200); else if (hatch_sd::player.playing) hatch_osd::show("OFF");
+      # Runs as a restart-mode script so a newer selection always replaces one that is still waiting.
+      - script.execute:
+          id: sd_takeover
+          opt: !lambda 'return std::string(x.c_str());'

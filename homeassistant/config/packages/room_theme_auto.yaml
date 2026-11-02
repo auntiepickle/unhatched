@@ -1,4 +1,4 @@
-# 2026-10-04 the parent (via the laptop session): "By default drive the room sync". Room Theme switches ON by itself
+# 2026-10-04, the maintainer: "By default drive the room sync". Room Theme switches ON by itself
 # when Playtime turns on (or when Room Theme becomes allowed while Playtime is running). All guards stay:
 # binary_sensor.room_theme_allowed (07-19, no sleep mode/GM/bedtime scripts) must be on, and the night paths win.
 # the parent switching Room Theme OFF by hand while Playtime runs is an override for that Playtime session

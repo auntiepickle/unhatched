@@ -1,6 +1,6 @@
 # Gestures and buttons
 
-Firmware 0.1.0-alpha.4.
+Firmware 0.1.0.
 
 ## Touch ring
 

@@ -10,11 +10,15 @@
 
 | File | Role |
 |---|---|
-| `hatch-rest.yaml` | Full configuration |
+| `unhatched.yaml` | The device package: full firmware, no credentials (validates on its own) |
+| `hatch-rest.yaml` | One unit: the package plus name, Wi-Fi, API key and OTA password from `secrets.yaml` |
 | `hatch-rest-minimal.yaml` | Boot, Wi-Fi, API, OTA, light. First serial flash and a safe fallback image |
-| `hatch_sd.h` | SD mount and WAV loop player, pulled in with `esphome: includes:` |
-| `hatch_card.h` | The `/Playtime/` library: Card Sync downloader and play-once |
-| `hatch_osd.h`, `display_art.h` | Display overlays, the talking face, clock art frames |
+| `components/hatch_rest/hatch_sd.h` | SD mount and WAV loop player |
+| `components/hatch_rest/hatch_card.h` | The `/Playtime/` library: Card Sync downloader and play-once |
+| `components/hatch_rest/hatch_osd.h`, `display_art.h` | Display overlays, the talking face, clock art frames |
+
+The four headers form the header-only `hatch_rest` component, loaded with a top-level `hatch_rest:` key; ESPHome
+includes every header of a loaded component in the generated main file, so the lambdas use them directly.
 | `hatch-rest-ble.yaml` | The full config plus a passive BLE proxy (experimental) |
 | `components/speaker/` | Patched ESPHome `speaker` component, loaded with `external_components` |
 | `components/hatch_led/` | The RGBW light output with the stock duty mapping |
@@ -99,9 +103,42 @@ Some scripts still contain addresses and names from the original bench setup.
 ## Tags and versions
 
 - Releases follow semantic versioning with pre-release suffixes: `v0.1.0-alpha.1`. The version is also set
-  in `esphome: project:` in `hatch-rest.yaml` and listed in [CHANGELOG.md](../CHANGELOG.md).
+  in `esphome: project:` in `unhatched.yaml` and listed in [CHANGELOG.md](../CHANGELOG.md).
 - `known-good-*` tags mark states that ran on the device during bring-up and can be used as rollback
   points: `known-good-controls`, `known-good-sd`, `known-good-sd2`, `known-good-48k`, `known-good-clock`.
+
+## Release procedure
+
+GitHub `main` is a snapshot branch: the local `publish` branch holds clean snapshots of `master` made by
+`scripts/publish-snapshot.sh` (master's tree without the maintainer-only files, committed with the GitHub account's
+identity), and `git push github publish:main` fast-forwards it. `master` is never pushed. HACS installs from GitHub
+releases, not from tags alone. The maintainer pushes and publishes in person.
+
+1. Run the [release test plan](release-test-plan.md) on the release candidate. Record every row in
+   `docs/test-runs/<version>.md`. A failed blocker stops the release; a failed non-blocker becomes a known issue.
+2. In `CHANGELOG.md`, replace the date placeholder of the release section with the release date and check that its
+   "Known issues" list matches the test run. Leave "Unreleased" empty.
+3. Set `esphome: project: version` in `unhatched.yaml` to `<version>` (drop the `-rc.N` suffix) and the version in
+   `custom_components/hatch_rest/manifest.json` and the README badges. `components_source` stays `components`
+   (users build from a checkout; a config that pulls the package from GitHub sets it to
+   `github://auntiepickle/unhatched@v<version>` itself). Validate and compile `hatch-rest.yaml`.
+4. Write `docs/release-notes-<version>.md` (the GitHub release body). It lists every known issue from the test run.
+5. Commit on `master`. Run the identifier scan (test plan X1) and `git ls-files` (X2).
+6. Snapshot to the publish branch and tag it there:
+   ```sh
+   scripts/publish-snapshot.sh 'Unhatched <version>'
+   git tag -a v<version> publish -m 'Unhatched <version>'
+   git push github publish:main
+   git push github v<version>
+   ```
+7. Create the GitHub release from the tag with `docs/release-notes-<version>.md` as its body
+   (`gh release create v<version> --title 'Unhatched <version>' --notes-file docs/release-notes-<version>.md`).
+8. Check that the hassfest and HACS jobs of `.github/workflows/ci.yml` are green on `main`. If one fails, fix it on
+   `master`, snapshot again, move the tag and edit the release; do not leave a red release.
+9. After publishing, add the repository to HACS as a custom repository (type Integration) on a test instance and
+   install the release (test plan I1). Confirm the config flow picks the device and the panel appears.
+10. Open the next release: an empty `## [Unreleased]` section above the release in `CHANGELOG.md`, a line in
+    `docs/journal.md`, and the next pre-release string (`<next>-rc.1`) in `unhatched.yaml` with the first change.
 
 ## Upgrading ESPHome
 
@@ -124,7 +161,17 @@ Other build settings to re-check after an upgrade, because they work around ESPH
 
 - [notes/README.md](../notes/README.md): index of the reverse-engineering notes
 - [journal.md](journal.md): chronological log
-- [../HANDOFF.md](../HANDOFF.md): maintainer notes
+
+## Tests
+
+- Conductor: `python3 scripts/conductor/test_conductor.py` (four tests need the local `extracted/` content and skip
+  without it).
+- Integration: in a virtual environment with `pip install pytest-homeassistant-custom-component`, run
+  `python -m pytest` from the repository root (`pytest.ini` points at `tests/`).
+- CI runs both, validates the three YAML files, builds the firmware and runs hassfest and the HACS check.
+
+Release test rows that a laptop on the LAN can run against the device are in `scripts/release-test/` (currently
+`cardtest.py`: C1, C2 and the #42 case, at volume 0.10, restoring the Sound and volume it found).
 
 ## Watching the device
 
@@ -139,8 +186,8 @@ reboot, reconnect and warning, one line per event, and reconnects by itself. Run
 Description=Hatch Rest read-only monitor
 After=network-online.target
 [Service]
-ExecStart=/usr/bin/python3 -u %h/projects/hatch-rest-hack/scripts/hatch-monitor.py
-WorkingDirectory=%h/projects/hatch-rest-hack
+ExecStart=/usr/bin/python3 -u %h/unhatched/scripts/hatch-monitor.py
+WorkingDirectory=%h/unhatched
 StandardOutput=append:%h/.local/share/hatch-monitor/monitor.log
 Restart=always
 RestartSec=10
@@ -150,3 +197,8 @@ WantedBy=default.target
 
 `systemctl --user enable --now hatch-monitor`. Both scripts read the API key from `secrets.yaml` and never print it;
 `HATCH_HOST` overrides the device address. The log is the first place to look when something happened overnight.
+
+Both scripts take `HATCH_HOST`, which may be a comma-separated list, for example the LAN address and then the
+address a VPN maps it to. They use the first address that completes the encrypted API handshake, so another
+device at the same address on a different network is never mistaken for the Hatch. For the service, put the
+list in a drop-in (`systemctl --user edit hatch-monitor`, `Environment=HATCH_HOST=...`).

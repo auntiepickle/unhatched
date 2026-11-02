@@ -6,7 +6,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 PORT="${1:-/dev/ttyUSB0}"
-mkdir -p backups dumps/local   # dumps/local/local is git-ignored: it holds YOUR unit's MAC, eFuses and hashes
+mkdir -p backups dumps/local   # dumps/local is git-ignored: it holds YOUR unit's MAC, eFuses and hashes
 say(){ printf '\n=== %s ===\n' "$*"; }
 
 say "1. Comms (chip-id / flash-id)"

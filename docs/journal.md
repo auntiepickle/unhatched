@@ -13,11 +13,11 @@ It is a historical record, not documentation: for the current state read the [RE
 - 2026-09-26 18:50: Image written to a new 32 GB card (`scripts/write-new-card.sh`, log in logs/): dd 15931539456 B in 219 s, first 8.6 GB cmp-verified against the image (VERIFY OK). Clone has the same 14.8 GiB FAT32 partition; the rest of the 32 GB card is unpartitioned. `RDL_data.ini` is zero-filled on the clone. Original card = golden master, going back into the Hatch tonight; the clone is for the swap tests in `notes/sound-map.md`.
 - 2026-09-26 ~19:00: the maintainer put the CLONE into the Hatch; it boots and plays normally. So the firmware tolerates (or regenerates) a zero-filled `RDL_data.ini`. Original card is now the shelf spare / golden master. Next time the clone is read on the laptop: check whether `RDL_data.ini` was rewritten, and what appeared in `Logs/`.
 - 2026-09-26 19:40: Read the clone after its first session in the Hatch (ro udisks mount, no imaging needed). Firmware regenerated `RDL_data.ini` (binary: favorites + sound URLs), truncated `.tmpwav`, wrote `Logs/Debug-1.log` (58 KB ESP-IDF log). Log shows playback = URL basename → card-wide filename cache → `/mnt/<folder>/<name>`, per-track volume scale, 8 MiB flash `samples` cache for small tracks, AWS IoT MQTT shadow control. Details: `notes/boot-log-findings.md`. Raw files kept in `extracted/` (gitignored).
-- 2026-10-01: Off-laptop copy of the SD image DONE: `hatch-backups/hatch-sd-20260926.img` (+ sha256sums.txt, ddrescue map) on the server `the private share` share. Verified by hashing the remote copy back over SMB: sha256 matches `<sha256 kept locally>`.
+- 2026-10-01: Off-laptop copy of the SD image DONE: `hatch-backups/hatch-sd-20260926.img` (+ sha256sums.txt, ddrescue map) on the home server's private share. Verified by hashing the remote copy back over SMB: sha256 matches `<sha256 kept locally>`.
 - 2026-10-01 (bench): 4 wires on the WROVER-E; first IO0 attempt landed on pin 20 (NC) because the early diagram wrongly drew a WROOM-style bottom row (fixed: 19 pads per side, IO0 = 6th from the bottom right). UART boot log captured (`dumps/uart-boot-stock-20261001.log`) → real partition table. Download mode entered (`boot:0x0`). `esptool chip-id`: ESP32-D0WD-V3 rev 3.0, 40 MHz, MAC 34:94:54:xx:xx:xx. **eFuse gate PASSED** (no flash encryption, no secure boot; `dumps/local/efuse-summary.txt`).
 - 2026-10-01 (bench): **Full 16 MB flash backup taken** (`backups/stock-flash-16MB-20261001.bin`, 16,777,216 B, sha256 in dumps/local/sha256sums.txt; gitignored, SECRET). Validated offline: partition table matches the UART log; bootloader, factory, ota_0, ota_1 all pass checksum + embedded SHA-256; NVS holds NVSC/PEM/WFS. Device is now on **7.1.642** (ota_0, built Sep 17 2026); 7.1.641 is in ota_1. Bootloader: test-app boot (recovery) yes, factory-reset erase no. Script bug found+fixed: after a 460800-baud read the stub stays at 460800 → next esptool call can't sync; `scripts/stub-baud-reset.py` restores 115200.
 - 2026-10-01 (bench): Flash backup **VERIFIED**: a second independent full read is byte-identical (`cmp` clean, sha256 `<sha256 kept locally>` both times).
-- 2026-10-01 (bench): Flash backup copied off-laptop to the server `the private share/hatch-backups/` (stock-flash-16MB-20261001.bin, nvs-stock-20261001.bin, efuse-summary, partitions) and sha256-verified by read-back (`<sha256 kept locally>`). Backup now exists in two places.
+- 2026-10-01 (bench): Flash backup copied off-laptop to the home server's private share (`hatch-backups/`) (stock-flash-16MB-20261001.bin, nvs-stock-20261001.bin, efuse-summary, partitions) and sha256-verified by read-back (`<sha256 kept locally>`). Backup now exists in two places.
 - 2026-10-01 17:02 (bench): **FIRST WRITE.** With the maintainer's explicit go: `esptool erase-flash` (9.9 s) then `write-flash 0x0 .esphome/build/nursery-hatch/build/firmware.factory.bin` (ESPHome 2026.7.4 `hatch-rest-minimal.yaml`, 1,015,632 B, hash verified). ESPHome layout: otadata 0x9000, phy 0xb000, app0 0x10000, app1 0x7d0000, nvs 0xf90000. Stock firmware now exists only in the backups (laptop + the server). Rollback: `esptool write-flash 0 backups/stock-flash-16MB-20261001.bin`.
 - 2026-10-01 17:05 (bench): **ESPHome boots on the Hatch.** First boot of `hatch-rest-minimal.yaml`: ESP-IDF v5.5.5 bootloader, app from 0x10000; I2C0 (GPIO0/22) scan finds **0x58 (AW9110B)** and **0x27 (DA213 accelerometer)**; `aw9110b: expander configured`; PSRAM 8 MB available; LEDC outputs on GPIO5/18/19/4; Wi-Fi joined, **IP <hatch-ip>**, hostname `nursery-hatch`; API (noise encryption) on 6053 and OTA on 3232 reachable; ARP shows MAC 34:94:54:xx:xx:xx. IO0 must be unclipped from GND after flashing (it is the I2C SDA line).
 - 2026-10-01 17:07 (bench): **Light test passed.** Over the native API (`scripts/hatch-api.py`): red, green, blue, warm-white each lit the expected LEDs → colour order R=GPIO5 / G=GPIO18 / B=GPIO19 / W=GPIO4 confirmed; LED power enable (expander OUT0) confirmed. UART adapter disconnected; the unit runs standalone on Wi-Fi.
@@ -152,3 +152,24 @@ It is a historical record, not documentation: for the current state read the [RE
   from HA's records: the "29 power-on resets" were API reconnects (uptime continuous since 10-17; the monitor
   reprinted the old reset reason on reconnect, now fixed), and the 10-25/10-26 "#38 hangs" were Wi-Fi stalls after
   which the Hatch kept reading the stream, with the silences caused by HA script bugs (fixed). #38 back to watching.
+- 2026-10-30 (evening): Name chosen: Unhatched. Private GitHub repository created from the clean snapshot. Release
+  test plan written (docs/release-test-plan.md). Root headers moved into the header-only `components/hatch_rest/`
+  component (design review D5); the build is unchanged (same image size, same 91 functions). Scripts accept a list
+  of addresses for off-site use through a VPN.
+- 2026-10-30 (late): Unhatched integration skeleton with 9 passing tests; CI workflow; the config split into the
+  `unhatched.yaml` device package and the per-unit `hatch-rest.yaml` (resolved config unchanged). Port to ESPHome
+  2026.10.1 on branch `esphome-2026.10`: every speaker patch applied cleanly, the build is 46 KB smaller with all of
+  our functions; not flashed.
+- 2026-10-30 (night): Release pre-flight, the rows that need no device
+  ([test-runs/preflight-2026-10-30.md](test-runs/preflight-2026-10-30.md)): configs, a fresh-clone build, CI steps,
+  identifier scan, file inventory and links all pass. Fixed on the way: README known issues, the test plan's
+  reboot expectation (`Sound` boots Off by design), one dead link. The component source is now the
+  `components_source` substitution, so a release can point it at its tag.
+- 2026-11-02: Release test started on the device (C1, C2, D10 pass on rc23); found and fixed #42 (a superseded
+  `Card Ack` lost to the API's 100 ms state batch); 0.1.0-rc.1 built, not flashed (the flash and the GitHub push are
+  the maintainer's own steps now). An outsider review of the public tree led to a day of fixes: flash order in
+  flashing.md, the time zone as a substitution, project name `auntiepickle.unhatched`, scrub leftovers and a host
+  name out of the Home Assistant export, the handoff file and design review kept out of the published snapshot
+  (`scripts/publish-snapshot.sh`). Added: the 0.1.0 changelog and release notes, a release procedure, issue forms,
+  and the announcement plan. Home Assistant 2026.11 (11-04) turns HACS into the Marketplace; custom repositories are
+  added with "Add from link".

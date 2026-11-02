@@ -5,7 +5,8 @@ contribution right now.
 
 ## Reporting
 
-Please include:
+Use the issue forms on GitHub (bug report, feature request); the bug form asks for everything below. If you write
+an issue by hand, please include:
 
 - device model (Rest 2nd gen or Rest+ 2nd gen) and, if you know them, board marking and stock firmware version,
 - ESPHome version and the release or commit of this repository,
@@ -19,12 +20,14 @@ A flash backup contains your Wi-Fi password and the device's private key.
 
 - Keep changes small and say how you tested them on hardware. The checklist is in
   [docs/development.md](docs/development.md#what-to-test-after-a-change).
-- Run `esphome config` and `esphome compile` on both `hatch-rest.yaml` and `hatch-rest-minimal.yaml`.
+- Run `esphome config` and `esphome compile` on `unhatched.yaml`, `hatch-rest.yaml` and `hatch-rest-minimal.yaml`.
 - Do not raise the LED `max_power` limits, do not write outside `/Playtime/` on the SD card from the firmware, and do not
   enable `use_apll`.
 - Changes under `components/speaker/` must stay minimal and marked `HATCH PATCH`; that code is ESPHome's
   and remains under its licence.
 - Update the docs and add a line to [CHANGELOG.md](CHANGELOG.md) under "Unreleased".
+- The pull request template lists the checks. Releases are cut by the maintainer following the
+  [release procedure](docs/development.md#release-procedure).
 
 ## What must never be in the repository
 

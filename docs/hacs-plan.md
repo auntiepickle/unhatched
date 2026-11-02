@@ -1,8 +1,8 @@
 # Plan: a Home Assistant integration, distributed through HACS
 
-Status: proposal (2026-10-10), revised 2026-10-11 after the [design review](design-review-2026-10-10.md)
+Status: steps 1 to 4 done (2026-10-30); plan written 2026-10-10 and revised 2026-10-11 after a design review
 (decisions D3 and D4 accepted: the firmware's own playback state comes first, and the config flow picks a device).
-Nothing in the integration is built yet.
+Step 4, the integration skeleton, was built on 2026-10-30 (`custom_components/hatch_rest/`, tests in `tests/`).
 
 ## Why
 
@@ -99,3 +99,20 @@ stop the show mid-item, and the conductor's light timing would share HA's event 
   OSI licence GitHub can identify, at least one full release, the HACS action and hassfest passing with no
   ignores, a PR to `hacs/default` from a personal account.
 - To confirm: the exact "open in HACS / Marketplace" My Home Assistant link format.
+
+Checked again 2026-11-02 against hacs.xyz/docs/publish (action, include, integration, marketplace pages):
+- `hacs/action` inputs: `category: "integration"` and `ignore:` (a space-separated list; ignorable checks are
+  archived, brands, description, hacsjson, images, information, issues, license, topics). No token, and nothing
+  says the repository must be public for the action itself; the public requirement is for the default list.
+- The repository checks: a description, topics, issues enabled, not archived, a licence GitHub recognises (OSI
+  approved), `hacs.json` with at least `name`, `manifest.json` with domain, documentation, issue_tracker,
+  codeowners, name and version, one integration under `custom_components/`.
+- Brands: passes with a `brand` directory holding at least `icon.png` in the repository (ours is
+  `custom_components/hatch_rest/brand/`); otherwise it looks the domain up in home-assistant/brands.
+- Releases: optional for a custom repository ("the latest release is checked if you use releases, else the default
+  branch"); required for the default list, which also wants a full GitHub release, not a tag.
+- Home Assistant 2026.11 ships HACS as the Marketplace; the action and the checks are unchanged, and the catalog
+  path is still a pull request to hacs/default.
+- Adding a custom repository on 2026.11 (released 2026-11-04): Settings > Marketplace > *Add from link* (it asks for a
+  GitHub connection). Sources in [release-announcement.md](release-announcement.md), section 8. This answers the
+  open question above.

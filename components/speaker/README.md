@@ -1,12 +1,27 @@
 # Vendored ESPHome `speaker` component (patched)
 
-Copied unmodified from ESPHome **2026.7.4** (`esphome/components/speaker`, https://github.com/esphome/esphome),
-except for one fix in `media_player/audio_pipeline.cpp` — search for `HATCH PATCH`.
+Copied from ESPHome **2026.7.4** (`esphome/components/speaker`, https://github.com/esphome/esphome). Every
+change is marked `HATCH PATCH` in the source; nothing else differs from the upstream release.
 
 ESPHome's C++ runtime code is licensed under **GPLv3**, its Python code under MIT; this copy stays under
 those terms. Copyright belongs to the ESPHome authors.
 
-Why: the SD-card loop player (`hatch_sd.h`) shares the I2S speaker with the media player's pipeline. After
-a stream has played once, the stock pipeline reports PLAYING whenever the speaker runs, so the card loop
-was mistaken for an announcement and switched off. Tested only on ESPHome 2026.7.4; when upgrading,
-re-copy the component and re-apply the patch (or drop it if upstream has fixed it).
+## What changed and why
+
+The SD-card loop player (`components/hatch_rest/hatch_sd.h`) shares the I2S speaker with the media player's
+pipelines. The stock pipeline assumes it is the speaker's only user, and the Hatch's LED dithering competes with
+it for CPU time. The patches:
+
+| File | Change | Why | General? |
+|---|---|---|---|
+| `media_player/audio_pipeline.cpp` | Treat a running speaker as "this pipeline is finishing" only if the pipeline actually had tasks; otherwise report STOPPED | After a stream had played once, the card loop was mistaken for an announcement and switched off | Yes, for any shared speaker |
+| `media_player/audio_pipeline.cpp` | A stop that arrives with no tasks alive is applied at once and forgotten; clear a stale `is_finishing_` | A lingering stop cut the tail of the next stream | Yes |
+| `media_player/audio_pipeline.cpp`, `audio_pipeline.h` | `error_ms_`: 10 s after a reader or decoder error, if only the speaker is still "finishing", stop it and log once where the pipeline is stuck | A stream stayed PLAYING after its reader failed (issue #38) | Yes |
+| `media_player/audio_pipeline.cpp` | An optional, weak `hatch_audio_tap()` receives the decoded audio | The light's Audio Reactive and Beat effects follow streamed audio too; links unchanged without it | No, project hook |
+| `media_player/speaker_media_player.cpp` | Media and announcement pipeline task priority 5 instead of 1 | At priority 1 the main loop (LED dithering) starved the pipelines and streams stuttered | Possibly, as an option |
+
+## Upgrading ESPHome
+
+Re-copy the component from the new release, re-apply each `HATCH PATCH`, and drop any that upstream has fixed.
+Then run the release test plan ([docs/release-test-plan.md](../../docs/release-test-plan.md)) on the new build.
+The general fixes are candidates for an upstream pull request.

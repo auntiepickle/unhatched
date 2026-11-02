@@ -15,7 +15,7 @@ the amp. Worth fixing."
    played at least 100 ms of zeros.
 2. Add a short ramp (10-30 ms) to zero before any stop: card player, stream stop, and gesture pause.
 3. Possibly keep I2S running with silence while the amp is on, instead of stopping it between items. Stock
-   firmware never stops I2S (see the speaker comment in `hatch-rest.yaml`).
+   firmware never stops I2S (see the speaker comment in `unhatched.yaml`).
 4. Verify by ear and with a phone recording at the pillow. Test: card→stream, stream→card, stream→Off,
    Off→Water, and the amp-off timer firing.
 

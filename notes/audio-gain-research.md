@@ -209,7 +209,7 @@ amp does not do our bass management for us.
 - Loudness targets: EBU R 128 −23 LUFS, max −1 dBTP (<https://en.wikipedia.org/wiki/EBU_R_128>, <https://tech.ebu.ch/docs/r/r128.pdf>);
   ATSC A/85 −24 LKFS, −2 dBTP (<https://www.atsc.org/wp-content/uploads/2015/03/Techniques-for-establishing-and-maintaining-audio-loudness.pdf>);
   AES TD1008 for streaming: speech −18 LUFS, music −16 LUFS, max −1 dBTP at the codec input
-  (<https://aes2.org/wp-content/uploads/2024/01/20210924_TD1008_v3.13.pdf>).
+  (TD1008 v3.13, 2021-09-24; its old aes2.org link is gone, and AES77-2023 has since replaced it).
 - True peak: the reconstructed waveform between samples can exceed the highest sample by 1–3 dB, and lossy
   codecs and sample-rate converters add overshoot of their own; hence the −1 dBTP (linear PCM) and −2 dBTP
   (before lossy coding) ceilings above. ITU-R BS.1770 defines the measurement.

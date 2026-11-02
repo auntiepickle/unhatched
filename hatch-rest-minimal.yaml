@@ -1,9 +1,7 @@
 # =============================================================================
-# Hatch Rest 2nd gen ("RIoT Main V1.5", HW v7.0.0) — ESPHome first-draft config
+# Hatch Rest 2nd gen ("RIoT Main V1.5", HW v7.0.0) — minimal first-flash config (boot, Wi-Fi, light, speaker)
 # =============================================================================
-# Target: ESPHome 2026.7.4 (the version installed via pacman). Every option
-# below was checked against that release's component schemas
-# (/usr/lib/python3.14/site-packages/esphome/components/...); see
+# Target: ESPHome 2026.7.4. Every option below was checked against that release's component schemas; see
 # notes/esphome-config.md for the rationale and the verification trail.
 #
 # Hardware facts come from the reverse-engineering notes:
@@ -13,13 +11,11 @@
 #   notes/flashing-procedure.md- backup + flash runbook (BACK UP STOCK FIRST)
 #   notes/hardware-details.md  - button<->expander pin map, LED topology
 #
-# Scope of this first draft (must boot, must be useful):
+# Scope (must boot, must be useful; the full firmware is unhatched.yaml, installed over the air afterwards):
 #   - Wi-Fi (+ AP fallback + captive portal), API, OTA, logger
 #   - RGBW light on the 4 LEDC channels + LED/boost enable (AW9110B OUT0)
 #   - I2S media_player (speaker platform) + amp enable (AW9110B OUT2) with the
 #     stock 3 s "linger" before the amp is switched off
-# Stretch items (buttons, TM1652 display, SD card, touch, Rest+ battery bus)
-# are present as COMMENTED sections at the bottom with the known pins.
 #
 # secrets.yaml (create next to this file, never commit it):
 #   wifi_ssid: "..."
