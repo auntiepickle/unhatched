@@ -186,8 +186,8 @@ reboot, reconnect and warning, one line per event, and reconnects by itself. Run
 Description=Hatch Rest read-only monitor
 After=network-online.target
 [Service]
-ExecStart=/usr/bin/python3 -u %h/projects/hatch-rest-hack/scripts/hatch-monitor.py
-WorkingDirectory=%h/projects/hatch-rest-hack
+ExecStart=/usr/bin/python3 -u %h/unhatched/scripts/hatch-monitor.py
+WorkingDirectory=%h/unhatched
 StandardOutput=append:%h/.local/share/hatch-monitor/monitor.log
 Restart=always
 RestartSec=10

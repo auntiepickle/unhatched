@@ -20,5 +20,6 @@ echo "publish -> $new"
 git diff --stat publish~1 publish | tail -1
 # Sanity: the snapshot must not carry the excluded files, trailers or a non-GitHub identity.
 for f in "${EXCLUDE[@]}"; do git cat-file -e "publish:$f" 2>/dev/null && { echo "ERROR: $f is in the snapshot"; exit 1; }; done
-git log -1 --format='%an <%ae>%n%B' publish | grep -qiE 'claude|co-authored|outlook' && { echo "ERROR: identity or trailer leaked"; exit 1; }
+[ "$(git log -1 --format='%an <%ae>|%cn <%ce>' publish)" = "$ident_name <$ident_mail>|$ident_name <$ident_mail>" ] || { echo "ERROR: wrong identity"; exit 1; }
+git log -1 --format=%b publish | grep -qE '^[A-Za-z-]+: ' && { echo "ERROR: a trailer line is in the message"; exit 1; }
 echo OK
