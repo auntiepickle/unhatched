@@ -99,3 +99,17 @@ stop the show mid-item, and the conductor's light timing would share HA's event 
   OSI licence GitHub can identify, at least one full release, the HACS action and hassfest passing with no
   ignores, a PR to `hacs/default` from a personal account.
 - To confirm: the exact "open in HACS / Marketplace" My Home Assistant link format.
+
+Checked again 2026-11-02 against hacs.xyz/docs/publish (action, include, integration, marketplace pages):
+- `hacs/action` inputs: `category: "integration"` and `ignore:` (a space-separated list; ignorable checks are
+  archived, brands, description, hacsjson, images, information, issues, license, topics). No token, and nothing
+  says the repository must be public for the action itself; the public requirement is for the default list.
+- The repository checks: a description, topics, issues enabled, not archived, a licence GitHub recognises (OSI
+  approved), `hacs.json` with at least `name`, `manifest.json` with domain, documentation, issue_tracker,
+  codeowners, name and version, one integration under `custom_components/`.
+- Brands: passes with a `brand` directory holding at least `icon.png` in the repository (ours is
+  `custom_components/hatch_rest/brand/`); otherwise it looks the domain up in home-assistant/brands.
+- Releases: optional for a custom repository ("the latest release is checked if you use releases, else the default
+  branch"); required for the default list, which also wants a full GitHub release, not a tag.
+- Home Assistant 2026.11 ships HACS as the Marketplace; the action and the checks are unchanged, and the catalog
+  path is still a pull request to hacs/default.

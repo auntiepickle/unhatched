@@ -85,7 +85,9 @@ jobs:
 
   hacs:
     runs-on: ubuntu-latest
-    # HACS only accepts public repositories; advisory until the repository is public.
+    # Advisory until the GitHub repository has a description, topics and issues enabled (the HACS checks
+    # "description", "topics", "issues"); then remove continue-on-error. The brand check passes from
+    # custom_components/hatch_rest/brand/icon.png, so nothing is ignored.
     continue-on-error: true
     steps:
       - uses: hacs/action@main
