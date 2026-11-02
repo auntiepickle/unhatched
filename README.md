@@ -8,7 +8,7 @@ the touch ring and the speaker become ordinary Home Assistant entities, and the 
 device's own microSD card keep playing with no cloud and no Wi-Fi.
 
 ![status: alpha](https://img.shields.io/badge/status-alpha-orange)
-![version: 0.1.0-alpha.4](https://img.shields.io/badge/version-0.1.0--alpha.4-blue)
+![version: 0.1.0](https://img.shields.io/badge/version-0.1.0-blue)
 ![licence: GPL-3.0-or-later](https://img.shields.io/badge/licence-GPL--3.0--or--later-blue)
 ![ESPHome 2026.7.4](https://img.shields.io/badge/ESPHome-2026.7.4-lightgrey)
 ![framework: esp-idf](https://img.shields.io/badge/framework-esp--idf-lightgrey)
@@ -135,10 +135,10 @@ Read it completely before you pick up the soldering iron.
    ```
 6. **Add to Home Assistant.** The ESPHome integration discovers the device; enter the
    `api_encryption_key` from your `secrets.yaml` when asked.
-7. **Optional: the Unhatched integration (preview).** Copy `custom_components/hatch_rest/` into your Home
-   Assistant's `custom_components/`, restart, and add **Unhatched** under Settings > Devices & services. Pick the
-   Hatch; you get a Playback sensor, a `hatch_rest.stop` action and Hatch Studio in the sidebar. HACS
-   installation comes with the first public release.
+7. **Optional: the Unhatched integration (preview).** In HACS, add `https://github.com/auntiepickle/unhatched`
+   as a custom repository (type Integration) and install **Unhatched**; or copy `custom_components/hatch_rest/`
+   into your Home Assistant's `custom_components/`. Restart, then add **Unhatched** under Settings > Devices &
+   services. Pick the Hatch; you get a Playback sensor, a `hatch_rest.stop` action and Hatch Studio in the sidebar.
 
 ## Using it
 
@@ -179,6 +179,8 @@ More: [docs/audio.md](docs/audio.md), [docs/home-assistant.md](docs/home-assista
   its length.
 - **Spotify:** a toot during a Spotify story does nothing, and direct mode (no Home Assistant) is untested on
   the device.
+- **A `Card Ack` for an item that another `Card Play` or `STOP` replaced could be lost** to the API's 100 ms state
+  batch (#42). The fix is in 0.1.0; the release test checks it (rows C1 and C2).
 - The clock is 12-hour only, has a fixed brightness, and the time zone is set in the YAML. The 7-segment
   display cannot draw K, M, W or X, so some scrolled names read oddly.
 - The heartbeat sound is barely audible at night volumes.
@@ -188,8 +190,11 @@ The full list, with status and detail, is [docs/ISSUES.md](docs/ISSUES.md).
 
 ## Roadmap
 
-- A Home Assistant integration distributed through HACS, replacing the YAML packages and the show
-  container: [docs/hacs-plan.md](docs/hacs-plan.md).
+- **Planned for 0.2:** a browser installer (ESP Web Tools) with a credential-free generic image that gets its
+  Wi-Fi from the fallback hotspot or Improv Serial, and the port to ESPHome 2026.10. 0.1.0 is built from a
+  checkout with ESPHome 2026.7.4.
+- The Home Assistant integration, distributed through HACS, takes over the YAML packages and the show
+  container step by step: [docs/hacs-plan.md](docs/hacs-plan.md).
 - On-device routines (Settle, Nightlight, Sunrise, Off fade, Lantern), triggered from Home Assistant but
   running on the device on their own.
 - Bluetooth (BLE proxy / room presence sensor): `hatch-rest-ble.yaml` compiles; needs a soak.
