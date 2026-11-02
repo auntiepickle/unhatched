@@ -107,6 +107,38 @@ Some scripts still contain addresses and names from the original bench setup.
 - `known-good-*` tags mark states that ran on the device during bring-up and can be used as rollback
   points: `known-good-controls`, `known-good-sd`, `known-good-sd2`, `known-good-48k`, `known-good-clock`.
 
+## Release procedure
+
+GitHub `main` is a snapshot branch: the local `publish` branch holds clean snapshots of `master`, each made with
+`git commit-tree 'master^{tree}' -p publish`, and `git push github publish:main` fast-forwards it. `master` is never
+pushed. HACS installs from GitHub releases, not from tags alone. Every push and the release itself need the
+maintainer's go-ahead.
+
+1. Run the [release test plan](release-test-plan.md) on the release candidate. Record every row in
+   `docs/test-runs/<version>.md`. A failed blocker stops the release; a failed non-blocker becomes a known issue.
+2. In `CHANGELOG.md`, replace the date placeholder of the release section with the release date and check that its
+   "Known issues" list matches the test run. Leave "Unreleased" empty.
+3. Set `esphome: project: version` in `unhatched.yaml` to `<version>` (drop the `-rc.N` suffix), set the default of
+   the `components_source` substitution to `github://auntiepickle/unhatched@v<version>`, and update the version in
+   `custom_components/hatch_rest/manifest.json` and the README badges. Validate and compile `hatch-rest.yaml`.
+4. Write `docs/release-notes-<version>.md` (the GitHub release body). It lists every known issue from the test run.
+5. Commit on `master`. Run the identifier scan (test plan X1) and `git ls-files` (X2).
+6. Snapshot to the publish branch and tag it there:
+   ```sh
+   git update-ref refs/heads/publish "$(git commit-tree 'master^{tree}' -p publish -m '<version>')"
+   git tag -a v<version> publish -m 'Unhatched <version>'
+   git push github publish:main
+   git push github v<version>
+   ```
+7. Create the GitHub release from the tag with `docs/release-notes-<version>.md` as its body
+   (`gh release create v<version> --title 'Unhatched <version>' --notes-file docs/release-notes-<version>.md`).
+8. Check that the hassfest and HACS jobs of `.github/workflows/ci.yml` are green on `main`. If one fails, fix it on
+   `master`, snapshot again, move the tag and edit the release; do not leave a red release.
+9. After publishing, add the repository to HACS as a custom repository (type Integration) on a test instance and
+   install the release (test plan I1). Confirm the config flow picks the device and the panel appears.
+10. Open the next release: an empty `## [Unreleased]` section above the release in `CHANGELOG.md`, a line in
+    `docs/journal.md`, and the next pre-release string (`<next>-rc.1`) in `unhatched.yaml` with the first change.
+
 ## Upgrading ESPHome
 
 The vendored `speaker` component must match the installed ESPHome release.

@@ -1,0 +1,39 @@
+name: Feature request
+description: Something the firmware, the integration, Hatch Studio or the show should do
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check [docs/ISSUES.md](https://github.com/auntiepickle/unhatched/blob/main/docs/ISSUES.md) and the README's Roadmap first; the idea may already be listed.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Firmware (device behaviour, entities)
+        - Home Assistant integration
+        - Hatch Studio (panel)
+        - Playtime show or Spotify bridge
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What you want to do
+      description: The situation in the nursery, not the implementation.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: How it could work
+      description: Optional. Entities, settings or automations you have in mind.
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: House rules
+      options:
+        - label: It keeps the stock LED limits, writes only inside `/Playtime/` on the card, and is safe for a child's bedroom.
