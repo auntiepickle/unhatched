@@ -37,7 +37,7 @@ use the same main board but is untested, and its battery hardware is not support
   of one household's Home Assistant configuration ([homeassistant/](../homeassistant/NOTES.md)).
 - **Install from the browser.** A ready-made release image with no credentials inside, flashed from Chrome or
   Edge at <https://auntiepickle.github.io/unhatched/> over the same four soldered wires. The device then takes
-  its Wi-Fi from the `Hatch-Rest Fallback` hotspot or from the install page, and Home Assistant discovers it as
+  its Wi-Fi through the `Hatch-Rest Fallback` hotspot's captive portal, and Home Assistant discovers it as
   `hatch-rest-` plus the last six digits of its MAC address. Or build your own with your credentials compiled in.
 - **Updates from the device.** On the release image, a `Firmware` update entity checks the latest GitHub release
   once a day; Home Assistant shows the release notes and an Install button that flashes it over the air.
@@ -74,7 +74,8 @@ the device's web page has no password. Install it on a home network you trust, o
 ## What is not in this release
 
 - The Rest+ 2nd gen is untested; its battery hardware is not supported.
-- The port to ESPHome 2026.10. 0.1.0 is pinned to 2026.7.4; the port comes later.
+- The port to ESPHome 2026.10. 0.1.0 is pinned to 2026.7.4; the port comes later, and with it Improv Serial (Wi-Fi
+  set from the install page over the wires). On 0.1.0 the release image takes Wi-Fi only through the hotspot.
 - A story and song picker on the device itself. The web page plays one card file by its path; choosing from the
   library by name, the Playtime show, Spotify start and stop, and routines beyond the two schedule times need
   Home Assistant (or another ESPHome API client).
@@ -144,8 +145,8 @@ GPL-3.0-or-later. The vendored ESPHome code in `components/speaker/` keeps its o
 **Firmware.** Follow the README's [Quick start](../README.md#quick-start) and read
 [docs/flashing.md](flashing.md) completely before you pick up the soldering iron. Either way: solder the four
 wires and run the backup and eFuse gate first. Then either open <https://auntiepickle.github.io/unhatched/> in
-Chrome or Edge and install the release image over the wires, enter your Wi-Fi on the page or through the
-`Hatch-Rest Fallback` hotspot, and let the ESPHome integration in Home Assistant discover the device (set an API
+Chrome or Edge and install the release image over the wires, enter your Wi-Fi through the `Hatch-Rest Fallback`
+hotspot, and let the ESPHome integration in Home Assistant discover the device (set an API
 encryption key from Home Assistant afterwards); or, from a checkout of the `v0.1.0` tag, copy
 `secrets.yaml.example` to `secrets.yaml` and fill it in, flash `hatch-rest-minimal.yaml` over the wires, send the
 full configuration over the air with ESPHome 2026.7.4, and enter your API encryption key when Home Assistant asks.

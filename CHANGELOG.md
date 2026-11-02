@@ -18,8 +18,8 @@ are in [docs/release-notes-0.1.0.md](docs/release-notes-0.1.0.md).
 - **Install from the browser** (`unhatched.factory.yaml`): a release image with no Wi-Fi password, API key or OTA
   password inside. CI builds it and attaches it to each GitHub release; the install page at
   <https://auntiepickle.github.io/unhatched/> (ESP Web Tools) flashes it from Chrome or Edge over the same four UART
-  wires. The device then opens the `Hatch-Rest Fallback` hotspot with a captive portal, or takes Wi-Fi over the serial
-  wires from the install page (Improv Serial), and Home Assistant discovers it. The name is `hatch-rest-` plus the last
+  wires. The device then opens the `Hatch-Rest Fallback` hotspot with a captive portal to take your Wi-Fi, and Home
+  Assistant discovers it. The name is `hatch-rest-` plus the last
   six digits of the MAC address. Wi-Fi and an API encryption key set later from Home Assistant are stored in flash
   and survive updates. Until a key is set the API is unencrypted and there is no OTA password, like every ready-made
   ESPHome image. `hatch-rest.yaml` still builds a copy with credentials compiled in. The backup and eFuse gate stay

@@ -115,11 +115,9 @@ This replaces steps 5 and 7. The backup in step 4 comes first either way: the in
 2. Open <https://auntiepickle.github.io/unhatched/> in Chrome or Edge (they have Web Serial; Firefox and Safari do
    not), click **Install** and pick the adapter's serial port. The page is ESP Web Tools; it erases the flash and
    writes the release image (`unhatched.factory.yaml`, built by CI and attached to the GitHub release) at offset 0.
-3. Give the device its Wi-Fi, one of two ways:
-   - on the install page, when it offers to connect the device to Wi-Fi: the credentials go over the same serial
-     wires (Improv Serial); or
-   - release IO0, power-cycle, and join the hotspot **Hatch-Rest Fallback** from a phone or laptop; the captive
-     portal lists the networks in range and takes the password.
+3. Give the device its Wi-Fi: release IO0, power-cycle, and join the hotspot **Hatch-Rest Fallback** from a phone or
+   laptop; the captive portal lists the networks in range and takes the password. (If the install page offers to set
+   Wi-Fi over the wires, that does not work on 0.1.0; it comes with the ESPHome 2026.10 port.)
 4. The device joins your network as `hatch-rest-` followed by the last six digits of its MAC address, and Home
    Assistant's ESPHome integration discovers it. Wi-Fi is stored in flash and survives updates.
 

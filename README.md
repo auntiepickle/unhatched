@@ -51,8 +51,9 @@ second unit. See [Known issues](#known-issues).
   Assistant configuration for bedtime, stories, songs and toots. See [docs/home-assistant.md](docs/home-assistant.md),
   [portal/](portal/README.md), [homeassistant/](homeassistant/NOTES.md) and the [HACS plan](docs/hacs-plan.md).
 - **Install from the browser**: a ready-made image with no credentials inside, flashed from Chrome or Edge at
-  <https://auntiepickle.github.io/unhatched/> over the same four soldered wires; Wi-Fi comes from the fallback hotspot
-  or the install page, then Home Assistant discovers the device. Or build your own with your credentials compiled in.
+  <https://auntiepickle.github.io/unhatched/> over the same four soldered wires; Wi-Fi is entered through the
+  `Hatch-Rest Fallback` hotspot, then Home Assistant discovers the device. Or build your own with your credentials
+  compiled in.
 - **Updates from the device**: a `Firmware` update entity checks the latest GitHub release once a day and installs it
   over the air from Home Assistant (release image only; see [Updates](#updates)).
 - **Works without Home Assistant**: the device has its own web page with every control, and an on-device schedule
@@ -145,9 +146,9 @@ same for both, and the backup in step 3 is never skipped.
 4. **A: install from the browser.** With the device still in download mode and the UART adapter plugged in, open
    <https://auntiepickle.github.io/unhatched/> in Chrome or Edge, click Install and pick the adapter's serial port.
    The page erases the flash and writes the release image (`unhatched.factory.yaml`, built and published by CI with
-   each GitHub release). Then either enter your Wi-Fi on the install page (it is sent over the same serial wires), or
-   release IO0, power-cycle, and join the hotspot `Hatch-Rest Fallback` from a phone to enter it there. The device
-   comes up as `hatch-rest-` followed by the last six digits of its MAC address and Home Assistant discovers it.
+   each GitHub release). Then release IO0, power-cycle, join the hotspot `Hatch-Rest Fallback` from a phone and enter
+   your Wi-Fi in the captive portal. The device comes up as `hatch-rest-` followed by the last six digits of its MAC
+   address and Home Assistant discovers it.
    The release image has no API encryption key and no OTA password until you set a key from Home Assistant
    (next step), so install it on a home network you trust. Then skip to step 6.
 5. **B: build your own.** Compile `hatch-rest-minimal.yaml` (boot, Wi-Fi, light only), erase the flash and write
@@ -199,7 +200,10 @@ The device does not need Home Assistant to be useful.
   from the network at least once since power-up) work on the device itself.
 - **The device's own web page.** Open `http://<device-ip>/` on your home network. It is ESPHome's web server with
   every control: `Sound`, the light, `Display`, volume, `Card Play` (plays one library file by its path), the
-  schedule below, and the health sensors; a REST API sits behind it for scripts. When `web_server: auth:` is set,
+  schedule below, and the health sensors. A REST API sits behind it for scripts; it addresses entities by their
+  display name, URL-encoded, for example `GET http://<device-ip>/select/Sound` to read the sound and
+  `POST http://<device-ip>/select/Sound/set?option=Water` to pick one (`GET /text_sensor/Now%20Playing`,
+  `POST /text/Card%20Play/set?value=sfx/toot_flutter.wav` follow the same form). When `web_server: auth:` is set,
   the page asks for a user name and a password: `hatch-rest.yaml` takes them from `web_username` and `web_password`
   in `secrets.yaml`. The release image has no password on the page, so use it on a home network you trust.
 - **An on-device schedule.** The `Schedule` switch, a `Bedtime` time, a `Wake Time` time and a `Bedtime Sound`
@@ -260,7 +264,8 @@ The full list, with status and detail, is [docs/ISSUES.md](docs/ISSUES.md).
 
 ## Roadmap
 
-- **Planned for 0.2:** the port to ESPHome 2026.10. 0.1.0 is built with ESPHome 2026.7.4.
+- **Planned for 0.2:** the port to ESPHome 2026.10, and with it Improv Serial, so the install page can set Wi-Fi over
+  the wires instead of the hotspot. 0.1.0 is built with ESPHome 2026.7.4.
 - A story and song picker on the device itself, so the card library can be browsed by name without Home Assistant.
 - The Home Assistant integration, distributed through HACS, takes over the YAML packages and the show
   container step by step: [docs/hacs-plan.md](docs/hacs-plan.md).
@@ -289,7 +294,7 @@ The full list, with status and detail, is [docs/ISSUES.md](docs/ISSUES.md).
 | Path | Content |
 |---|---|
 | `unhatched.yaml` | The device package: the full firmware without credentials. Include it from your own config |
-| `unhatched.factory.yaml` | The release image: the device package with no credentials, a MAC-suffixed name, Improv Serial and the update entity. CI builds it and attaches it to each GitHub release; the install page flashes it |
+| `unhatched.factory.yaml` | The release image: the device package with no credentials, a MAC-suffixed name and the update entity. CI builds it and attaches it to each GitHub release; the install page flashes it |
 | `hatch-rest.yaml` | The maintainer's unit: the device package plus name and secrets; copy it for yours |
 | `hatch-rest-minimal.yaml` | Boot + Wi-Fi + light only, used for the first serial flash |
 | `hatch-rest-ble.yaml` | Experimental: the full config plus a passive Bluetooth proxy |
