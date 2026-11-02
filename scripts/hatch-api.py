@@ -29,7 +29,8 @@ async def main():
         else: c.media_player_command(M.key, volume=float(sys.argv[2]))
         await asyncio.sleep(0.7); print("sent:", ' '.join(sys.argv[1:]))
     elif cmd == 'select':
-        S = next(e for e in ents if type(e).__name__ == 'SelectInfo' and sys.argv[2].lower() in e.name.lower())
+        sel = [e for e in ents if type(e).__name__ == 'SelectInfo' and sys.argv[2].lower() in e.name.lower()]
+        S = next((e for e in sel if e.name.lower() == sys.argv[2].lower()), sel[0])   # exact name first (Sound vs Bedtime Sound)
         c.select_command(S.key, sys.argv[3]); await asyncio.sleep(0.7); print("sent:", S.name, "->", sys.argv[3])
     elif cmd == 'switch':
         S = next(e for e in ents if type(e).__name__ == 'SwitchInfo' and sys.argv[2].lower() in e.name.lower())

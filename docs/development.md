@@ -23,7 +23,7 @@ includes every header of a loaded component in the generated main file, so the l
 | `components/speaker/` | Patched ESPHome `speaker` component, loaded with `external_components` |
 | `components/hatch_led/` | The RGBW light output with the stock duty mapping |
 
-Both YAML files use the same node name, so either can be sent to the device over the air.
+`hatch-rest.yaml` and `hatch-rest-minimal.yaml` use the same node name, so either can be sent to the device over the air; `unhatched.factory.yaml` builds the release image under the name `hatch-rest` (plus a MAC suffix at runtime).
 
 ## Build, flash, logs
 
@@ -177,7 +177,7 @@ Other build settings to re-check after an upgrade, because they work around ESPH
   without it).
 - Integration: in a virtual environment with `pip install pytest-homeassistant-custom-component`, run
   `python -m pytest` from the repository root (`pytest.ini` points at `tests/`).
-- CI runs both, validates the three YAML files, builds the firmware and runs hassfest and the HACS check.
+- CI runs both, validates the five YAML files, builds the firmware and runs hassfest and the HACS check.
 
 Release test rows that a laptop on the LAN can run against the device are in `scripts/release-test/` (currently
 `cardtest.py`: C1, C2 and the #42 case, at volume 0.10, restoring the Sound and volume it found).

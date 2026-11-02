@@ -83,31 +83,19 @@ Issue numbers refer to [docs/ISSUES.md](docs/ISSUES.md).
    and Hatch Studio served from `www/` at `/unhatched` (optional, so the household's `/hatch` panel stays). Nine
    tests pass against Home Assistant 2026.10.4 (`~/.cache` venv locally, CI on push). Not yet tried on the live
    instance: the Home Assistant side can copy the folder by hand while the repository is private. Next: step 5.
-7. **A self-install path**, in this order:
-   - *Backup and eFuse gate:* `scripts/backup-and-gate.sh` stays mandatory; a browser install erases the flash.
-   - *Firmware, first install:* a GitHub Actions build on the ESPHome project template
-     (`esphome/esphome-project-template`, reusable workflows from `esphome/workflows`) produces a generic factory
-     image per release and a GitHub Pages site with an ESP Web Tools "Install" button (Chrome or Edge, Web Serial,
-     through the same four UART wires). The generic image has no secrets: Wi-Fi through the fallback access point
-     and captive portal or Improv Serial, then Home Assistant discovers it.
-   - *Done 10-30:* the config is split into `unhatched.yaml` (the device package, no credentials, validates on its
-     own) and `hatch-rest.yaml` (this unit's name and secrets, OTA password via `!extend`); the resolved config is
-     unchanged. A generic web-install image and ESPHome Builder adoption both start from `unhatched.yaml`.
-   - *Generic image: built 10-30 on the port branch* (`unhatched.factory.yaml`): no credentials, MAC-suffixed name,
-     Wi-Fi from the fallback hotspot or Improv Serial on its own UART (the logger's serial output stays off).
-     **Decision for the maintainer:** like other ready-made ESPHome images it has no API key and no OTA password
-     until the user adopts it in ESPHome Builder, so anyone on that network could talk to it or reflash it.
-     Remaining: the release workflow and install page (project template), which need the public repository.
-   - *Customising:* `project:` and `dashboard_import:` so ESPHome Builder can adopt it and build the user's own copy
-     (with their API key) from `github://<owner>/<repo>/hatch-rest.yaml@<tag>`. Needs item 2 first.
-   - *Updates:* `update:` and `ota:` on the `http_request` platform, pointed at the release manifest, so the device
-     offers new versions without a laptop.
-   - *Home Assistant:* the integration through HACS (the Marketplace from 2026.11), then the card content.
-   - *Docs:* the README as one path in that order; required versus optional; known issues; tested hardware
-     (one unit); volume and night safety. At release, fold this file into `CONTRIBUTING.md` and
-     [docs/development.md](docs/development.md).
-   - Open question: API encryption on a generic image (no key can be baked in; the docs say a key "may be set at
-     runtime" and that Home Assistant support for setting it is still to come).
+7. **Self-install path: built 11-02.** `unhatched.factory.yaml` is the release image (no credentials, MAC-suffixed
+   name, Wi-Fi from the fallback hotspot; Improv Serial needs ESPHome 2026.10 and comes with the port). CI
+   (`release.yml`, on a `v*` tag) builds it, writes `unhatched.manifest.json` and drafts the GitHub release;
+   `pages.yml` mirrors the latest published release's files onto GitHub Pages with `static/index.html` (ESP Web
+   Tools), because GitHub release downloads have no CORS headers. The firmware's `Firmware` update entity reads the
+   release manifest daily and installs over the air (`update:`/`ota:` on `http_request`); `hatch-rest.yaml` removes
+   it with `update: !remove` because its credentials are compiled in. `dashboard_import` lets ESPHome Builder adopt
+   the device. The API key question is answered: ESPHome 2026.7.4 stores a key set at runtime
+   (`save_noise_psk`), and saved Wi-Fi survives updates when the config has no fixed network. Untested until the
+   repository is public and has a release: BI5 (browser install on a spare board), BI6/BI11 (the update from one
+   release to the next; the first release can only prove the manifest is read). GitHub Pages must be set to
+   "GitHub Actions" in the repository settings before `pages.yml` can deploy; 0.1.0 must be a full release, not a
+   pre-release, or "latest" does not resolve.
 8. **History:** keep `notes/` and [docs/journal.md](docs/journal.md), since they explain why things are the way
    they are, trimmed of session chatter.
 9. **CI: written 10-30, runs after the next push.** `.github/workflows/ci.yml`: validates the three YAML files with

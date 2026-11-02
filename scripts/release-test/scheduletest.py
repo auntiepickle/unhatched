@@ -60,14 +60,14 @@ async def main():
             await wait_for('Firmware', lambda v: True, 5)
             row('BI11 (first release)', 'Firmware' in state, f'update entity state {state.get("Firmware")}; a real update needs a published release')
         else:
-            row('BI11', False, 'no Firmware update entity on this build (expected only on hatch-rest.yaml builds, which remove it)')
+            row('BI11', True, 'n/a on this build: it compiles credentials in and removes the Firmware entity (update: !remove); the release image has it')
         # W2: schedule
         now = datetime.datetime.now()
         bt = (now + datetime.timedelta(minutes=2)).replace(second=0); wk = (now + datetime.timedelta(minutes=4)).replace(second=0)
         c.select_command(key['Sound'], 'Off'); await wait_for('Now Playing', lambda v: v == 'idle', 10)
         c.select_command(key['Bedtime Sound'], 'Rain')
-        c.datetime_time_command(key['Bedtime'], bt.hour, bt.minute, 0)
-        c.datetime_time_command(key['Wake Time'], wk.hour, wk.minute, 0)
+        c.time_command(key['Bedtime'], bt.hour, bt.minute, 0)
+        c.time_command(key['Wake Time'], wk.hour, wk.minute, 0)
         c.switch_command(key['Schedule'], True)
         ok = await wait_for('Bedtime', lambda v: v == bt.strftime('%H:%M:00'), 5) and await wait_for('Schedule', lambda v: v is True, 5)
         log(f'bedtime set to {bt:%H:%M}, wake to {wk:%H:%M}; waiting')
@@ -82,8 +82,8 @@ async def main():
     finally:
         log('restore')
         c.switch_command(key['Schedule'], bool(saved['Schedule']))
-        if saved['Bedtime']: h, m, s_ = map(int, saved['Bedtime'].split(':')); c.datetime_time_command(key['Bedtime'], h, m, s_)
-        if saved['Wake Time']: h, m, s_ = map(int, saved['Wake Time'].split(':')); c.datetime_time_command(key['Wake Time'], h, m, s_)
+        if saved['Bedtime']: h, m, s_ = map(int, saved['Bedtime'].split(':')); c.time_command(key['Bedtime'], h, m, s_)
+        if saved['Wake Time']: h, m, s_ = map(int, saved['Wake Time'].split(':')); c.time_command(key['Wake Time'], h, m, s_)
         if saved['Bedtime Sound']: c.select_command(key['Bedtime Sound'], saved['Bedtime Sound'])
         c.switch_command(key['Clock Display'], bool(saved['Clock Display']))
         if saved['Light'] and saved['Light'][0] == 'off': c.light_command(key['Light'], state=False)

@@ -18,7 +18,7 @@ Columns: **B** = blocker (must pass), **L** = needs someone listening or watchin
 
 | ID | B | L | Check | Pass when |
 |---|---|---|---|---|
-| BI1 | B | | `esphome config` on `unhatched.yaml` (no secrets), and on `hatch-rest.yaml`, `hatch-rest-minimal.yaml` and `hatch-rest-ble.yaml` with `secrets.yaml.example` | All four validate |
+| BI1 | B | | `esphome config` on `unhatched.yaml` and `unhatched.factory.yaml` (no secrets), and on `hatch-rest.yaml`, `hatch-rest-minimal.yaml` and `hatch-rest-ble.yaml` with `secrets.yaml.example` | All five validate |
 | BI2 | B | | Clean checkout, release build | Compiles; image sizes recorded |
 | BI3 | B | | OTA to the release candidate | Reconnects within 2 min; the version is reported; the light and `Clock Display` come back as they were (`Sound` boots Off by design) |
 | BI4 | B | | OTA back to the previous release, then forward again | Both directions work |
