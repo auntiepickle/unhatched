@@ -20,7 +20,8 @@ Two ways to run it:
   it on Spotify; when the album or queue ends, or you switch the app to another device, the Hatch stops and its
   sound loop comes back. `HATCH_QUIET_HOURS="19-6"` refuses to start a stream in those hours.
 
-- `librespot` 0.8.0 is an open-source Spotify Connect receiver. It needs a **Spotify Premium** account: the
+- `librespot` 0.8.0 is an open-source Spotify Connect receiver (an unofficial client; using it is between you and
+  Spotify's terms of use, and the audio is only re-encoded live for the Hatch, never stored). It needs a **Spotify Premium** account: the
   first time someone picks the device in the app, the app hands it a login, which it keeps in `state/system`.
 - `spotify_bridge.py` reads librespot's audio at real-time pace and serves `GET /spotify.mp3`: mono, high-passed at
   150 Hz like the rest of the Hatch's music, limited, resampled to **48 kHz** (44.1 kHz plays at half speed on this

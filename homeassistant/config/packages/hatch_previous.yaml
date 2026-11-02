@@ -1,4 +1,4 @@
-# 2026-10-04 the parent (via the laptop session): a "Previous track" control next to Toot/Stop.
+# 2026-10-04: a "Previous track" control next to Toot/Stop.
 # Playtime running: POST the laptop /prev ({"handled": true}); the show acts like a CD player (> 5 s in = restart the
 # song, first 5 s = the song before, during a joke = replay the song just heard).
 # Playtime off ({"handled": false} or no answer): the same CD-player rule on HA's Theme Songs (picker order).

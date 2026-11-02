@@ -17,10 +17,11 @@ firmware and to the vendor cloud, because it contains the device's own certifica
 - Soldering iron, four thin wires.
 - `esptool` 5.x (5.3.1 was used; the commands are `esptool` and `espefuse`, with dashed subcommands).
 - ESPHome 2026.7.4.
-- Permission to use the serial port (on Arch Linux: membership of the `uucp` group).
+- Permission to use the serial port (membership of the `dialout` group on most distributions, `uucp` on Arch Linux).
 - The device's own 5 V power supply.
 
-Opening the enclosure is not documented in this repository.
+Opening the enclosure is not documented in this repository yet (the maintainer's unit was opened once, before these
+notes were kept); the WROVER module and its pads are shown in [hardware.md](hardware.md) and the solder map.
 
 ## 1. Prepare the firmware first
 
@@ -28,8 +29,9 @@ Do this before you open the device, so a build problem cannot leave you with an 
 
 ```sh
 cp secrets.yaml.example secrets.yaml      # then fill it in; never commit this file
-esphome compile hatch-rest-minimal.yaml
-esphome compile hatch-rest.yaml
+esphome compile hatch-rest.yaml           # the full firmware: a build problem shows up now, not after the erase
+esphome compile hatch-rest-minimal.yaml   # last: both configs build into .esphome/build/nursery-hatch/, and step 5
+                                          # flashes the image that is there, which must be the minimal one
 ```
 
 The first compile downloads the ESP-IDF toolchain and takes a while. The image for the first flash is
@@ -76,7 +78,7 @@ VERIFY=1 scripts/backup-and-gate.sh /dev/ttyUSB0
 The script does not write to the device. It runs, in order:
 
 1. `esptool chip-id` and `flash-id` to confirm communication (expect a 16 MB flash).
-2. `esptool read-mac`. The script prints the MAC of the original unit as "expected"; yours will differ.
+2. `esptool read-mac`. Hatch units start `34:94:54`; set `HATCH_EXPECTED_MAC` if you want the script to print what you expect.
 3. `espefuse summary`, saved to `dumps/local/efuse-summary.txt`, followed by the **hard gate**: it continues only
    if the summary positively shows `FLASH_CRYPT_CNT = 0`, `ABS_DONE_0 = False` and `ABS_DONE_1 = False`.
    Anything else ends with `STOP`. Do not flash in that case. A non-zero BLOCK3 is harmless.
@@ -91,7 +93,7 @@ Then:
 - **Copy the backup to a second location and check its SHA-256 there.**
 - Treat the backup as a secret. It contains your Wi-Fi credentials and the device's cloud certificate and
   private key. `backups/` is ignored by git; keep it that way.
-- Ignore the script's closing hint to run `esphome run hatch-rest.yaml`; continue with step 5 below.
+- The script ends by pointing back here; continue with step 5 below.
 
 If a later `esptool` call fails with "No serial data received" after a command that used
 `--baud 460800 --after no-reset`, run `scripts/stub-baud-reset.py /dev/ttyUSB0` and try again.

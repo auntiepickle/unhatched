@@ -17,8 +17,8 @@ playtime_mode:
   # is off. It now reads this sensor instead: curl failing just yields "unreachable" (no log noise).
   command_line:
     - sensor:
-        name: Cutter Playtime status
-        unique_id: cutter_playtime_status
+        name: Playtime status
+        unique_id: playtime_status
         icon: mdi:laptop
         command: "curl -s -m 3 http://127.0.0.1:8098/status || echo '{}'"
         value_template: "{{ ('on' if value_json.playtime else 'off') if value_json.playtime is defined else 'unreachable' }}"
@@ -176,11 +176,11 @@ playtime_mode:
         - action: homeassistant.update_entity
           continue_on_error: true
           target:
-            entity_id: sensor.cutter_playtime_status
+            entity_id: sensor.playtime_status
         - condition: template
-          value_template: "{{ states('sensor.cutter_playtime_status') in ['on', 'off'] }}"
+          value_template: "{{ states('sensor.playtime_status') in ['on', 'off'] }}"
         - variables:
-            actual: "{{ is_state('sensor.cutter_playtime_status', 'on') }}"
+            actual: "{{ is_state('sensor.playtime_status', 'on') }}"
         - if: "{{ actual }}"
           then:
             - action: input_boolean.turn_off

@@ -33,7 +33,7 @@ The stock sound loops are plain PCM WAV files on the device's microSD card. `hat
   data, which gives a gapless loop.
 - The build needs two things ESPHome leaves out by default: the `fatfs` and `wear_levelling` IDF components,
   and long-file-name support (`CONFIG_FATFS_LFN_NONE: n`, `CONFIG_FATFS_LFN_HEAP: y`). Both are set in the
-  `esp32:` section of `hatch-rest.yaml`.
+  `esp32:` section of `unhatched.yaml`.
 
 The `Sound` select maps names to files in `/Rest_Sounds/WAV/`:
 
@@ -92,7 +92,7 @@ through that pipeline.
 
 `components/speaker/` is a copy of ESPHome 2026.7.4's `speaker` component with a small fix in
 `media_player/audio_pipeline.cpp` (search for `HATCH PATCH`). It is loaded through `external_components`
-in `hatch-rest.yaml`.
+in `unhatched.yaml`.
 
 Why it is needed: after any stream has played once, the unpatched pipeline keeps an internal "finishing"
 flag set and reports *playing* whenever the speaker is running. The card loop uses the same speaker, so it

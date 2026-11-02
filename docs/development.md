@@ -119,7 +119,7 @@ maintainer's go-ahead.
 2. In `CHANGELOG.md`, replace the date placeholder of the release section with the release date and check that its
    "Known issues" list matches the test run. Leave "Unreleased" empty.
 3. Set `esphome: project: version` in `unhatched.yaml` to `<version>` (drop the `-rc.N` suffix), set the default of
-   the `components_source` substitution to `github://auntiepickle/unhatched@v<version>`, and update the version in
+   leave `components_source` at `components` (0.1.0 users build from a checkout; a config that pulls the package from GitHub sets it to `github://auntiepickle/unhatched@v<version>` itself), and update the version in
    `custom_components/hatch_rest/manifest.json` and the README badges. Validate and compile `hatch-rest.yaml`.
 4. Write `docs/release-notes-<version>.md` (the GitHub release body). It lists every known issue from the test run.
 5. Commit on `master`. Run the identifier scan (test plan X1) and `git ls-files` (X2).

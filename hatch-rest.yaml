@@ -15,6 +15,7 @@ substitutions:
   friendly_name: Nursery Hatch
   ha_url: !secret ha_url
   components_source: components   # build from this checkout
+  timezone: America/Los_Angeles   # yours, in IANA form (Europe/Berlin, ...)
 
 packages:
   unhatched: !include unhatched.yaml

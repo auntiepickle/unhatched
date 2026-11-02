@@ -2,11 +2,11 @@
 """Mirror the Hatch SD-card library (WAV copies of all Playtime audio + stories; the card player only plays WAV) into HA's
 www/hatch/card/<path below card/>, served at /local/hatch/card/... for the Hatch to copy onto its card while idle.
 
-Source (2026-10-05, the parent: "we dont want the laptop streaming stuff by default"): the SMB staging folder on the HA host,
-/path/to/hatch-card (share //nas/share/hatch-card, group smbadmin), laid out like the laptop's old :8099:
+Source (2026-10-05; the build workstation must not serve content by default): the SMB staging folder on the HA host,
+/path/to/hatch-card (an SMB share the workstation writes to), laid out like the old :8099 server:
   card_manifest.json   files[] = {path: "card/...", bytes, sha256}
   card/...             the files
---http uses the old the laptop server (http://192.0.2.46:8099/, throttled ~2 MB/s, --rate MBps) instead.
+--http uses the old workstation server (http://192.0.2.46:8099/, throttled ~2 MB/s, --rate MBps) instead.
 
 Skips files whose sha256 already matches, verifies every copy, writes atomically. Files no longer in the manifest are
 removed ONLY when every manifest entry is present and verified (a half-pushed staging folder never deletes anything).

@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Pick your Hatch Rest",
-        "description": "Choose the ESPHome device that runs the Unhatched firmware (0.1.0-alpha.4 rc23 or later).",
+        "description": "Choose the ESPHome device that runs the Unhatched firmware (0.1.0 or later).",
         "data": {
           "device_id": "Device",
           "panel": "Show Hatch Studio in the sidebar"

@@ -15,7 +15,7 @@
 #   notes/audio-init.md        - I2S config + amp enable (AW9110B OUT2)
 #   notes/board-inventory.md   - chips
 #   notes/flashing-procedure.md- backup + flash runbook (BACK UP STOCK FIRST)
-#   notes/hardware-details.md  - button<->expander pin map, LED topology (WIP)
+#   notes/hardware-details.md  - button<->expander pin map, LED topology
 #
 # What runs (all confirmed on hardware):
 #   - Wi-Fi (+ AP fallback + captive portal), API, OTA, logger
@@ -33,13 +33,14 @@ substitutions:
   # Where the custom components (components/) come from: a local path, or github://<owner>/<repo>@<tag> so that a
   # config pulling this package from GitHub gets the matching components. A release sets the tag here.
   components_source: components
+  timezone: America/Los_Angeles   # override in your own config (hatch-rest.yaml shows how)
 
 esphome:
   name: ${name}
   friendly_name: ${friendly_name}
   min_version: 2026.7.0          # tested only on 2026.7.4 (components/speaker is a patched copy of that release)
   project:
-    name: hatch-rest-hack.hatch-rest-2nd-gen
+    name: auntiepickle.unhatched
     version: "0.1.0-rc.1"
   on_boot:
     - priority: -100
@@ -882,7 +883,7 @@ uart:
 time:
   - platform: sntp
     id: sntp_time
-    timezone: America/Los_Angeles
+    timezone: ${timezone}
 
 interval:
   - interval: 10ms

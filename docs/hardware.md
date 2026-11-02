@@ -113,7 +113,7 @@ top, the left side counts 1 to 19 downwards and the right side counts 38 down to
 | 25 | IO0 (GPIO0) | 6th from the bottom on the right |
 
 A drawing with these four points and the checks to make before soldering is in
-[wrover-solder-map.html](wrover-solder-map.html) (open it in a browser). The wiring procedure is in
+[wrover-solder-map.html](wrover-solder-map.html) (download it and open it in a browser; GitHub shows the source). The wiring procedure is in
 [flashing.md](flashing.md).
 
 ## Stock flash layout

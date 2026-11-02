@@ -13,7 +13,7 @@ device's own microSD card keep playing with no cloud and no Wi-Fi.
 ![ESPHome 2026.7.4](https://img.shields.io/badge/ESPHome-2026.7.4-lightgrey)
 ![framework: esp-idf](https://img.shields.io/badge/framework-esp--idf-lightgrey)
 
-**Status: alpha.** Every subsystem works on one unit that is in nightly use. Nothing has been tested on a
+**Status: alpha.** Every subsystem is in nightly use on one unit; the release test ([docs/release-test-plan.md](docs/release-test-plan.md)) records what has been checked and what only the maintainer has listened to. Nothing has been tested on a
 second unit. See [Known issues](#known-issues).
 
 > [!WARNING]
@@ -21,6 +21,8 @@ second unit. See [Known issues](#known-issues).
 >   their owner's trademarks and are used here only to name the device this firmware runs on.
 > - You have to **open the device and solder four wires** to the ESP32 module. That voids the warranty and
 >   can permanently break the device.
+> - **After a power cut the sound does not come back.** The light and the clock setting are restored; `Sound` starts
+>   at Off until you (or Home Assistant) pick it again.
 > - Flashing **erases the stock firmware and the device's cloud identity**. The only way back is the full
 >   16 MB flash backup you take first. Make it, verify it, and keep a second copy somewhere else.
 > - **No Hatch firmware and no Hatch audio is distributed here.** The sound loops are read from the microSD
@@ -64,7 +66,7 @@ Hatch Rest 2nd gen, main board "RIoT Main V1.5". Details and evidence: [docs/har
 | Clock | TM1652 display driver, UART TX GPIO27, 19200 baud 8O1 |
 | Audio | I2S (BCLK GPIO26, WS GPIO25, DOUT GPIO21, MSB format) into an NS4188 class-D amplifier |
 | microSD | SDMMC 1-bit: CLK GPIO14, CMD GPIO15, D0 GPIO2 |
-| Not used yet | DA213 accelerometer (I2C 0x27), two status indicator LEDs (GPIO13 / GPIO32 / GPIO23) |
+| Not used yet | DA213 accelerometer (I2C 0x27), two status indicator LEDs (GPIO13 and GPIO32; GPIO23 is a reference pin) |
 
 The Rest+ 2nd gen appears to use the same main board, but it is **untested** and its battery hardware is
 not supported.
@@ -115,9 +117,9 @@ Read it completely before you pick up the soldering iron.
 
 **Steps**
 
-1. **Configure.** Copy `secrets.yaml.example` to `secrets.yaml` and fill it in. Set your time zone in the
-   `time:` section of `unhatched.yaml` (override it in your own config).
-2. **Wire.** Solder GND, TXD0, RXD0 and IO0 to the module ([solder map](docs/wrover-solder-map.html)).
+1. **Configure.** Copy `secrets.yaml.example` to `secrets.yaml` and fill it in. Set the `timezone` substitution (IANA
+   name) in `hatch-rest.yaml` or your copy of it; `unhatched.yaml` itself is not edited for one unit.
+2. **Wire.** Solder GND, TXD0, RXD0 and IO0 to the module ([solder map](docs/wrover-solder-map.html), download it and open it locally).
    Power the device from its own supply and hold IO0 low while applying power to enter download mode.
 3. **Backup and eFuse gate.** Run `VERIFY=1 scripts/backup-and-gate.sh /dev/ttyUSB0`. It checks the eFuses
    and stops if flash encryption or secure boot is enabled, then reads the whole 16 MB flash twice and
@@ -131,14 +133,16 @@ Read it completely before you pick up the soldering iron.
    ```
 5. **Full config over the air.** Release IO0, power-cycle, wait for the device to join Wi-Fi, then:
    ```sh
-   esphome run hatch-rest.yaml --device <device-ip>
+   esphome run hatch-rest.yaml --device <device-ip>     # or your copy of it (see Repository layout)
    ```
 6. **Add to Home Assistant.** The ESPHome integration discovers the device; enter the
    `api_encryption_key` from your `secrets.yaml` when asked.
 7. **Optional: the Unhatched integration (preview).** In HACS, add `https://github.com/auntiepickle/unhatched`
    as a custom repository (type Integration) and install **Unhatched**; or copy `custom_components/hatch_rest/`
    into your Home Assistant's `custom_components/`. Restart, then add **Unhatched** under Settings > Devices &
-   services. Pick the Hatch; you get a Playback sensor, a `hatch_rest.stop` action and Hatch Studio in the sidebar.
+   services. Pick the Hatch; you get a Playback sensor, a `hatch_rest.stop` action and Hatch Studio in the sidebar. It needs firmware 0.1.0 or newer (rc23 or newer during the preview). On its own it gives the Playback sensor,
+   the Stop action and Hatch Studio's Now view; the Library, Scenes and Modes tabs need the Home Assistant packages
+   in `homeassistant/`.
 
 ## Using it
 
@@ -207,7 +211,8 @@ The full list, with status and detail, is [docs/ISSUES.md](docs/ISSUES.md).
 
 - **Bad update:** if the device no longer joins Wi-Fi it opens the `Hatch-Rest Fallback` access point. If
   it does not boot at all, re-attach the UART wires and flash again as in the first flash.
-- **Back to stock:** write your backup to offset 0. This restores the stock firmware and the cloud identity
+- **Back to stock:** write your backup to offset 0. This should restore the stock firmware and the cloud identity (the
+  maintainer has not performed a rollback on the reference unit; the backup is a byte-for-byte copy of the flash)
   exactly as they were.
   ```sh
   esptool --port /dev/ttyUSB0 write-flash 0 backups/stock-flash-16MB-<date>.bin

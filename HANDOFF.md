@@ -1,6 +1,7 @@
 # Maintainer notes
 
-Short orientation for whoever picks this project up (updated 2026-10-18). User-facing documentation is in [README.md](README.md)
+Short orientation for whoever picks this project up (updated 2026-11-02; this file and the design review stay out
+of the published snapshot, see section C). User-facing documentation is in [README.md](README.md)
 and [docs/](docs/); the history is in [docs/journal.md](docs/journal.md); open work is in
 [docs/ISSUES.md](docs/ISSUES.md).
 
@@ -99,7 +100,8 @@ Issue numbers refer to [docs/ISSUES.md](docs/ISSUES.md).
 
 1. **Private repository created 2026-10-30:** <https://github.com/auntiepickle/unhatched>; its `main` is the local
    `publish` branch (remote `github`). `publish` holds clean snapshots of `master`, committed with the GitHub
-   account's no-reply identity: each new snapshot is `git commit-tree 'master^{tree}' -p publish`, so a push
+   account's no-reply identity: each new snapshot is made by `scripts/publish-snapshot.sh "<message>"` (master's tree
+   minus HANDOFF.md and the design review, `commit-tree` onto `publish`), so a push
    (`git push github publish:main`) fast-forwards and never needs force. `master` is never pushed.
 2. A private repository first, reviewed on GitHub, then made public. HACS works only with public repositories,
    so the integration is tested by hand until then. Creating the repository and every push need the
