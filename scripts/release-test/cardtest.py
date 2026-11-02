@@ -63,7 +63,7 @@ async def main():
                 f'{req_t}: playing after {t_play:.1f}s, Now Playing {np!r}, {state.get("Card Ack")}, idle={idle}')
         # C1: a song (offset near the end to keep it short), a story (same), a joke, a toot; each with a tag
         await play('themes/aladdin.wav@150', 'rt-song', True, 15, 'C1 song')
-        await play('stories/grimm-hunt/001_the_frog_king_or_iron_henry.wav@240', 'rt-story', True, 20, 'C1 story')
+        await play('stories/grimm-hunt/001_the_frog_king_or_iron_henry.wav@493', 'rt-story', True, 20, 'C1 story')   # stories are 24 kHz: this one is 505 s
         await play('jokes/call/kk_01.wav', 'rt-joke', True, 16, 'C1 joke')
         await play('sfx/toot_flutter.wav', 'rt-toot', True, 4, 'C1 toot')
         # C2: offset was covered above; STOP mid-item; a missing file; a bad path

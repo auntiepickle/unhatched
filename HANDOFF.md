@@ -13,8 +13,8 @@ forms, the announcement plan ([docs/release-announcement.md](docs/release-announ
 fixes. This session cannot flash the device or push to GitHub; those steps are in `~/hatch-release-commands.sh` on the
 laptop, each logging to `~/.local/share/hatch-monitor/` for read-back. In order:
 
-1. Run block 1 (OTA rc.1), by day with the Hatch idle. Then hatch-driver reruns `scripts/release-test/cardtest.py`
-   (C1, C2, #42) and records BI3; rolling back to the 10-30 master build and forward again is BI4.
+1. Done 11-02 13:02 (the maintainer authorised device work with a rollback image at hand): rc.1 is on the device,
+   BI3 and BI4 pass, C1/C2/#42 pass on rc.1. The rollback image is `builds/hatch-rest-0.1.0-alpha.4-rc23.ota.bin`.
 2. Run blocks 2 and 3 (push the snapshot to the private GitHub repo; description, topics, issues). CI then runs
    hassfest and the HACS check (I2).
 3. Approve, in the Home Assistant session, its rows (S, H, P, SP), the integration hand-copy test (I1-I3) and the
@@ -48,7 +48,7 @@ Issue numbers refer to [docs/ISSUES.md](docs/ISSUES.md).
 4. **Decisions owed by the household:** #36 Room Theme evening cutoff; #14 feed/diaper buttons and the red
    projector; #10 should `Sound = Off` stop a stream; #9 heartbeat inaudible at night.
 5. **Spotify:** a toot during a Spotify story is a no-op (#40); direct mode is untested on hardware (#41).
-6. **Release candidate 0.1.0-rc.1 (built 11-02, not flashed):** master on ESPHome 2026.7.4, i.e. the rc23 firmware
+6. **Release candidate 0.1.0-rc.1 (on the device since 11-02 12:58):** master on ESPHome 2026.7.4, i.e. the rc23 firmware
    plus the config split and the #42 fix (a superseded item's `Card Ack` was lost to the API's 100 ms state batch;
    found by release test C2). Results so far in [docs/test-runs/0.1.0-rc.1.md](docs/test-runs/0.1.0-rc.1.md):
    C1, C2 and D10 pass on rc23; the Home Assistant side was asked for its rows on 11-02. Next: OTA rc.1 (BI3/BI4,
