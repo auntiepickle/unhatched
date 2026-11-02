@@ -109,23 +109,24 @@ Some scripts still contain addresses and names from the original bench setup.
 
 ## Release procedure
 
-GitHub `main` is a snapshot branch: the local `publish` branch holds clean snapshots of `master`, each made with
-`git commit-tree 'master^{tree}' -p publish`, and `git push github publish:main` fast-forwards it. `master` is never
-pushed. HACS installs from GitHub releases, not from tags alone. Every push and the release itself need the
-maintainer's go-ahead.
+GitHub `main` is a snapshot branch: the local `publish` branch holds clean snapshots of `master` made by
+`scripts/publish-snapshot.sh` (master's tree without the maintainer-only files, committed with the GitHub account's
+identity), and `git push github publish:main` fast-forwards it. `master` is never pushed. HACS installs from GitHub
+releases, not from tags alone. The maintainer pushes and publishes in person.
 
 1. Run the [release test plan](release-test-plan.md) on the release candidate. Record every row in
    `docs/test-runs/<version>.md`. A failed blocker stops the release; a failed non-blocker becomes a known issue.
 2. In `CHANGELOG.md`, replace the date placeholder of the release section with the release date and check that its
    "Known issues" list matches the test run. Leave "Unreleased" empty.
-3. Set `esphome: project: version` in `unhatched.yaml` to `<version>` (drop the `-rc.N` suffix), set the default of
-   leave `components_source` at `components` (0.1.0 users build from a checkout; a config that pulls the package from GitHub sets it to `github://auntiepickle/unhatched@v<version>` itself), and update the version in
-   `custom_components/hatch_rest/manifest.json` and the README badges. Validate and compile `hatch-rest.yaml`.
+3. Set `esphome: project: version` in `unhatched.yaml` to `<version>` (drop the `-rc.N` suffix) and the version in
+   `custom_components/hatch_rest/manifest.json` and the README badges. `components_source` stays `components`
+   (users build from a checkout; a config that pulls the package from GitHub sets it to
+   `github://auntiepickle/unhatched@v<version>` itself). Validate and compile `hatch-rest.yaml`.
 4. Write `docs/release-notes-<version>.md` (the GitHub release body). It lists every known issue from the test run.
 5. Commit on `master`. Run the identifier scan (test plan X1) and `git ls-files` (X2).
 6. Snapshot to the publish branch and tag it there:
    ```sh
-   git update-ref refs/heads/publish "$(git commit-tree 'master^{tree}' -p publish -m '<version>')"
+   scripts/publish-snapshot.sh 'Unhatched <version>'
    git tag -a v<version> publish -m 'Unhatched <version>'
    git push github publish:main
    git push github v<version>
@@ -160,7 +161,6 @@ Other build settings to re-check after an upgrade, because they work around ESPH
 
 - [notes/README.md](../notes/README.md): index of the reverse-engineering notes
 - [journal.md](journal.md): chronological log
-- [../HANDOFF.md](../HANDOFF.md): maintainer notes
 
 ## Tests
 

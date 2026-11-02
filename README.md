@@ -240,7 +240,7 @@ The full list, with status and detail, is [docs/ISSUES.md](docs/ISSUES.md).
 | `docs/` | [Hardware](docs/hardware.md), [flashing](docs/flashing.md), [audio](docs/audio.md), [Home Assistant](docs/home-assistant.md), [development](docs/development.md), [journal](docs/journal.md) |
 | `notes/` | Reverse-engineering working notes ([index](notes/README.md)) |
 | `dumps/` | Non-secret listings and checksums from the original unit |
-| `CHANGELOG.md`, `CONTRIBUTING.md`, `HANDOFF.md` | Release notes, contribution guide, maintainer notes |
+| `CHANGELOG.md`, `CONTRIBUTING.md` | Release notes, contribution guide |
 
 `backups/`, `firmware/`, `extracted/`, `analysis/`, `logs/` and `secrets.yaml` are local only and ignored by git.
 
