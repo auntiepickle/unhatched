@@ -100,6 +100,8 @@ are in [docs/release-notes-0.1.0.md](docs/release-notes-0.1.0.md).
 - Playtime show voices: Chatterbox for the storyteller and the kid, Kokoro for phonics.
 
 ### Fixed
+- Selecting `Sound = Off` within a few seconds of picking another sound no longer leaves the new sound looping; a
+  switch no longer fails with `Parent bus is busy` and a one-second gap (#43).
 - A `Card Ack` for an item that another `Card Play` or `STOP` replaced is no longer lost to the API's 100 ms state batch (#42).
 - Playtime show: switching Playtime off now stops the card item it had started (it played on before);
   `/status` reports the current item for as long as the show runs, and null once it exits.
@@ -119,8 +121,6 @@ are in [docs/release-notes-0.1.0.md](docs/release-notes-0.1.0.md).
 
 Open issues a user can meet, from [docs/ISSUES.md](docs/ISSUES.md) (numbers are its issue numbers).
 
-- Switching a card loop to a sound with a different sample rate sometimes logs `Parent bus is busy` and starts one
-  second late (#43).
 - Tested on a single unit (HBREST2) in one nursery; the Rest+ 2nd gen is untested and its battery hardware is not
   supported.
 - The firmware needs the patched copy of ESPHome's `speaker` component in `components/speaker/`, so it builds only

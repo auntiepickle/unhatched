@@ -49,7 +49,7 @@ second unit. See [Known issues](#known-issues).
   Wi-Fi in the audio path. The firmware writes only inside `/Playtime/`, never to the stock folders.
 - **Around the device** (optional): the Playtime show, Hatch Studio (a Home Assistant panel) and a Home
   Assistant configuration for bedtime, stories, songs and toots. See [docs/home-assistant.md](docs/home-assistant.md),
-  [portal/](portal/README.md), [homeassistant/](homeassistant/NOTES.md) and the [HACS plan](docs/hacs-plan.md).
+  [portal/](portal/README.md), [homeassistant/](homeassistant/README.md) and the [HACS plan](docs/hacs-plan.md).
 - **Install from the browser**: a ready-made image with no credentials inside, flashed from Chrome or Edge at
   <https://auntiepickle.github.io/unhatched/> over the same four soldered wires; Wi-Fi is entered through the
   `Hatch-Rest Fallback` hotspot, then Home Assistant discovers the device. Or build your own with your credentials
@@ -244,8 +244,6 @@ two schedule times.
 - **`Sound = Off` does not stop a stream**; it only stops the card loop.
 - **Turning the light on from off drops the effect.** Set the effect after the light is on (the Home Assistant
   script `hatch_set_effect` does this).
-- **A one-second gap and a red log line** (`Parent bus is busy`) when switching between card sounds of different sample
-  rates, sometimes.
 - **Small clicks** on some audio transitions, and an occasional glitch at the start of a card song while the
   light and the display change at the same moment.
 - **After a Wi-Fi stall a stream reconnects** and keeps playing as far as the logs show; whether it is always

@@ -135,7 +135,7 @@ struct Player {
   uint32_t loops = 0;
   // Fades: every start ramps in, every stop/switch requested through request()/fade_out() ramps out first.
   float gain = 0.0f; uint32_t rate_ = 32000; uint16_t ch_ = 1;
-  bool fading_out = false, fade_done = false, draining = false; uint32_t drain_since = 0;
+  bool fading_out = false, fade_done = false, draining = false, stop_sent = false; uint32_t drain_since = 0;
   std::string next_path;                             // track to start once the fade-out has drained
   static constexpr float FADE_S = 1.5f;
   // Play-once mode (Playtime from the card, /Playtime/...): no loop, a 30 ms fade-in so the first word of a joke
@@ -160,7 +160,7 @@ struct Player {
     if (f) { fclose(f); f = nullptr; }
     if (playing) { spk->stop(); ESP_LOGI(TAG, "stopped"); }
     playing = false; have = off = 0; path.clear();
-    fading_out = fade_done = draining = false; next_path.clear(); gain = 0.0f;
+    fading_out = fade_done = draining = stop_sent = false; next_path.clear(); gain = 0.0f;
   }
 
   // Parse RIFF chunks (handles the JUNK/fact/bext chunks some stock files carry), then start looping.
@@ -210,7 +210,8 @@ struct Player {
   }
 
   // Soft stop: ramp the loop down, let the speaker play out what is buffered, then stop (playing goes false).
-  void fade_out() { if (playing && !draining) { fading_out = true; next_path.clear(); } }
+  // A switch that is already draining keeps draining but forgets its next track, so Off always ends in silence (#43).
+  void fade_out() { if (!playing) return; next_path.clear(); if (!draining) fading_out = true; }
 
   // Soft start / switch: start `p` now if idle, otherwise fade the current loop out first. Asking for the
   // track that is already looping (even mid fade-out) just keeps or brings it back, with no gap.
@@ -228,18 +229,22 @@ struct Player {
   void pump(esphome::speaker::Speaker *spk) {
     if (!playing) return;
     if (draining) {                                  // fade-out written; wait for the speaker to play it out
-      if (!spk->is_stopped() && esphome::millis() - drain_since < 3000) return;
-      if (!spk->is_stopped()) spk->stop();
+      uint32_t t = esphome::millis() - drain_since;
+      if (!spk->is_stopped()) {
+        if (t < 3000) return;                        // the buffered tail is still playing out
+        if (!stop_sent) { spk->stop(); stop_sent = true; }
+        if (t < 4500) return;                        // let the I2S driver release the bus before the next start (#43)
+      }
       std::string nxt = next_path;
       if (f) { fclose(f); f = nullptr; }
-      playing = false; draining = fading_out = fade_done = false; next_path.clear(); path.clear(); have = off = 0;
+      playing = false; draining = fading_out = fade_done = stop_sent = false; next_path.clear(); path.clear(); have = off = 0;
       ESP_LOGI(TAG, "faded out");
       if (!nxt.empty()) start(spk, nxt);
       return;
     }
     if (!f) return;
     for (int i = 0; i < 6; i++) {
-      if (off >= have && fade_done) { spk->finish(); draining = true; drain_since = esphome::millis(); return; }
+      if (off >= have && fade_done) { spk->finish(); draining = true; stop_sent = false; drain_since = esphome::millis(); return; }
       if (off >= have) {
         if (remaining <= 0 && once) { fade_done = true; finished = true; continue; }   // end of a play-once file: drain and stop
         if (remaining <= 0) { fseek(f, data_start, SEEK_SET); remaining = data_len; loops++; }
