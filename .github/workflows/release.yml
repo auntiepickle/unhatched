@@ -1,0 +1,159 @@
+name: Release
+
+# Builds the generic web-install image (unhatched.factory.yaml, no credentials) for a version tag and drafts the
+# GitHub release with three assets:
+#   unhatched-<version>.factory.bin   whole-flash image for ESP Web Tools (offset 0)
+#   unhatched-<version>.ota.bin       app image for over-the-air updates
+#   unhatched.manifest.json           one manifest for ESP Web Tools and ESPHome's http_request update platform
+# The manifest name carries no version: devices fetch .../releases/latest/download/unhatched.manifest.json, and
+# pages.yml mirrors the same three files into the install page. The maintainer reviews the draft and publishes it.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to build (v<version>); defaults to the tag the workflow runs on"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+env:
+  ESPHOME_VERSION: "2026.7.4"   # components/speaker is a patched copy of this release
+  DEVICE_NAME: hatch-rest       # `name` in unhatched.factory.yaml; name_add_mac_suffix does not change the build dir
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Resolve the tag and version
+        id: tag
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          tag="${INPUT_TAG:-}"
+          if [ -z "$tag" ]; then
+            if [ "$REF_TYPE" != "tag" ]; then
+              echo "::error::Run this workflow on a tag or pass the tag input"; exit 1
+            fi
+            tag="$REF_NAME"
+          fi
+          case "$tag" in v*) ;; *) echo "::error::Tag must look like v<version>, got '$tag'"; exit 1 ;; esac
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.tag.outputs.tag }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.platformio
+            ~/.cache/esphome
+          key: esphome-${{ env.ESPHOME_VERSION }}-${{ hashFiles('unhatched.yaml', 'unhatched.factory.yaml') }}
+          restore-keys: esphome-${{ env.ESPHOME_VERSION }}-
+
+      - name: Install ESPHome
+        run: pip install "esphome==${ESPHOME_VERSION}"
+
+      - name: Secrets for validation (throwaway values; the release image has none)
+        run: |
+          key="$(openssl rand -base64 32)"
+          sed "s|^api_encryption_key: \"REPLACE\"|api_encryption_key: \"${key}\"|" secrets.yaml.example > secrets.yaml
+
+      - name: Validate the configurations
+        run: |
+          for y in unhatched.factory.yaml hatch-rest.yaml; do
+            echo "::group::$y"; esphome config "$y" > /dev/null; echo "::endgroup::"
+          done
+
+      - name: Check that the project version matches the tag
+        env:
+          VERSION: ${{ steps.tag.outputs.version }}
+        run: |
+          esphome config unhatched.factory.yaml > resolved.yaml
+          python - <<'EOF'
+          import os, sys, yaml
+          class Loader(yaml.SafeLoader):
+              pass
+          Loader.add_multi_constructor("", lambda loader, suffix, node: None)   # !lambda, !secret and friends
+          with open("resolved.yaml") as f:
+              config = yaml.load(f, Loader=Loader)
+          built = str(config["esphome"]["project"]["version"])
+          wanted = os.environ["VERSION"]
+          if built != wanted:
+              print(f"::error::esphome: project: version is {built!r} but the tag says {wanted!r}")
+              sys.exit(1)
+          print(f"project version {built} matches the tag")
+          EOF
+
+      - name: Compile the generic image
+        run: esphome compile unhatched.factory.yaml
+
+      - name: Collect the images and write the manifest
+        env:
+          VERSION: ${{ steps.tag.outputs.version }}
+        run: |
+          build=".esphome/build/${DEVICE_NAME}/build"
+          ls -l "$build/firmware.factory.bin" "$build/firmware.ota.bin"
+          mkdir -p dist
+          cp "$build/firmware.factory.bin" "dist/unhatched-${VERSION}.factory.bin"
+          cp "$build/firmware.ota.bin" "dist/unhatched-${VERSION}.ota.bin"
+          python - <<'EOF'
+          import hashlib, json, os
+          v = os.environ["VERSION"]
+          with open(f"dist/unhatched-{v}.ota.bin", "rb") as f:
+              md5 = hashlib.md5(f.read()).hexdigest()
+          manifest = {
+              "name": "Unhatched",
+              "version": v,
+              "home_assistant_domain": "esphome",
+              "new_install_prompt_erase": True,
+              "builds": [{
+                  "chipFamily": "ESP32",
+                  "parts": [{"path": f"unhatched-{v}.factory.bin", "offset": 0}],
+                  "ota": {
+                      "path": f"unhatched-{v}.ota.bin",
+                      "md5": md5,
+                      "summary": f"Unhatched {v}",
+                      "release_url": f"https://github.com/auntiepickle/unhatched/releases/tag/v{v}",
+                  },
+              }],
+          }
+          with open("dist/unhatched.manifest.json", "w") as f:
+              json.dump(manifest, f, indent=2)
+              f.write("\n")
+          print(open("dist/unhatched.manifest.json").read())
+          EOF
+          ls -l dist
+
+      - name: Draft the GitHub release and upload the assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.tag }}
+          VERSION: ${{ steps.tag.outputs.version }}
+        run: |
+          notes="docs/release-notes-${VERSION}.md"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "Release $TAG exists; replacing its assets"
+          elif [ -f "$notes" ]; then
+            gh release create "$TAG" --draft --title "Unhatched ${VERSION}" --notes-file "$notes"
+          else
+            echo "::warning::$notes is missing; using generated notes"
+            gh release create "$TAG" --draft --title "Unhatched ${VERSION}" --generate-notes
+          fi
+          gh release upload "$TAG" --clobber \
+            "dist/unhatched-${VERSION}.factory.bin" \
+            "dist/unhatched-${VERSION}.ota.bin" \
+            dist/unhatched.manifest.json
+          gh release view "$TAG"

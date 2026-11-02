@@ -1,0 +1,56 @@
+name: Pages
+
+# Deploys static/ (the browser install page) to GitHub Pages, together with a mirror of the latest release's
+# unhatched.manifest.json and the two images it points at. GitHub release downloads carry no CORS headers, so
+# ESP Web Tools can only read the manifest from the page's own origin; mirroring at deploy time keeps the site
+# current without a commit per release. Publishing a release re-runs this workflow.
+
+on:
+  push:
+    branches: [main]
+    paths: ["static/**", ".github/workflows/pages.yml"]
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/configure-pages@v5
+
+      - name: Assemble the site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p _site
+          cp -r static/. _site/
+          # Latest published release (drafts and pre-releases are not "latest", as for releases/latest/download).
+          if gh release download --dir _site \
+               --pattern 'unhatched.manifest.json' --pattern 'unhatched-*.factory.bin' --pattern 'unhatched-*.ota.bin'; then
+            echo "Mirrored the latest release assets"
+          else
+            echo "::warning::No published release yet; the install button has nothing to install"
+          fi
+          ls -l _site
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - uses: actions/deploy-pages@v4
+        id: deployment
