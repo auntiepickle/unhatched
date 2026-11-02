@@ -30,9 +30,11 @@ substitutions:
   name: nursery-hatch
   friendly_name: Nursery Hatch
   ha_url: http://homeassistant.local:8123   # Home Assistant base URL (hosts /local/hatch); override in your config
-  # Where the custom components (components/) come from: a local path, or github://<owner>/<repo>@<tag> so that a
-  # config pulling this package from GitHub gets the matching components. A release sets the tag here.
-  components_source: components
+  # Where the custom components (components/) come from. A config that pulls this package from GitHub (ESPHome
+  # Builder adoption, dashboard_import below) gets them from the same branch; a local path in a remote package would
+  # be looked up in the user's own config folder. Builds from a checkout (hatch-rest.yaml, unhatched.factory.yaml)
+  # set it to the local `components`.
+  components_source: github://auntiepickle/unhatched@main
   timezone: America/Los_Angeles   # override in your own config (hatch-rest.yaml shows how)
 
 esphome:

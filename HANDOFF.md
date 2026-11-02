@@ -64,9 +64,9 @@ Issue numbers refer to [docs/ISSUES.md](docs/ISSUES.md).
 1. **Done 10-30:** the maintainer's name is out of the tracked files.
 2. **Components (D5): done 10-30.** The four headers are the header-only `components/hatch_rest/` component,
    loaded with `hatch_rest:`; the build is unchanged (same image size, same functions). The source is the
-   substitution `components_source` (local `components` by default; `hatch-rest.yaml` sets it too). At release,
-   set the default in `unhatched.yaml` to `github://auntiepickle/unhatched@<tag>` so a config that pulls the
-   package from GitHub gets matching components (release test BI9).
+   substitution `components_source`: `github://auntiepickle/unhatched@main` by default, so a config that pulls the
+   package from GitHub (ESPHome Builder adoption via `dashboard_import`) gets matching components; `hatch-rest.yaml`
+   and `unhatched.factory.yaml` set the local `components` (release test BI9).
 3. **Current ESPHome:** the firmware is pinned to ESPHome 2026.7.4 because of the patched speaker component, while
    new users (and the Home Assistant side's builder, 2026.10.1 since 10-30) run current versions. Port the patch to
    the current release and re-run the release test on it; until then, never update the Hatch from an ESPHome

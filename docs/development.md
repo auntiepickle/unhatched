@@ -119,9 +119,9 @@ releases, not from tags alone. The maintainer pushes and publishes in person.
 2. In `CHANGELOG.md`, replace the date placeholder of the release section with the release date and check that its
    "Known issues" list matches the test run. Leave "Unreleased" empty.
 3. Set `esphome: project: version` in `unhatched.yaml` to `<version>` (drop the `-rc.N` suffix) and the version in
-   `custom_components/hatch_rest/manifest.json` and the README badges. `components_source` stays `components`
-   (users build from a checkout; a config that pulls the package from GitHub sets it to
-   `github://auntiepickle/unhatched@v<version>` itself). Validate and compile `hatch-rest.yaml`.
+   `custom_components/hatch_rest/manifest.json` and the README badges. `components_source` needs no change: `unhatched.yaml`
+   points at `github://auntiepickle/unhatched@main` for configs that pull the package from GitHub (ESPHome Builder
+   adoption), and the checkout builds (`hatch-rest.yaml`, `unhatched.factory.yaml`) override it with `components`. Validate and compile `hatch-rest.yaml`.
 4. Write `docs/release-notes-<version>.md` (the GitHub release body). It lists every known issue from the test run.
 5. Commit on `master`. Run the identifier scan (test plan X1) and `git ls-files` (X2).
 6. Snapshot to the publish branch and tag it there:

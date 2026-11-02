@@ -12,6 +12,7 @@
 substitutions:
   name: hatch-rest
   friendly_name: Hatch Rest
+  components_source: components   # CI builds the release image from the tagged checkout
 
 packages:
   unhatched: !include unhatched.yaml
