@@ -48,7 +48,7 @@ Issue numbers refer to [docs/ISSUES.md](docs/ISSUES.md).
 4. **Decisions owed by the household:** #36 Room Theme evening cutoff; #14 feed/diaper buttons and the red
    projector; #10 should `Sound = Off` stop a stream; #9 heartbeat inaudible at night.
 5. **Spotify:** a toot during a Spotify story is a no-op (#40); direct mode is untested on hardware (#41).
-6. **Release candidate 0.1.0-rc.1 (on the device since 11-02 12:58):** master on ESPHome 2026.7.4, i.e. the rc23 firmware
+6. **Release candidate 0.1.0-rc.2 (on the device since 11-02 15:58; rc.1 from 12:58):** master on ESPHome 2026.7.4, i.e. the rc23 firmware
    plus the config split and the #42 fix (a superseded item's `Card Ack` was lost to the API's 100 ms state batch;
    found by release test C2). Results so far in [docs/test-runs/0.1.0-rc.1.md](docs/test-runs/0.1.0-rc.1.md):
    C1, C2 and D10 pass on rc23; the Home Assistant side was asked for its rows on 11-02. Next: OTA rc.1 (BI3/BI4,
