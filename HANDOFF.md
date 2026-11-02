@@ -20,7 +20,8 @@ laptop, each logging to `~/.local/share/hatch-monitor/` for read-back. In order:
 3. Approve, in the Home Assistant session, its rows (S, H, P, SP), the integration hand-copy test (I1-I3) and the
    export re-scrub/split with a start-here README in `homeassistant/`.
 4. The listening rows (D1-D8, H1, H5, H8) with someone at the device, and the opening-the-case paragraph for
-   [docs/flashing.md](docs/flashing.md), which only the person who opened the unit can write.
+   [docs/flashing.md](docs/flashing.md), which only the person who opened the unit can write. **The release blocks
+   on that paragraph (test plan BI10; the maintainer agreed 11-02).**
 5. Seven nights on rc.1 (K1), then the sign-off (X5): version 0.1.0, tag, release, public, and the announcement
    plan's day 0 (suggested after Home Assistant 2026.11 ships on 11-04).
 

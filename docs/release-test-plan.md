@@ -27,6 +27,7 @@ Columns: **B** = blocker (must pass), **L** = needs someone listening or watchin
 | BI7 | B | | Follow the README from a fresh checkout up to the flashing step | Every command works as written; no step relies on knowledge outside the docs |
 | BI8 | B | | Backup and eFuse gate script on the bench (read only) | Reads the eFuses, stops on a bad gate, verifies two reads of the flash |
 | BI9 | B | | A config outside the checkout that pulls `unhatched.yaml` from the release tag (`packages:` with `github://`) | Validates and builds; the components come from the same tag (`components_source`) |
+| BI10 | B | | Opening the case is documented in [flashing.md](flashing.md): fasteners, clips, which cable to unplug, where the module sits | A reader can open the unit from the text alone (written by the maintainer, who opened it) |
 
 ## 2. The device on its own
 
