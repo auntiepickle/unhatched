@@ -73,6 +73,7 @@ Everything below has been on the device as release candidates rc5 to rc23 of `0.
 - Playtime show voices: Chatterbox for the storyteller and the kid, Kokoro for phonics.
 
 ### Fixed
+- A `Card Ack` for an item that another `Card Play` or `STOP` replaced is no longer lost to the API's 100 ms state batch (#42).
 - Playtime show: switching Playtime off now stops the card item it had started (it played on before);
   `/status` reports the current item for as long as the show runs, and null once it exits.
 - Spotify bridge: dropping a stalled listener no longer blocks under the lock (the whole bridge froze ~25 s and ended

@@ -40,7 +40,7 @@ esphome:
   min_version: 2026.7.0          # tested only on 2026.7.4 (components/speaker is a patched copy of that release)
   project:
     name: hatch-rest-hack.hatch-rest-2nd-gen
-    version: "0.1.0-alpha.4"
+    version: "0.1.0-rc.1"
   on_boot:
     - priority: -100
       then:
@@ -239,6 +239,10 @@ globals:
     type: bool
     restore_value: no
     initial_value: "false"
+  - id: ack_closed_ms      # when card_ack_close last published; the next Card Ack waits out the API batch (#42)
+    type: uint32_t
+    restore_value: no
+    initial_value: "0"
 
 # -----------------------------------------------------------------------------
 # Outputs
@@ -593,6 +597,13 @@ script:
             - lambda: |-
                 if (hatch_sd::player.playing && hatch_sd::player.once) hatch_sd::player.stop(id(i2s_speaker));
                 id(card_ack_close).execute();
+            # The API sends one state per entity per 100 ms batch (#42): if an item was just closed, let its
+            # "stopped:" ack leave before this request's own answer replaces it.
+            - wait_until:
+                condition:
+                  lambda: 'return millis() - id(ack_closed_ms) > 120;'
+                timeout: 200ms
+            - lambda: |-
                 size_t h = req.rfind('#');
                 if (h != std::string::npos) id(card_ack).publish_state("stopped:STOP#" + req.substr(h + 1));
                 id(amp_off_delayed).execute();
@@ -619,13 +630,17 @@ script:
                 condition:
                   lambda: 'return id(i2s_speaker).is_stopped();'
                 timeout: 1500ms
+            - lambda: 'id(card_ack_close).execute();'          # the previous item ended (stopped) before this one
+            - wait_until:                                       # and its ack has left the API batch (#42, see STOP above)
+                condition:
+                  lambda: 'return millis() - id(ack_closed_ms) > 120;'
+                timeout: 200ms
             - lambda: |-
                 std::string r = req, tag; float off = 0;
                 size_t h = r.rfind('#');
                 if (h != std::string::npos) { tag = r.substr(h + 1); r = r.substr(0, h); }
                 size_t at = r.rfind('@');
                 if (at != std::string::npos) { off = atof(r.c_str() + at + 1); r = r.substr(0, at); }
-                id(card_ack_close).execute();                     // the previous item ended (stopped) before this one
                 std::string sfx = tag.empty() ? "" : "#" + tag;
                 if (r.find("..") != std::string::npos || r.empty() || r[0] == '/') { id(card_ack).publish_state("error:bad-request:" + r + sfx); return; }
                 id(amp_off_delayed).stop(); id(amp_enable).turn_on();
@@ -646,6 +661,7 @@ script:
           std::string sfx = id(ack_tag).empty() ? "" : "#" + id(ack_tag);
           const char *how = hatch_sd::player.finished ? "done:" : hatch_sd::player.read_error ? "error:read:" : "stopped:";
           id(card_ack).publish_state(how + id(ack_path) + sfx);
+          id(ack_closed_ms) = millis();
   - id: sd_takeover
     mode: restart
     parameters:

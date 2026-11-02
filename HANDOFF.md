@@ -27,7 +27,13 @@ Issue numbers refer to [docs/ISSUES.md](docs/ISSUES.md).
 4. **Decisions owed by the household:** #36 Room Theme evening cutoff; #14 feed/diaper buttons and the red
    projector; #10 should `Sound = Off` stop a stream; #9 heartbeat inaudible at night.
 5. **Spotify:** a toot during a Spotify story is a no-op (#40); direct mode is untested on hardware (#41).
-6. **Release test:** [docs/release-test-plan.md](docs/release-test-plan.md), run on the release candidate:
+6. **Release candidate 0.1.0-rc.1 (built 11-02, not flashed):** master on ESPHome 2026.7.4, i.e. the rc23 firmware
+   plus the config split and the #42 fix (a superseded item's `Card Ack` was lost to the API's 100 ms state batch;
+   found by release test C2). Results so far in [docs/test-runs/0.1.0-rc.1.md](docs/test-runs/0.1.0-rc.1.md):
+   C1, C2 and D10 pass on rc23; the Home Assistant side was asked for its rows on 11-02. Next: OTA rc.1 (BI3/BI4,
+   maintainer's go-ahead), rerun C1/C2 with the #42 case (`scripts/release-test/cardtest.py`), the listening rows
+   with someone at the device, then the seven-night soak.
+7. **Release test:** [docs/release-test-plan.md](docs/release-test-plan.md), run on the release candidate:
    every feature, the install and update paths, a stream-drop test for #38, and a seven-night soak. The Home
    Assistant side runs its sections and reports results. Nothing goes public until every blocker passes and
    the maintainer signs off on the results.

@@ -138,6 +138,9 @@ Other build settings to re-check after an upgrade, because they work around ESPH
   `python -m pytest` from the repository root (`pytest.ini` points at `tests/`).
 - CI runs both, validates the three YAML files, builds the firmware and runs hassfest and the HACS check.
 
+Release test rows that a laptop on the LAN can run against the device are in `scripts/release-test/` (currently
+`cardtest.py`: C1, C2 and the #42 case, at volume 0.10, restoring the Sound and volume it found).
+
 ## Watching the device
 
 `scripts/hatch-status.py` prints a read-only snapshot (firmware build, media state, light, `Now Playing`, `Card Ack`,
