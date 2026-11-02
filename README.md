@@ -18,7 +18,7 @@ second unit. See [Known issues](#known-issues).
 
 > [!WARNING]
 > - This project is **not affiliated with, endorsed by or supported by Hatch**. "Hatch" and "Hatch Rest" are
->   their owner's trademarks and are used here only to name the device this firmware runs on.
+>   trademarks of Hatch Baby, Inc. and are used here only to name the device this firmware runs on.
 > - You have to **open the device and solder four wires** to the ESP32 module. That voids the warranty and
 >   can permanently break the device.
 > - **After a power cut the sound does not come back.** The light and the clock setting are restored; `Sound` starts
@@ -137,12 +137,13 @@ Read it completely before you pick up the soldering iron.
    ```
 6. **Add to Home Assistant.** The ESPHome integration discovers the device; enter the
    `api_encryption_key` from your `secrets.yaml` when asked.
-7. **Optional: the Unhatched integration (preview).** In HACS, add `https://github.com/auntiepickle/unhatched`
-   as a custom repository (type Integration) and install **Unhatched**; or copy `custom_components/hatch_rest/`
-   into your Home Assistant's `custom_components/`. Restart, then add **Unhatched** under Settings > Devices &
-   services. Pick the Hatch; you get a Playback sensor, a `hatch_rest.stop` action and Hatch Studio in the sidebar. It needs firmware 0.1.0 or newer (rc23 or newer during the preview). On its own it gives the Playback sensor,
-   the Stop action and Hatch Studio's Now view; the Library, Scenes and Modes tabs need the Home Assistant packages
-   in `homeassistant/`.
+7. **Optional: the Unhatched integration (preview).** On Home Assistant 2026.11 or newer open Settings > Marketplace,
+   choose *Add from link* and paste `https://github.com/auntiepickle/unhatched`; on 2026.10 or older add the same
+   link in HACS as a custom repository (type Integration). Install **Unhatched**, or copy
+   `custom_components/hatch_rest/` into your Home Assistant's `custom_components/`. Restart, then add **Unhatched**
+   under Settings > Devices & services and pick the Hatch. It needs firmware 0.1.0 or newer (rc23 or newer during
+   the preview). On its own it gives a Playback sensor, the `hatch_rest.stop` action and Hatch Studio's Now view in
+   the sidebar; the Library, Scenes and Modes tabs need the Home Assistant packages in `homeassistant/`.
 
 ## Using it
 
@@ -249,7 +250,8 @@ The full list, with status and detail, is [docs/ISSUES.md](docs/ISSUES.md).
 - [ESPHome](https://esphome.io) and its contributors: the firmware framework, and the `speaker` component
   vendored under `components/speaker/`.
 - [Espressif](https://www.espressif.com) for ESP-IDF and esptool.
-- "Hatch" and "Rest" are trademarks of their owner and are used here only to identify the hardware.
+- "Hatch" and "Hatch Rest" are trademarks of Hatch Baby, Inc. and are used here only to identify the hardware. This
+  project is not affiliated with or endorsed by Hatch.
 
 ## Licence
 

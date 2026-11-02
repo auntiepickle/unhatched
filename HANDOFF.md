@@ -5,7 +5,26 @@ of the published snapshot, see section C). User-facing documentation is in [READ
 and [docs/](docs/); the history is in [docs/journal.md](docs/journal.md); open work is in
 [docs/ISSUES.md](docs/ISSUES.md).
 
-## Road to the first public release (planned 2026-10-30)
+## Where the release stands (2026-11-02) and what only the maintainer can do
+
+Everything that could be prepared without the maintainer is done and committed: 0.1.0-rc.1 firmware (built, image in
+`builds/`), the release test records so far, the 0.1.0 changelog and release notes, the release procedure, issue
+forms, the announcement plan ([docs/release-announcement.md](docs/release-announcement.md)) and an outsider review's
+fixes. This session cannot flash the device or push to GitHub; those steps are in `~/hatch-release-commands.sh` on the
+laptop, each logging to `~/.local/share/hatch-monitor/` for read-back. In order:
+
+1. Run block 1 (OTA rc.1), by day with the Hatch idle. Then hatch-driver reruns `scripts/release-test/cardtest.py`
+   (C1, C2, #42) and records BI3; rolling back to the 10-30 master build and forward again is BI4.
+2. Run blocks 2 and 3 (push the snapshot to the private GitHub repo; description, topics, issues). CI then runs
+   hassfest and the HACS check (I2).
+3. Approve, in the Home Assistant session, its rows (S, H, P, SP), the integration hand-copy test (I1-I3) and the
+   export re-scrub/split with a start-here README in `homeassistant/`.
+4. The listening rows (D1-D8, H1, H5, H8) with someone at the device, and the opening-the-case paragraph for
+   [docs/flashing.md](docs/flashing.md), which only the person who opened the unit can write.
+5. Seven nights on rc.1 (K1), then the sign-off (X5): version 0.1.0, tag, release, public, and the announcement
+   plan's day 0 (suggested after Home Assistant 2026.11 ships on 11-04).
+
+## Road to the first public release
 
 **Name: Unhatched** (decided 2026-10-30): the GitHub repository is `unhatched`; the Home Assistant integration
 keeps the domain `hatch_rest`, shown as "Unhatched" in HACS.

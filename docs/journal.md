@@ -165,3 +165,11 @@ It is a historical record, not documentation: for the current state read the [RE
   identifier scan, file inventory and links all pass. Fixed on the way: README known issues, the test plan's
   reboot expectation (`Sound` boots Off by design), one dead link. The component source is now the
   `components_source` substitution, so a release can point it at its tag.
+- 2026-11-02: Release test started on the device (C1, C2, D10 pass on rc23); found and fixed #42 (a superseded
+  `Card Ack` lost to the API's 100 ms state batch); 0.1.0-rc.1 built, not flashed (the flash and the GitHub push are
+  the maintainer's own steps now). An outsider review of the public tree led to a day of fixes: flash order in
+  flashing.md, the time zone as a substitution, project name `auntiepickle.unhatched`, scrub leftovers and a host
+  name out of the Home Assistant export, the handoff file and design review kept out of the published snapshot
+  (`scripts/publish-snapshot.sh`). Added: the 0.1.0 changelog and release notes, a release procedure, issue forms,
+  and the announcement plan. Home Assistant 2026.11 (11-04) turns HACS into the Marketplace; custom repositories are
+  added with "Add from link".

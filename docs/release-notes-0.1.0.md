@@ -134,9 +134,11 @@ asked.
 
 **Home Assistant integration (preview).** Either:
 
-- HACS: open HACS, choose *Custom repositories*, add `https://github.com/auntiepickle/unhatched` with the
-  type *Integration*, then install **Unhatched** and restart Home Assistant. (From Home Assistant 2026.11
-  HACS is the Marketplace integration; custom repositories carry over.)
+- Home Assistant 2026.11 or newer: Settings > Marketplace > *Add from link*, paste
+  `https://github.com/auntiepickle/unhatched`, then install **Unhatched**. (The Marketplace is HACS built into Home
+  Assistant from 2026.11; it needs the GitHub connection the Marketplace asks for.)
+- Home Assistant 2026.10 or older: in HACS choose *Custom repositories*, add the same link with the type
+  *Integration*, then install **Unhatched**.
 - By hand: copy `custom_components/hatch_rest/` into your Home Assistant `custom_components/` folder and
   restart.
 
