@@ -7,6 +7,11 @@ This is the procedure that was used on the one unit this project runs on. The or
 Nothing is written to the device before the backup exists. The backup is the only way back to the stock
 firmware and to the vendor cloud, because it contains the device's own certificate and key.
 
+There are two ways to do the "erase and write" part. The **release image** is installed from the browser
+([step 4b](#4b-install-the-release-image-from-the-browser)) and needs no ESPHome on your computer; it carries no
+credentials and takes its Wi-Fi after the install. **Your own build** ([steps 1, 5 and 7](#1-prepare-the-firmware-first))
+compiles your Wi-Fi, API key and OTA password in. Steps 2 to 4 are the same for both.
+
 > [!WARNING]
 > You can permanently break the device. If the eFuse gate says STOP, stop. If you are not comfortable
 > soldering to small module pads, do not start.
@@ -16,7 +21,7 @@ firmware and to the vendor cloud, because it contains the device's own certifica
 - 3.3 V USB-UART adapter (an FT232RL board was used). **Set it to 3.3 V before connecting anything.**
 - Soldering iron, four thin wires.
 - `esptool` 5.x (5.3.1 was used; the commands are `esptool` and `espefuse`, with dashed subcommands).
-- ESPHome 2026.7.4.
+- Chrome or Edge, to install the release image from the browser; or ESPHome 2026.7.4, to build your own.
 - Permission to use the serial port (membership of the `dialout` group on most distributions, `uucp` on Arch Linux).
 - The device's own 5 V power supply.
 
@@ -24,6 +29,8 @@ Opening the enclosure is not documented in this repository yet (the maintainer's
 notes were kept); the WROVER module and its pads are shown in [hardware.md](hardware.md) and the solder map.
 
 ## 1. Prepare the firmware first
+
+Skip this step if you install the release image from the browser (step 4b).
 
 Do this before you open the device, so a build problem cannot leave you with an erased unit.
 
@@ -93,12 +100,37 @@ Then:
 - **Copy the backup to a second location and check its SHA-256 there.**
 - Treat the backup as a secret. It contains your Wi-Fi credentials and the device's cloud certificate and
   private key. `backups/` is ignored by git; keep it that way.
-- The script ends by pointing back here; continue with step 5 below.
+- The script ends by pointing back here; continue with step 4b (release image, from the browser) or step 5 (your
+  own build) below.
 
 If a later `esptool` call fails with "No serial data received" after a command that used
 `--baud 460800 --after no-reset`, run `scripts/stub-baud-reset.py /dev/ttyUSB0` and try again.
 
+## 4b. Install the release image from the browser
+
+This replaces steps 5 and 7. The backup in step 4 comes first either way: the install page erases the flash.
+
+1. Leave the device in download mode with the UART adapter plugged in. Close any serial terminal that still has
+   the port open.
+2. Open <https://auntiepickle.github.io/unhatched/> in Chrome or Edge (they have Web Serial; Firefox and Safari do
+   not), click **Install** and pick the adapter's serial port. The page is ESP Web Tools; it erases the flash and
+   writes the release image (`unhatched.factory.yaml`, built by CI and attached to the GitHub release) at offset 0.
+3. Give the device its Wi-Fi: release IO0, power-cycle, and join the hotspot **Hatch-Rest Fallback** from a phone or
+   laptop; the captive portal lists the networks in range and takes the password. (If the install page offers to set
+   Wi-Fi over the wires, that does not work on 0.1.0; it comes with the ESPHome 2026.10 port.)
+4. The device joins your network as `hatch-rest-` followed by the last six digits of its MAC address, and Home
+   Assistant's ESPHome integration discovers it. Wi-Fi is stored in flash and survives updates.
+
+What the release image does not have: a Wi-Fi password, an API encryption key or an OTA password compiled in. Set
+an API encryption key from Home Assistant once the device is adopted; it is kept in flash too. Until then the API
+is unencrypted and there is no OTA password, like every ready-made ESPHome image, so this path is for a home
+network you trust. If you want credentials compiled in from the first boot, use steps 1, 5 and 7 instead.
+
+Continue with step 6 to check the first boot, then step 8.
+
 ## 5. Erase and write the minimal image
+
+Your own build only; the browser path is step 4b.
 
 This is the point of no return (short of restoring the backup). With the device still in download mode:
 
@@ -113,7 +145,8 @@ and partition table, so nothing of the stock layout remains.
 ## 6. First boot
 
 Make sure IO0 is no longer connected to GND (the pin is also the I2C data line), then power-cycle.
-On the serial console at 115200 baud, or with `esphome logs hatch-rest-minimal.yaml`, expect:
+On the serial console at 115200 baud, or with `esphome logs hatch-rest-minimal.yaml` (your own build; the release
+image keeps the logger's serial output off and shows its log in Home Assistant or on its web page), expect:
 
 - the I2C scan finding `0x58` (expander) and `0x27` (accelerometer),
 - `aw9110b: expander configured` without write warnings,
@@ -124,11 +157,14 @@ Test the light at low brightness: red, green, blue and warm white should each li
 
 ## 7. Full configuration over the air
 
+Your own build only; the release image is already complete after step 4b.
+
 ```sh
 esphome run hatch-rest.yaml --device <device-ip>
 ```
 
-From now on all updates go over Wi-Fi. Check the clock, each button, the touch ring, a card sound and a
+From now on all updates go over Wi-Fi: `esphome run` from the new tag for your own build, the `Firmware` update
+entity in Home Assistant for the release image ([README: Updates](../README.md#updates)). Check the clock, each button, the touch ring, a card sound and a
 stream before closing the device. The speaker and the touch ring are connected through a cable to the top
 of the unit; they only work with that cable plugged in.
 
@@ -154,7 +190,7 @@ identical reads and by checking every application image in it.
 ## Recovering a failed ESPHome update
 
 - No Wi-Fi: the device opens the `Hatch-Rest Fallback` access point with a captive portal.
-- No boot: enter download mode and repeat step 5.
+- No boot: enter download mode and repeat step 4b or step 5.
 
 ## Troubleshooting
 
@@ -164,6 +200,7 @@ identical reads and by checking every application image in it.
 | "No serial data received" after the backup | `scripts/stub-baud-reset.py` (see step 4) |
 | IO0 wire seems to do nothing | You may be on a not-connected pad; IO0 is the 6th pad from the bottom on the right |
 | ESPHome warns about strapping pins GPIO0 and GPIO5 | Expected; the stock firmware uses the same pins the same way |
+| The install page does not offer a serial port | Chrome or Edge only; another program has the port open; the serial-port permission (`dialout` or `uucp`) is missing |
 
 ## Background
 
