@@ -177,6 +177,8 @@ More: [docs/audio.md](docs/audio.md), [docs/home-assistant.md](docs/home-assista
 - **`Sound = Off` does not stop a stream**; it only stops the card loop.
 - **Turning the light on from off drops the effect.** Set the effect after the light is on (the Home Assistant
   script `hatch_set_effect` does this).
+- **A one-second gap and a red log line** (`Parent bus is busy`) when switching between card sounds of different sample
+  rates, sometimes.
 - **Small clicks** on some audio transitions, and an occasional glitch at the start of a card song while the
   light and the display change at the same moment.
 - **After a Wi-Fi stall a stream reconnects** and keeps playing as far as the logs show; whether it is always

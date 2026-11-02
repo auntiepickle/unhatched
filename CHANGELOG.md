@@ -96,6 +96,8 @@ are in [docs/release-notes-0.1.0.md](docs/release-notes-0.1.0.md).
 
 Open issues a user can meet, from [docs/ISSUES.md](docs/ISSUES.md) (numbers are its issue numbers).
 
+- Switching a card loop to a sound with a different sample rate sometimes logs `Parent bus is busy` and starts one
+  second late (#43).
 - Tested on a single unit (HBREST2) in one nursery; the Rest+ 2nd gen is untested and its battery hardware is not
   supported.
 - The firmware needs the patched copy of ESPHome's `speaker` component in `components/speaker/`, so it builds only
