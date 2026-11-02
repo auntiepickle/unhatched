@@ -4,7 +4,9 @@
 
 1. The device announces itself on the network; Home Assistant's ESPHome integration offers it under
    *Settings → Devices & services*. You can also add it by IP address.
-2. When asked for the encryption key, enter `api_encryption_key` from your `secrets.yaml`.
+2. When asked for the encryption key, enter `api_encryption_key` from your `secrets.yaml`. The release image
+   installed from the browser has no key: it is added without one, and you then set a key from the device's ESPHome
+   settings in Home Assistant. The device keeps it in flash, so it survives updates.
 
 The device does not reboot when Home Assistant is unreachable (`api: reboot_timeout: 0s`), because a reboot
 would stop a playing sound.
@@ -12,8 +14,9 @@ would stop a playing sound.
 ## Entities
 
 The node is called `nursery-hatch` with the friendly name "Nursery Hatch" (the `substitutions:` at the top
-of `hatch-rest.yaml`). The entity IDs below assume those defaults and Home Assistant's usual naming; check
-the real IDs on the device page.
+of `hatch-rest.yaml`); the release image is called `hatch-rest-` plus the last six digits of the MAC address.
+The entity IDs below assume the `hatch-rest.yaml` defaults and Home Assistant's usual naming; check the real IDs
+on the device page.
 
 | Name | Assumed entity ID | Notes |
 |---|---|---|
@@ -30,6 +33,24 @@ the real IDs on the device page.
 | LED Power Enable | `switch.nursery_hatch_led_power_enable` | Configuration entity. Always on; leave it alone. |
 | Amp Enable | `switch.nursery_hatch_amp_enable` | Configuration entity. Driven by the firmware. |
 | Restart | `button.nursery_hatch_restart` | Reboots the device. |
+| Schedule | `switch.nursery_hatch_schedule` | The on-device schedule on or off. Kept across reboots. |
+| Bedtime, Wake Time | `time.nursery_hatch_bedtime`, `time.nursery_hatch_wake_time` | When the schedule acts. Kept across reboots. |
+| Bedtime Sound | `select.nursery_hatch_bedtime_sound` | The stock sound the schedule starts at Bedtime. |
+| Firmware | `update.nursery_hatch_firmware` | Release image only; absent from a `hatch-rest.yaml` build. |
+
+The card library, display and health entities are listed in the [README](../README.md#home-assistant-entities).
+
+### The schedule and the web page
+
+The schedule runs on the device: at `Bedtime` it starts `Bedtime Sound`, sets the light to a dim pink and turns
+`Clock Display` off; at `Wake Time` it turns `Clock Display` on, stops the sound and turns the light off. It fires
+whether or not Home Assistant is connected, so an automation that does the same thing at the same time is
+redundant, and one that does something different at that time competes with it; either switch `Schedule` off and
+keep the routine in Home Assistant, or keep the schedule and let Home Assistant add to it (a story before the
+sound, a different colour after). The same four entities, and every other control, are on the device's own web
+page at `http://<device-ip>/`, so a change made there shows up in Home Assistant and the other way round. The
+`Firmware` entity on the release image shows the latest GitHub release with its notes and an Install button
+([README: Updates](../README.md#updates)).
 
 ### What the physical controls do on the device
 
@@ -129,6 +150,7 @@ data:
 
 - `Sound` is not restored after a power loss. If the sound must come back, re-select it from an automation
   when the device becomes available again.
-- Light effects exist (`Audio Reactive`, `Beat`); routines such as Settle or Sunrise do not yet
-  ([roadmap](../README.md#roadmap)), so slow fades come from Home Assistant transitions for now.
+- Light effects exist (`Audio Reactive`, `Beat`), and the on-device schedule covers bedtime and wake time;
+  routines such as Settle or Sunrise do not exist on the device yet ([roadmap](../README.md#roadmap)), so slow
+  fades come from Home Assistant transitions for now.
 - The clock time zone is fixed in the YAML (`time:` section), not taken from Home Assistant.
