@@ -37,17 +37,37 @@ substitutions:
   components_source: github://auntiepickle/unhatched@main
   timezone: America/Los_Angeles   # override in your own config (hatch-rest.yaml shows how)
 
+# Settings (light, clock display, last sound, schedule) are written to flash at most every 10 s instead of ESPHome's
+# 60 s, so a change made just before a power cut is not lost (the maintainer, 11-02). Writes happen only on a change.
+preferences:
+  flash_write_interval: 10s
+
 esphome:
   name: ${name}
   friendly_name: ${friendly_name}
   min_version: 2026.7.0          # tested only on 2026.7.4 (components/speaker is a patched copy of that release)
   project:
     name: auntiepickle.unhatched
-    version: "0.1.0-rc.2"
+    version: "0.1.0-rc.6"
   on_boot:
     - priority: -100
       then:
         - lambda: 'hatch_level::attach(id(i2s_speaker));'   # light sync follows the DAC (hatch_sd.h)
+        # After a power cut, bring back the loop sound that was playing (the maintainer, 11-02: a toddler pulls the
+        # plug at night). Only loop sounds: a stream or a card item set Sound to Off, so nothing resumes after those.
+        # After an update: a short chime by day (clock display on), then the sound restore below.
+        - delay: 2s
+        - lambda: |-
+            if (!id(ota_done)) return;
+            id(ota_done) = false;
+            if (!id(clock_display).state || !hatch_ota::ensure_chime()) return;
+            id(card_play).make_call().set_value(std::string(hatch_ota::CHIME) + "#update").perform();
+        - delay: 2s
+        - lambda: |-
+            int i = id(last_sound_idx);
+            if (i > 0 && id(sd_sound).current_option() == std::string("Off")) {
+              auto c = id(sd_sound).make_call(); c.set_index(i); c.perform();
+            }
     # Priority 900 = after the I2C buses (setup_priority::BUS = 1000) and
     # before outputs/switches/lights (setup_priority::HARDWARE = 800), so the
     # expander is in a known state before anything drives it.
@@ -157,30 +177,62 @@ api:
   reboot_timeout: 0s
 
 ota:
+  # Both update paths show the same feedback (components/hatch_rest/hatch_ota.h): the light breathes blue, the clock
+  # shows a spinner and the percentage, "donE" or "Err" at the end, and a chime after the reboot by day.
   - platform: http_request
     id: ota_http
-  - id: ota_esphome
-    platform: esphome
-    # Show update progress on the clock: "P  0" .. "P 99", "donE" at the end, "Err" on failure.
     on_begin:
       - lambda: |-
-          const uint8_t fr[6] = {0x08, 0x73, 0x00, 0x00, 0x3F, 0x00};
+          hatch_ota::begin();
+          uint8_t fr[6]; hatch_ota::progress_frame(fr, 0);
           id(clock_uart).write_array(fr, 6); id(clock_uart).flush();
     on_progress:
       - lambda: |-
-          static const uint8_t F[10] = {0x3F,0x06,0x5B,0x4F,0x66,0x6D,0x7D,0x07,0x7F,0x6F};
-          static int last = -1; int p = (int) x; if (p > 99) p = 99; if (p == last) return; last = p;
-          const uint8_t fr[6] = {0x08, 0x73, 0x00, (uint8_t) (p >= 10 ? F[p / 10] : 0x00), F[p % 10], 0x00};
+          hatch_ota::breathe();
+          uint8_t fr[6]; hatch_ota::progress_frame(fr, (int) x);
           id(clock_uart).write_array(fr, 6); id(clock_uart).flush();
     on_end:
       - lambda: |-
+          hatch_ota::stop_light();
+          id(ota_done) = true;                                        // the chime plays after the reboot
           const uint8_t fr[6] = {0x08, 0x5E, 0x5C, 0x54, 0x79, 0x00};   // "donE"
           id(clock_uart).write_array(fr, 6); id(clock_uart).flush();
     on_error:
       - lambda: |-
+          hatch_ota::stop_light();
           const uint8_t fr[6] = {0x08, 0x79, 0x50, 0x50, 0x00, 0x00};   // "Err"
           id(clock_uart).write_array(fr, 6); id(clock_uart).flush();
-
+      - delay: 3s
+      - lambda: |-
+          // Put the light back as it was: a light call rewrites the outputs the update borrowed.
+          auto c = id(hatch_light).make_call(); c.set_transition_length(0); c.perform();
+  - id: ota_esphome
+    platform: esphome
+    on_begin:
+      - lambda: |-
+          hatch_ota::begin();
+          uint8_t fr[6]; hatch_ota::progress_frame(fr, 0);
+          id(clock_uart).write_array(fr, 6); id(clock_uart).flush();
+    on_progress:
+      - lambda: |-
+          hatch_ota::breathe();
+          uint8_t fr[6]; hatch_ota::progress_frame(fr, (int) x);
+          id(clock_uart).write_array(fr, 6); id(clock_uart).flush();
+    on_end:
+      - lambda: |-
+          hatch_ota::stop_light();
+          id(ota_done) = true;                                        // the chime plays after the reboot
+          const uint8_t fr[6] = {0x08, 0x5E, 0x5C, 0x54, 0x79, 0x00};   // "donE"
+          id(clock_uart).write_array(fr, 6); id(clock_uart).flush();
+    on_error:
+      - lambda: |-
+          hatch_ota::stop_light();
+          const uint8_t fr[6] = {0x08, 0x79, 0x50, 0x50, 0x00, 0x00};   // "Err"
+          id(clock_uart).write_array(fr, 6); id(clock_uart).flush();
+      - delay: 3s
+      - lambda: |-
+          // Put the light back as it was: a light call rewrites the outputs the update borrowed.
+          auto c = id(hatch_light).make_call(); c.set_transition_length(0); c.perform();
 logger:
   # UART0 = GPIO1 TX / GPIO3 RX, 115200 (gpio-map.md: stock console, same pins
   # used for the serial flash in flashing-procedure.md).
@@ -273,6 +325,14 @@ globals:
     type: bool
     restore_value: no
     initial_value: "false"
+  - id: ota_done           # set when an update finished; the next boot plays the chime (by day) and clears it
+    type: bool
+    restore_value: yes
+    initial_value: "false"
+  - id: last_sound_idx     # the Sound select's last choice (0 = Off), kept in flash for the restore after a power cut
+    type: int
+    restore_value: yes
+    initial_value: "0"
   - id: ack_closed_ms      # when card_ack_close last published; the next Card Ack waits out the API batch (#42)
     type: uint32_t
     restore_value: no
@@ -530,7 +590,10 @@ media_player:
     buffer_size: 2500000
     announcement_pipeline:
       speaker: i2s_speaker
-      format: FLAC               # HA transcodes to this via its ffmpeg proxy
+      # HA transcodes every stream to this via its ffmpeg proxy. Opus (about 64 kbit/s mono, a sixth of FLAC) so a
+      # slow nursery link keeps up (11-02: the link carried 10-36 KB/s, a 48 kHz FLAC stream needs ~49 KB/s).
+      # Not MP3: 128k MP3 songs sounded distorted on 10-03. Direct URLs in FLAC, MP3 or WAV still play.
+      format: OPUS
       sample_rate: 48000         # 48k measured correct
       num_channels: 1
     volume_initial: 40%
@@ -1400,6 +1463,7 @@ audio:
   codecs:
     flac:
     mp3:
+    opus:
     wav:
 
 # ===== SD-card sound loops (the stock tracks, lossless, no Wi-Fi needed) =========
@@ -1450,6 +1514,8 @@ select:
       - lambda: |-
           std::string o = x.c_str();
           if (o != "Off") hatch_osd::show(o, 1200); else if (hatch_sd::player.playing) hatch_osd::show("OFF");
+          auto idx = id(sd_sound).index_of(o);
+          id(last_sound_idx) = idx.has_value() ? (int) *idx : 0;   // restored after a power cut (on_boot)
       # Runs as a restart-mode script so a newer selection always replaces one that is still waiting.
       - script.execute:
           id: sd_takeover

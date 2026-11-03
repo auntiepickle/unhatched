@@ -336,8 +336,12 @@ class Show:
             await asyncio.sleep(0.5)
 
     async def run(self):
-        saved = {n: self.state(n) for n in ('Display', 'Reactive Smoothing')}
-        saved_fx = getattr(self.st.get(self.E['Light'].key), 'effect', 'None')
+        # What to put back when the show ends: taken once, at the first start. After a reconnect (a reboot mid-show)
+        # the device shows the show's own animation, so a fresh snapshot would restore that instead (#51, 11-02).
+        if not hasattr(self, '_saved'):
+            self._saved = ({n: self.state(n) for n in ('Display', 'Reactive Smoothing')},
+                           getattr(self.st.get(self.E['Light'].key), 'effect', 'None'))
+        saved, saved_fx = self._saved
         # Keep the Hatch's current volume (the maintainer); only set it when --volume is given (tests), and never leave it muted.
         s0 = self.st.get(self.mp.key)
         if s0 is not None and getattr(s0, 'muted', False): self.c.media_player_command(self.mp.key, command=MediaPlayerCommand.UNMUTE)

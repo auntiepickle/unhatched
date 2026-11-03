@@ -21,8 +21,9 @@ second unit. See [Known issues](#known-issues).
 >   trademarks of Hatch Baby, Inc. and are used here only to name the device this firmware runs on.
 > - You have to **open the device and solder four wires** to the ESP32 module. That voids the warranty and
 >   can permanently break the device.
-> - **After a power cut the sound does not come back.** The light and the clock setting are restored; `Sound` starts
->   at Off until you (or Home Assistant) pick it again.
+> - **After a power cut** the Hatch comes back with the light, the clock setting and the loop sound it was playing
+>   (Water and the other stock sounds; a story, song or stream does not resume). Settings change on flash every
+>   10 s, so a change made in the last few seconds before the cut can be lost.
 > - Flashing **erases the stock firmware and the device's cloud identity**. The only way back is the full
 >   16 MB flash backup you take first. Make it, verify it, and keep a second copy somewhere else.
 > - **No Hatch firmware and no Hatch audio is distributed here.** The sound loops are read from the microSD
@@ -178,7 +179,7 @@ same for both, and the backup in step 3 is never skipped.
 
 - **Sounds from the card.** Pick a track in `Sound`; it loops until you select `Off`. The card must contain
   the stock `Rest_Sounds/WAV/` folder. If the card or the file is missing, the select falls back to `Off`.
-  The selection is not restored after a reboot.
+  After a power cut or a reboot the sound that was looping starts again by itself, with its fade-in.
 - **Streaming.** Play media or TTS to the `Speaker` media player from Home Assistant. Starting a stream
   switches the card sound off; selecting a card sound stops the stream.
 - **Preparing music.** The small speaker distorts on bass and full-scale peaks. `scripts/prep-audio.sh`
@@ -217,6 +218,9 @@ by name (the web page plays one file by path), the Playtime show, Spotify start 
 two schedule times.
 
 ## Updates
+
+While any update installs, the light breathes blue and the clock shows a spinner and the percentage, then `donE`
+(or `Err`, after which the light goes back to what it was). After the reboot, in the daytime, a short chime plays.
 
 - **Release image** (installed from the browser): the `Firmware` update entity reads
   `https://github.com/auntiepickle/unhatched/releases/latest/download/unhatched.manifest.json` once a day. When a
@@ -271,7 +275,6 @@ The full list, with status and detail, is [docs/ISSUES.md](docs/ISSUES.md).
   running on the device on their own.
 - Bluetooth (BLE proxy / room presence sensor): `hatch-rest-ble.yaml` compiles; needs a soak.
 - Fix 44.1 kHz playback.
-- Option to restore the last sound after a power loss.
 - Status indicator LEDs.
 - Replace the speaker patch with a mixer-based design, or drop it once upstream has the fix.
 

@@ -9,6 +9,7 @@
 #include "esphome/components/speaker/speaker.h"
 
 #include "esphome/core/static_task.h"
+#include "esphome/core/helpers.h"
 
 #include "esp_err.h"
 
@@ -16,6 +17,39 @@
 #include <freertos/queue.h>
 
 namespace esphome::speaker {
+
+// HATCH PATCH: the decode task runs on core 0 (with Wi-Fi) instead of wherever FreeRTOS puts it. Opus decoding takes
+// about half a core on this chip; at the pipeline's priority 5 it starved the main loop (core 1) for 3.9 s at the start
+// of a stream (11-02). Same stack handling as StaticTask::create, only pinned.
+class HatchPinnedTask : public StaticTask {
+ public:
+  bool create_pinned(TaskFunction_t fn, const char *name, uint32_t stack_size, void *param, UBaseType_t priority,
+                     bool use_psram, BaseType_t core) {
+    if (this->handle_ != nullptr)
+      return false;
+    using Alloc = RAMAllocator<StackType_t>;
+    if (this->stack_buffer_ != nullptr && (stack_size > this->stack_size_ || use_psram != this->use_psram_)) {
+      Alloc old(this->use_psram_ ? Alloc::ALLOC_EXTERNAL : Alloc::ALLOC_INTERNAL);
+      old.deallocate(this->stack_buffer_, this->stack_size_);
+      this->stack_buffer_ = nullptr;
+    }
+    if (this->stack_buffer_ == nullptr) {
+      this->stack_size_ = stack_size;
+      this->use_psram_ = use_psram;
+      Alloc alloc(use_psram ? Alloc::ALLOC_EXTERNAL : Alloc::ALLOC_INTERNAL);
+      this->stack_buffer_ = alloc.allocate(stack_size);
+    }
+    if (this->stack_buffer_ == nullptr)
+      return false;
+    this->handle_ = xTaskCreateStaticPinnedToCore(fn, name, this->stack_size_, param, priority, this->stack_buffer_,
+                                                  &this->tcb_, core);
+    if (this->handle_ == nullptr) {
+      this->deallocate();
+      return false;
+    }
+    return true;
+  }
+};
 
 // Internal sink/source buffers for reader and decoder
 static const size_t DEFAULT_TRANSFER_BUFFER_SIZE = 24 * 1024;
@@ -144,7 +178,7 @@ class AudioPipeline final {
 
   // Decodes the media file into PCM audio
   static void decode_task(void *params);
-  StaticTask decode_task_;
+  HatchPinnedTask decode_task_;  // HATCH PATCH: pinned to core 0
 };
 
 }  // namespace esphome::speaker

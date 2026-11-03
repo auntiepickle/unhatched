@@ -148,8 +148,8 @@ data:
 
 ## Limitations to plan around
 
-- `Sound` is not restored after a power loss. If the sound must come back, re-select it from an automation
-  when the device becomes available again.
+- After a power loss the device starts the loop sound it was playing by itself (since 0.1.0-rc.3). Streams,
+  stories and songs do not resume; Home Assistant's routines decide about those when the device is back.
 - Light effects exist (`Audio Reactive`, `Beat`), and the on-device schedule covers bedtime and wake time;
   routines such as Settle or Sunrise do not exist on the device yet ([roadmap](../README.md#roadmap)), so slow
   fades come from Home Assistant transitions for now.

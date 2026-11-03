@@ -20,7 +20,7 @@ Columns: **B** = blocker (must pass), **L** = needs someone listening or watchin
 |---|---|---|---|---|
 | BI1 | B | | `esphome config` on `unhatched.yaml` and `unhatched.factory.yaml` (no secrets), and on `hatch-rest.yaml`, `hatch-rest-minimal.yaml` and `hatch-rest-ble.yaml` with `secrets.yaml.example` | All five validate |
 | BI2 | B | | Clean checkout, release build | Compiles; image sizes recorded |
-| BI3 | B | | OTA to the release candidate | Reconnects within 2 min; the version is reported; the light and `Clock Display` come back as they were (`Sound` boots Off by design) |
+| BI3 | B | | OTA to the release candidate | Reconnects within 2 min; the version is reported; the light, `Clock Display` and the loop sound that was playing come back (the flash procedure stops the sound first, so normally none) |
 | BI4 | B | | OTA back to the previous release, then forward again | Both directions work |
 | BI5 | B | | Install page (<https://auntiepickle.github.io/unhatched/>) with the release image (`unhatched.factory.yaml`) from Chrome or Edge, on a spare ESP32 board first and then on the device | Flashes from the browser; Wi-Fi set from the `Hatch-Rest Fallback` hotspot's captive portal; the device comes up as `hatch-rest-<MAC suffix>`; Home Assistant discovers it; an API encryption key set from Home Assistant survives a reboot |
 | BI6 | | | Update entity on the release image | `Firmware` reads the manifest at `releases/latest/download/unhatched.manifest.json` and reports the latest release; a build from `hatch-rest.yaml` has no update entity |
@@ -34,7 +34,7 @@ Columns: **B** = blocker (must pass), **L** = needs someone listening or watchin
 
 | ID | B | L | Check | Pass when |
 |---|---|---|---|---|
-| D1 | B | L | Power up, then pick a `Sound` | The light and `Clock Display` come back as they were and `Sound` is Off (it is not restored, by design); the picked loop plays without a gap over two cycles |
+| D1 | B | L | Unplug while a `Sound` loops and the light is on; plug back in | The light, `Clock Display` and the loop sound come back by themselves (settings changed more than 10 s before the cut); the loop plays without a gap over two cycles |
 | D2 | B | L | Every stock Sound from the `Sound` select | Each plays at the right speed and pitch |
 | D3 | B | L | Volume up/down, brightness up/down, nightlight buttons | Each acts on the device and shows an overlay |
 | D4 | | L | Touch ring tap, double, triple and hold; connect button toot ([gestures.md](gestures.md)) | Each does what the doc says |
@@ -74,7 +74,7 @@ Columns: **B** = blocker (must pass), **L** = needs someone listening or watchin
 | H3 | B | L | Story picker: pick, count 3, Shuffle on and off, Next, Prev, Stop | The picked story plays first; Shuffle only picks what follows; Stop ends the chain |
 | H4 | | | Song picker and repeat | Plays the pick; repeat behaves |
 | H5 | B | L | Toot during a card song, a card story and the show | Toot, then resume at the position; blocked in sleep mode |
-| H6 | B | | Sleep guard | Blocks scenes, toots, effects and new playback; night paths win |
+| H6 | B | | Sleep guard | Blocks scenes, toots, effects and new playback, except songs and stories marked fine for night (a story when the child wakes, by design); night paths win |
 | H7 | | | Grandparents Mode on and off; the 06:00 reset | As configured |
 | H8 | | L | Room Theme by day; the evening cutoff | Follows the song; exits cleanly; stops at the #36 cutoff |
 | H9 | B | | Every Nursery dashboard button | Each does what its label says, with and without the show running |
