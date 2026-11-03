@@ -37,17 +37,30 @@ substitutions:
   components_source: github://auntiepickle/unhatched@main
   timezone: America/Los_Angeles   # override in your own config (hatch-rest.yaml shows how)
 
+# Settings (light, clock display, last sound, schedule) are written to flash at most every 10 s instead of ESPHome's
+# 60 s, so a change made just before a power cut is not lost (the maintainer, 11-02). Writes happen only on a change.
+preferences:
+  flash_write_interval: 10s
+
 esphome:
   name: ${name}
   friendly_name: ${friendly_name}
   min_version: 2026.7.0          # tested only on 2026.7.4 (components/speaker is a patched copy of that release)
   project:
     name: auntiepickle.unhatched
-    version: "0.1.0-rc.2"
+    version: "0.1.0-rc.5"
   on_boot:
     - priority: -100
       then:
         - lambda: 'hatch_level::attach(id(i2s_speaker));'   # light sync follows the DAC (hatch_sd.h)
+        # After a power cut, bring back the loop sound that was playing (the maintainer, 11-02: a toddler pulls the
+        # plug at night). Only loop sounds: a stream or a card item set Sound to Off, so nothing resumes after those.
+        - delay: 3s
+        - lambda: |-
+            int i = id(last_sound_idx);
+            if (i > 0 && id(sd_sound).current_option() == std::string("Off")) {
+              auto c = id(sd_sound).make_call(); c.set_index(i); c.perform();
+            }
     # Priority 900 = after the I2C buses (setup_priority::BUS = 1000) and
     # before outputs/switches/lights (setup_priority::HARDWARE = 800), so the
     # expander is in a known state before anything drives it.
@@ -273,6 +286,10 @@ globals:
     type: bool
     restore_value: no
     initial_value: "false"
+  - id: last_sound_idx     # the Sound select's last choice (0 = Off), kept in flash for the restore after a power cut
+    type: int
+    restore_value: yes
+    initial_value: "0"
   - id: ack_closed_ms      # when card_ack_close last published; the next Card Ack waits out the API batch (#42)
     type: uint32_t
     restore_value: no
@@ -530,7 +547,10 @@ media_player:
     buffer_size: 2500000
     announcement_pipeline:
       speaker: i2s_speaker
-      format: FLAC               # HA transcodes to this via its ffmpeg proxy
+      # HA transcodes every stream to this via its ffmpeg proxy. Opus (about 64 kbit/s mono, a sixth of FLAC) so a
+      # slow nursery link keeps up (11-02: the link carried 10-36 KB/s, a 48 kHz FLAC stream needs ~49 KB/s).
+      # Not MP3: 128k MP3 songs sounded distorted on 10-03. Direct URLs in FLAC, MP3 or WAV still play.
+      format: OPUS
       sample_rate: 48000         # 48k measured correct
       num_channels: 1
     volume_initial: 40%
@@ -1400,6 +1420,7 @@ audio:
   codecs:
     flac:
     mp3:
+    opus:
     wav:
 
 # ===== SD-card sound loops (the stock tracks, lossless, no Wi-Fi needed) =========
@@ -1450,6 +1471,8 @@ select:
       - lambda: |-
           std::string o = x.c_str();
           if (o != "Off") hatch_osd::show(o, 1200); else if (hatch_sd::player.playing) hatch_osd::show("OFF");
+          auto idx = id(sd_sound).index_of(o);
+          id(last_sound_idx) = idx.has_value() ? (int) *idx : 0;   // restored after a power cut (on_boot)
       # Runs as a restart-mode script so a newer selection always replaces one that is still waiting.
       - script.execute:
           id: sd_takeover

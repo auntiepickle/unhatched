@@ -37,6 +37,12 @@ class HatchTapSink : public esphome::audio::AudioSinkCallback {
 namespace esphome::speaker {
 
 static const uint32_t INITIAL_BUFFER_MS = 1000;  // Start playback after buffering this duration of the file
+// HATCH PATCH: ride out a slow or uneven Wi-Fi link. A stream (not a file that is already complete) starts only after
+// about 6 s are buffered, and when the buffer runs low while the stream is still arriving, output pauses until about
+// 4 s are buffered again: one clean pause instead of choppy audio. Each refill is logged (rebuffering / resumed).
+static const uint32_t HATCH_STREAM_PREBUFFER_MS = 6000;
+static const uint32_t HATCH_REBUFFER_LOW_MS = 500;
+static const uint32_t HATCH_REBUFFER_RESUME_MS = 4000;
 
 static const uint32_t READ_TASK_STACK_SIZE = 5 * 1024;
 // Opus decoding uses more stack than other codecs
@@ -90,6 +96,7 @@ void AudioPipeline::start_url(const std::string &uri) {
     xEventGroupSetBits(this->event_group_, PIPELINE_COMMAND_STOP);
   }
   this->current_uri_ = uri;
+  this->current_audio_file_ = nullptr;  // HATCH PATCH: marks a URL stream for the rebuffering below
   this->pending_url_ = true;
 }
 
@@ -474,6 +481,10 @@ void AudioPipeline::decode_task(void *params) {
       bool started_playback = false;
 
       size_t initial_bytes_to_buffer = 0;
+      // HATCH PATCH: rebuffering state (see HATCH_STREAM_PREBUFFER_MS)
+      size_t hatch_low_bytes = 0, hatch_resume_bytes = 0;
+      bool hatch_rebuffering = false;
+      uint32_t hatch_rebuffer_since = 0, hatch_rebuffer_count = 0;
 
       while (true) {
         event_bits = xEventGroupGetBits(this_pipeline->event_group_);
@@ -490,7 +501,22 @@ void AudioPipeline::decode_task(void *params) {
             started_playback = true;
           }
         } else {
-          decoder->set_pause_output_state(this_pipeline->pause_state_);
+          // HATCH PATCH: pause output while the stream refills; resume at the high mark or when the reader is done.
+          bool reader_done = event_bits & EventGroupBits::READER_MESSAGE_FINISHED;
+          std::shared_ptr<ring_buffer::RingBuffer> hatch_rb = this_pipeline->raw_file_ring_buffer_.lock();
+          if (hatch_rb != nullptr && hatch_low_bytes > 0) {
+            size_t avail = hatch_rb->available();
+            if (!hatch_rebuffering && !reader_done && avail < hatch_low_bytes) {
+              hatch_rebuffering = true;
+              hatch_rebuffer_since = millis();
+              hatch_rebuffer_count++;
+              ESP_LOGI(TAG, "Stream buffer low (%u bytes); rebuffering (%u)", (unsigned) avail, (unsigned) hatch_rebuffer_count);
+            } else if (hatch_rebuffering && (reader_done || avail >= hatch_resume_bytes)) {
+              hatch_rebuffering = false;
+              ESP_LOGI(TAG, "Stream resumed after %u ms of rebuffering", (unsigned) (millis() - hatch_rebuffer_since));
+            }
+          }
+          decoder->set_pause_output_state(this_pipeline->pause_state_ || hatch_rebuffering);
         }
 
         // Stop gracefully if the reader has finished
@@ -543,6 +569,15 @@ void AudioPipeline::decode_task(void *params) {
 
           initial_bytes_to_buffer = std::min(this_pipeline->current_audio_stream_info_.ms_to_bytes(INITIAL_BUFFER_MS),
                                              this_pipeline->buffer_size_ * 3 / 4);
+          // HATCH PATCH: a URL stream buffers longer before it starts and gets the rebuffer marks (same compression
+          // estimates as below, applied after the switch).
+          if (this_pipeline->current_audio_file_ == nullptr) {
+            initial_bytes_to_buffer = std::min(this_pipeline->current_audio_stream_info_.ms_to_bytes(HATCH_STREAM_PREBUFFER_MS),
+                                               this_pipeline->buffer_size_ * 3 / 4);
+            hatch_low_bytes = this_pipeline->current_audio_stream_info_.ms_to_bytes(HATCH_REBUFFER_LOW_MS);
+            hatch_resume_bytes = std::min(this_pipeline->current_audio_stream_info_.ms_to_bytes(HATCH_REBUFFER_RESUME_MS),
+                                          this_pipeline->buffer_size_ * 3 / 4);
+          }
 
           switch (this_pipeline->current_audio_file_type_) {
 #ifdef USE_AUDIO_MP3_SUPPORT
@@ -562,6 +597,16 @@ void AudioPipeline::decode_task(void *params) {
 #endif
             default:
               break;
+          }
+          // HATCH PATCH: the rebuffer marks are compressed bytes too: scale them like initial_bytes_to_buffer.
+          if (hatch_low_bytes > 0) {
+            size_t pcm_initial = std::min(this_pipeline->current_audio_stream_info_.ms_to_bytes(HATCH_STREAM_PREBUFFER_MS),
+                                          this_pipeline->buffer_size_ * 3 / 4);
+            if (pcm_initial > 0 && initial_bytes_to_buffer < pcm_initial) {
+              size_t factor = pcm_initial / (initial_bytes_to_buffer > 0 ? initial_bytes_to_buffer : 1);
+              hatch_low_bytes /= factor;
+              hatch_resume_bytes /= factor;
+            }
           }
           xQueueSend(this_pipeline->info_error_queue_, &event, portMAX_DELAY);
         }
