@@ -74,7 +74,7 @@ Columns: **B** = blocker (must pass), **L** = needs someone listening or watchin
 | H3 | B | L | Story picker: pick, count 3, Shuffle on and off, Next, Prev, Stop | The picked story plays first; Shuffle only picks what follows; Stop ends the chain |
 | H4 | | | Song picker and repeat | Plays the pick; repeat behaves |
 | H5 | B | L | Toot during a card song, a card story and the show | Toot, then resume at the position; blocked in sleep mode |
-| H6 | B | | Sleep guard | Blocks scenes, toots, effects and new playback; night paths win |
+| H6 | B | | Sleep guard | Blocks scenes, toots, effects and new playback, except songs and stories marked fine for night (a story when the child wakes, by design); night paths win |
 | H7 | | | Grandparents Mode on and off; the 06:00 reset | As configured |
 | H8 | | L | Room Theme by day; the evening cutoff | Follows the song; exits cleanly; stops at the #36 cutoff |
 | H9 | B | | Every Nursery dashboard button | Each does what its label says, with and without the show running |
