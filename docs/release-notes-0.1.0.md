@@ -106,7 +106,7 @@ Numbers refer to [docs/ISSUES.md](ISSUES.md).
   tested against a simulated device (#41).
 - `Custom` display animations generated with a local language model are hit and miss (#6).
 - The clock is 12-hour only, has a fixed brightness, and the time zone is set in the YAML.
-- The `Sound` selection is not restored after a reboot; the light and `Clock Display` are.
+- After a power cut the loop sound, the light and `Clock Display` come back; a stream, story or song does not.
 
 ## Safety notes
 

@@ -341,8 +341,9 @@ esp_err_t AudioPipeline::start_tasks_() {
   }
 
   if (!this->decode_task_.is_created()) {
-    if (!this->decode_task_.create(decode_task, (this->base_name_ + "_decode").c_str(), DECODE_TASK_STACK_SIZE,
-                                   (void *) this, this->priority_, this->task_stack_in_psram_)) {
+    // HATCH PATCH: pinned to core 0 (see HatchPinnedTask)
+    if (!this->decode_task_.create_pinned(decode_task, (this->base_name_ + "_decode").c_str(), DECODE_TASK_STACK_SIZE,
+                                          (void *) this, this->priority_, this->task_stack_in_psram_, 0)) {
       return ESP_ERR_NO_MEM;
     }
   }

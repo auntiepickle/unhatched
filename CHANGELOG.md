@@ -15,6 +15,13 @@ page and schedule for use without Home Assistant. Tested on one unit; the Rest+ 
 are in [docs/release-notes-0.1.0.md](docs/release-notes-0.1.0.md).
 
 ### Added
+- **Sound comes back after a power cut** (rc.3): the loop sound that was playing starts again by itself, before the
+  clock has the time; settings are written to flash every 10 s instead of 60 s.
+- **Streams ride out a slow link** (rc.4 to rc.6): Home Assistant sends streams as Opus (about a sixth of FLAC's
+  data), the Hatch buffers about 6 s before a stream starts and pauses to refill instead of stuttering (logged), and
+  the decoder runs on the second CPU core so the clock, buttons and light never wait for it.
+- **Update feedback** (rc.6): while an update installs, the light breathes blue and the clock shows a spinner beside
+  the percentage; after the update reboot a short chime plays in the daytime.
 - **Install from the browser** (`unhatched.factory.yaml`): a release image with no Wi-Fi password, API key or OTA
   password inside. CI builds it and attaches it to each GitHub release; the install page at
   <https://auntiepickle.github.io/unhatched/> (ESP Web Tools) flashes it from Chrome or Edge over the same four UART
