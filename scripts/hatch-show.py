@@ -426,13 +426,14 @@ async def main():
         if os.path.exists(f): os.remove(f)
     key = re.search(r'^api_encryption_key:\s*"?([^"\n]+)"?', open(os.path.join(REPO, 'secrets.yaml')).read(), re.M).group(1)
     global LOST; LOST = asyncio.Event()
+    current = {}                                        # the client the show is using; a stop of any other one is old news
     async def connect():
         for attempt in range(120):                      # the Hatch may be rebooting, or unplugged and moved (10 min)
             try:
                 c = APIClient(os.environ.get('HATCH_HOST', '192.168.1.4'), 6053, None, noise_psk=key)
-                async def lost(expected):               # notice a power cut at once, not when the next command fails
-                    if not expected: LOST.set()
-                LOST.clear(); await c.connect(on_stop=lost, login=True); return c
+                async def lost(expected, c=c):          # notice a drop at once, not when the next command fails. A reboot
+                    if current.get('c') is c: LOST.set()   # announces itself (expected=True), so that counts too (P3, 11-02)
+                LOST.clear(); current['c'] = c; await c.connect(on_stop=lost, login=True); return c
             except Exception as e:
                 log(f'connect failed ({e}); retrying'); await asyncio.sleep(5)
         raise SystemExit('Hatch unreachable for 10 min, giving up')
@@ -462,8 +463,10 @@ async def main():
             if os.path.exists(STOP): break
             try:                                        # power cut / move: pick the item up where it stopped
                 n = json.load(open(NOW)); at = n.get('offset', 0) + time.time() - n['ts'] - 5   # the drop is noticed a few s late
-                if not n['item'].startswith('sfx/') and at > 3: open(RESUME, 'w').write(f"{n['item']}\t{at:.0f}")
+                # only resume inside the item: past its end (a drop noticed late) it moves on to the next item
+                if not n['item'].startswith('sfx/') and 3 < at < dur(n['item']) - 3: open(RESUME, 'w').write(f"{n['item']}\t{at:.0f}")
             except (OSError, ValueError, KeyError): pass
+            current['c'] = None
             try: await c.disconnect()
             except Exception: pass
             c = await connect(); show.c = c
@@ -471,6 +474,7 @@ async def main():
     if show.cond:
         try: await show.cond.close()
         except Exception: pass
+    current['c'] = None
     try: await c.disconnect()
     except Exception: pass
 
