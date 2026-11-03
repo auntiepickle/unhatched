@@ -408,6 +408,14 @@ class Show:
             except OSError: pass
             await asyncio.sleep(0.5)
 
+async def settle(show, timeout=1.5):
+    """Wait for the state burst that follows subscribe_states (about 0.2 s on the Hatch) instead of a fixed pause;
+    the show reads the light, the display and the player first. Gesture events in the burst are old: dropped."""
+    need = [show.E[n].key for n in ('Light', 'Display', 'Now Playing') if n in show.E] + [show.mp.key]
+    end = time.monotonic() + timeout
+    while time.monotonic() < end and not all(k in show.st for k in need): await asyncio.sleep(0.05)
+    await asyncio.sleep(0.1); show.gestures.clear()
+
 async def main():
     ap = argparse.ArgumentParser(); ap.add_argument('--volume', type=float, default=None, help='set this volume at start (default: keep the current one)')
     ap.add_argument('--preview', type=float, default=0, help='testing: play only the first N seconds of each item')
@@ -441,7 +449,7 @@ async def main():
             log('conductor ready (acts only while Room Theme is on)')
         except Exception as e:
             log(f'conductor unavailable: {e}')
-    c.subscribe_states(show.on_state); await asyncio.sleep(1.5); show.gestures.clear()
+    c.subscribe_states(show.on_state); await settle(show)
     if a.scene:
         try: await show.scene(a.scene)
         finally: await c.disconnect()
@@ -459,7 +467,7 @@ async def main():
             try: await c.disconnect()
             except Exception: pass
             c = await connect(); show.c = c
-            c.subscribe_states(show.on_state); await asyncio.sleep(1.5); show.gestures.clear()
+            c.subscribe_states(show.on_state); await settle(show)
     if show.cond:
         try: await show.cond.close()
         except Exception: pass
