@@ -180,7 +180,9 @@ Other build settings to re-check after an upgrade, because they work around ESPH
 - CI runs both, validates the five YAML files, builds the firmware and runs hassfest and the HACS check.
 
 Release test rows that a laptop on the LAN can run against the device are in `scripts/release-test/` (currently
-`cardtest.py`: C1, C2 and the #42 case, at volume 0.10, restoring the Sound and volume it found).
+`cardtest.py`: C1, C2 and the #42 case; `devicetest.py`: every sound and display mode and the #43 cases;
+`scheduletest.py`: the on-device schedule; all at low volume, restoring what they found) and the soak summary
+`soak-report.py [YYYY-MM-DD]` (one night of the monitor log; exit status 1 when the night needs a look).
 
 ## Watching the device
 

@@ -16,11 +16,14 @@ use the same main board but is untested, and its battery hardware is not support
 
 - **Sounds from the card.** The stock tracks (Water, White Noise, Ocean, Rain, Wind, Crickets, Heartbeat,
   Dryer, Birds, Brahms, Twinkle, Rock-a-bye) loop gaplessly from the microSD card, chosen with a `Sound`
-  select. Works with Wi-Fi and Home Assistant down.
+  select. Works with Wi-Fi and Home Assistant down, and after a power cut the sound that was looping comes back
+  by itself.
 - **A library on the card.** `Card Sync` copies your own songs, stories and clips from Home Assistant into
   `/Playtime/` on the card; `Card Play` plays one file, and `Card Ack` and `Now Playing` report what the
   device is doing, from the device itself. The firmware writes only inside `/Playtime/`.
-- **Streaming.** The speaker is a Home Assistant media player for music, lullabies and text to speech.
+- **Streaming.** The speaker is a Home Assistant media player for music, lullabies and text to speech. Home
+  Assistant sends streams as Opus (about a sixth of FLAC's data), and the device buffers a few seconds before it
+  starts and pauses to refill rather than stutter, so a weak nursery Wi-Fi link still plays through.
 - **Light.** The RGBW light is one Home Assistant light, limited to the stock LED duty ceilings, with two
   effects that follow the sound (`Audio Reactive`, `Beat`) and hold still at night.
 - **Clock and display.** The 4-digit display shows the time, can be blanked for the night, and can show
@@ -40,7 +43,8 @@ use the same main board but is untested, and its battery hardware is not support
   its Wi-Fi through the `Hatch-Rest Fallback` hotspot's captive portal, and Home Assistant discovers it as
   `hatch-rest-` plus the last six digits of its MAC address. Or build your own with your credentials compiled in.
 - **Updates from the device.** On the release image, a `Firmware` update entity checks the latest GitHub release
-  once a day; Home Assistant shows the release notes and an Install button that flashes it over the air.
+  once a day; Home Assistant shows the release notes and an Install button that flashes it over the air. During
+  any update the light breathes blue and the clock shows a spinner and the percentage; a short chime follows by day.
 - **Works without Home Assistant.** The device's own web page at `http://<device-ip>/` has every control, and an
   on-device schedule (`Schedule`, `Bedtime`, `Wake Time`, `Bedtime Sound`) starts the sound, dims the light and
   blanks the clock at bedtime, then reverses it at wake time, with no network involved.

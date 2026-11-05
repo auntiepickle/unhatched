@@ -113,6 +113,8 @@ Checked again 2026-11-02 against hacs.xyz/docs/publish (action, include, integra
   branch"); required for the default list, which also wants a full GitHub release, not a tag.
 - Home Assistant 2026.11 ships HACS as the Marketplace; the action and the checks are unchanged, and the catalog
   path is still a pull request to hacs/default.
-- Adding a custom repository on 2026.11 (released 2026-11-04): Settings > Marketplace > *Add from link* (it asks for a
-  GitHub connection). Sources in [release-announcement.md](release-announcement.md), section 8. This answers the
-  open question above.
+- Adding a custom repository on 2026.11 (released 2026-11-04, confirmed against the release): Settings > Marketplace >
+  *Add from link* with the repository URL. It needs a GitHub connection (device sign-in; read-only, public data), reads
+  public repositories only, and requires `hacs.json` at the root. A HACS installation is migrated on the first start
+  (installed and custom repositories carry over). Sources: <https://www.home-assistant.io/blog/2026/11/04/release-202611/>,
+  <https://contributors.home-assistant.io/marketplace/how-it-works/>. This answers the open question above.
