@@ -9,16 +9,18 @@
     subtype: double
     trigger: device
   - domain: mqtt
-    device_id: <DEVICE_ID>
+    device_id: <DEVICE_ID_2>
     type: action
     subtype: double
     trigger: device
   conditions: []
   actions:
   - alias: Room Theme off first (lamp + floods off, never the last song colour; night wins)
-    action: script.room_theme_night
-    continue_on_error: true
-  - alias: Playtime (the laptop show) off first
+    if: "{{ states.script.room_theme_night is not none }}"   # only with extras/room_theme.yaml (a missing script is None)
+    then:
+    - action: script.room_theme_night
+      continue_on_error: true
+  - alias: Playtime (Playtime show) off first
     action: script.playtime_stop
     continue_on_error: true
   - alias: 'Hatch light: no effect at bedtime'
@@ -75,8 +77,10 @@
     data:
       volume_level: 0.48
   - alias: 'Galaxy: Sleepy Glow on the nursery projector, off by itself after 2 h'
-    action: script.nursery_galaxy_sleepy_glow
-    continue_on_error: true
+    if: "{{ states.script.nursery_galaxy_sleepy_glow is not none }}"   # that house's projector, not in this export
+    then:
+    - action: script.nursery_galaxy_sleepy_glow
+      continue_on_error: true
   - data: {}
     target:
       entity_id: input_boolean.nursery_sleep_mode

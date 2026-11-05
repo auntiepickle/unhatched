@@ -1,0 +1,12 @@
+# The two switches every core package reads. Create them here (or as UI helpers with the same entity ids).
+# Without input_boolean.grandparents_mode the core's "Grandparents Mode is off" checks would fail and block playback;
+# the mode itself (the night setup it runs) is extras/grandparents_mode.yaml.
+hatch_helpers:
+  input_boolean:
+    nursery_sleep_mode:
+      name: Nursery sleep mode
+      icon: mdi:sleep
+    grandparents_mode:
+      name: Grandparents Mode (bedtime, no story)
+      icon: mdi:human-cane
+

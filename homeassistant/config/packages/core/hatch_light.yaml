@@ -14,6 +14,13 @@ hatch_light:
           example: Audio Reactive
           required: true
       sequence:
+        - alias: >-
+            2026-11-02 release test H6 (#47): at night (sleep mode or Grandparents Mode) never start an effect or switch the
+            light on; clearing an effect (None) on a lit Hatch is still fine
+          condition: template
+          value_template: >-
+            {{ (is_state('input_boolean.nursery_sleep_mode', 'off') and is_state('input_boolean.grandparents_mode', 'off'))
+               or (effect == 'None' and is_state('light.nursery_hatch_light', 'on')) }}
         - if:
             - condition: state
               entity_id: light.nursery_hatch_light
@@ -26,5 +33,6 @@ hatch_light:
         - action: light.turn_on
           target:
             entity_id: light.nursery_hatch_light
-          data:
-            effect: "{{ effect }}"
+          # 2026-11-02 release test H9 (#48): `effect: "{{ effect }}"` rendered "None" as null (native types), so the
+          # None/Static button did nothing; a dict template keeps it a string
+          data: "{{ {'effect': effect} }}"

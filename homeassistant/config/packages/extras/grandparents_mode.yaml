@@ -1,4 +1,4 @@
-# Grandparents Mode (2026-10-02, for an evening with a babysitter): "no bedtime story tonight… when I toggle it it should just
+# Grandparents Mode (the parent 2026-10-02, babysitters tonight): "no bedtime story tonight… when I toggle it it should just
 # do the safest usual for us". Turning it ON runs the usual nursery night setup MINUS the story and anything new:
 # stop any stream / song list / story, sleep mode on, Hatch Water at 0.48 with the normal fade-in, Hatch clock display
 # off, Hatch light off, display Clock, nursery galaxy on its usual all-night look (Nursery Night: green+blue, no red).
@@ -6,11 +6,6 @@
 # still up downstairs), the master-bedroom Apple TV playlist. While it's ON, songs, toots, stories, YouTube and Wake
 # are blocked (each script/automation checks this flag). Turning it OFF only clears the flag (Water keeps playing).
 grandparents_mode:
-  input_boolean:
-    grandparents_mode:
-      name: Grandparents Mode (bedtime, no story)
-      icon: mdi:human-cane
-
   script:
     grandparents_bedtime:
       alias: Grandparents Mode - nursery night setup
@@ -18,9 +13,11 @@ grandparents_mode:
       mode: single
       sequence:
         - alias: Room Theme off first (lamp + floods off, never the last song colour; night wins)
-          action: script.room_theme_night
-          continue_on_error: true
-        - alias: Playtime (the laptop's show) off FIRST
+          if: "{{ states.script.room_theme_night is not none }}"   # only with extras/room_theme.yaml
+          then:
+            - action: script.room_theme_night
+              continue_on_error: true
+        - alias: Playtime (the Playtime show) off FIRST
           action: script.playtime_stop
           continue_on_error: true
         - action: script.hatch_light_calm
@@ -111,8 +108,10 @@ grandparents_mode:
                   volume_level: "{{ [(state_attr('media_player.nursery_hatch_speaker', 'volume_level') | float(0)) + 0.02, 0.48] | min }}"
               - delay: "00:00:02"
         - alias: nursery galaxy, usual all-night look
-          action: script.nursery_galaxy_sleepy_glow
-          continue_on_error: true
+          if: "{{ states.script.nursery_galaxy_sleepy_glow is not none }}"   # that house's projector, not in this export
+          then:
+            - action: script.nursery_galaxy_sleepy_glow
+              continue_on_error: true
 
   automation:
     # the parent 2026-10-03: Grandparents Mode clears itself at 06:00 so morning stories and songs work (it was still on at

@@ -1,0 +1,47 @@
+# YouTube on the nursery Hatch speaker (the parent, 2026-10-01). HA's media_extractor (bundled yt-dlp) resolves the
+# audio stream; the ESPHome integration transcodes it through its ffmpeg proxy to a format the Hatch decodes.
+# Starting any stream switches select.nursery_hatch_sound to Off (the SD loop stops); selecting an SD sound
+# stops the stream. Nursery Wi-Fi is weak (-79 dBm): long streams may stutter.
+# Use: script.hatch_play_youtube with url (and optional volume 0-1). Stop: script.hatch_stop.
+hatch_youtube:
+  script:
+    hatch_play_youtube:
+      alias: Hatch - Play YouTube
+      icon: mdi:youtube
+      mode: restart
+      fields:
+        url:
+          description: YouTube video URL (or any yt-dlp supported page)
+          example: https://www.youtube.com/watch?v=XXXXXXXXXXX
+          required: true
+          selector:
+            text:
+        volume:
+          description: Speaker volume 0-1 (default 0.3)
+          example: 0.3
+          selector:
+            number:
+              min: 0
+              max: 1
+              step: 0.05
+      sequence:
+        - alias: blocked while Grandparents Mode is on
+          condition: state
+          entity_id: input_boolean.grandparents_mode
+          state: 'off'
+        - if:                      # only touch the volume when one was asked for (the parent 2026-10-02)
+            - condition: template
+              value_template: "{{ volume is defined and volume is not none }}"
+          then:
+            - action: media_player.volume_set
+              target:
+                entity_id: media_player.nursery_hatch_speaker
+              data:
+                volume_level: "{{ volume }}"
+        - action: media_extractor.play_media
+          target:
+            entity_id: media_player.nursery_hatch_speaker
+          data:
+            media_content_id: "{{ url }}"
+            media_content_type: music
+

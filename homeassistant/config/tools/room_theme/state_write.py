@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write /config/www/hatch/room_theme_state.json for the light conductor on the laptop (served at
+"""Write /config/www/hatch/room_theme_state.json for the light conductor on the workstation (served at
 /local/hatch/room_theme_state.json, LAN). usage: state_write.py <base64 JSON object>. Atomic; only known keys."""
 import base64, json, os, sys, tempfile, time
 KEYS = {'room_theme', 'allowed', 'conductor', 'sleep_mode', 'galaxy_power', 'bathroom_flood_on', 'go'}

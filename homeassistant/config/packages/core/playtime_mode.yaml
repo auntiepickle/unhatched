@@ -1,19 +1,19 @@
 # Playtime Mode (the parent 2026-10-02): the daytime Hatch show (random theme songs, jokes, phonics, bunny display) that
 # runs in the hatch-show container on the HA host (~/server/compose/hatch-show); HA switches it via its control service on 127.0.0.1:8098.
 # Safety: never on while Grandparents Mode or nursery sleep mode is on; Grandparents Mode, sleep mode and the
-# bedtime routine all switch it off first. The toggle is kept honest by a 30 s status poll (the show also ends
+# bedtime routine all switch it off first. The toggle is kept honest by a 10 s status poll (the show also ends
 # by itself on Stop, a card sound, or any other playback). Calls go out only when the wanted state differs
-# from the laptop's actual state, so the poll can't loop or restart the show.
+# from the show's actual state, so the poll can't loop or restart the show.
 playtime_mode:
   input_boolean:
     playtime_mode:
       name: Playtime
       icon: mdi:party-popper
     playtime_status_miss:
-      name: Playtime - the laptop reported off once (sync waits for a second poll)
+      name: Playtime - the show reported off once (sync waits for a second poll)
       icon: mdi:timer-sand
 
-  # 2026-10-08 log cleanup: the 30 s sync used rest_command.playtime_status, which logs two ERRORs every 30 s while the laptop
+  # 2026-10-08 log cleanup: the 30 s sync used rest_command.playtime_status, which logs two ERRORs every 30 s while the show
   # is off. It now reads this sensor instead: curl failing just yields "unreachable" (no log noise).
   command_line:
     - sensor:
@@ -91,7 +91,7 @@ playtime_mode:
         - action: rest_command.playtime_princess
           continue_on_error: true
         - delay: "00:00:02"
-        - alias: the toggle follows (playtime_toggle sees the laptop already on and sends nothing)
+        - alias: the toggle follows (playtime_toggle sees the show already on and sends nothing)
           action: input_boolean.turn_on
           target:
             entity_id: input_boolean.playtime_mode
@@ -110,7 +110,7 @@ playtime_mode:
 
   automation:
     - id: playtime_toggle
-      alias: Playtime - toggle switches the show on the laptop
+      alias: Playtime - toggle switches the show
       mode: queued
       triggers:
         - trigger: state
@@ -131,7 +131,7 @@ playtime_mode:
           response_variable: st
         - variables:
             actual: "{{ st is defined and st.status == 200 and (st.content.playtime | default(false)) }}"
-        - alias: 2026-10-06 one player at a time - Playtime on (pressed here OR followed from the laptop) ends HA's own song/story runs
+        - alias: 2026-10-06 one player at a time - Playtime on (pressed here OR followed from the show) ends HA's own song/story runs
           if: "{{ want }}"
           then:
             # 2026-10-03 07:11: Playtime started while HA's story chain ran; the two fought over the speaker and the
@@ -160,18 +160,36 @@ playtime_mode:
           then:
             - action: rest_command.playtime_on
               continue_on_error: true
-        - alias: only a PERSON switching the toggle off stops the show (the sync following the laptop never sends /off)
+        - alias: only a PERSON switching the toggle off stops the show (the sync following the show never sends /off)
           if: "{{ not want and actual and trigger.to_state.context.user_id is not none }}"
           then:
             - action: rest_command.playtime_off
               continue_on_error: true
+        - alias: >-
+            2026-10-17 audit - Playtime off must also silence the item the show started (12:06 Mulan played on after
+            the show exited). Only the show's own card items (tag s<run>n<count>); HA's own songs/stories are untagged.
+          if: "{{ not want }}"
+          then:
+            - delay: "00:00:03"
+            - if: >-
+                {{ (states('sensor.nursery_hatch_now_playing').split('|') + ['', '', '', ''])[0] == 'card'
+                   and (states('sensor.nursery_hatch_now_playing').split('|') + ['', '', '', ''])[3] is match('^s[0-9a-z]+n[0-9]+$')
+                   and is_state('input_boolean.playtime_mode', 'off') }}
+              then:
+                - action: text.set_value
+                  continue_on_error: true
+                  target:
+                    entity_id: text.nursery_hatch_card_play
+                  data:
+                    value: STOP#ha-pt-off
 
     - id: playtime_sync
-      alias: Playtime - keep the toggle in step with the laptop (30 s)
+      alias: Playtime - keep the toggle in step with the show (10 s)
+      description: 2026-10-17 audit - every 10 s (was 30), so the dashboard's Playtime tile follows the show within ~10-20 s
       mode: single
       triggers:
         - trigger: time_pattern
-          seconds: /30
+          seconds: /10
       actions:
         - action: homeassistant.update_entity
           continue_on_error: true

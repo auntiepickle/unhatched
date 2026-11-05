@@ -26,7 +26,7 @@ GUARD = """        - alias: blocked while Grandparents Mode is on
 """
 D = os.path.expanduser('~/server/configs/homeassistant/www/hatch/themes')
 SFX = os.path.expanduser('~/server/configs/homeassistant/www/hatch/sfx')
-OUT = os.path.expanduser('~/server/configs/homeassistant/packages/hatch_songs.yaml')
+OUT = os.path.expanduser('~/server/configs/homeassistant/packages/core/hatch_songs.yaml')
 BASE = 'http://homeassistant.local:8123/local/hatch/'
 m = json.load(open(os.path.join(D, 'manifest.json')))
 items = [(f"{it['title']} ({round(it.get('duration_seconds', 0))} s)", it['file'], it.get('colour_rgb')) for it in m['items']]

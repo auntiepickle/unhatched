@@ -1,23 +1,23 @@
 #!/usr/bin/env python3
 """Mirror the Playtime show's audio from the laptop (http://192.0.2.46:8099/show_manifest.json: files[] = {path, bytes,
-sha256}) into HA's www/hatch/show/<path> so the Hatch streams it from the HA host, not the laptop (2026-10-03: the laptop's own
+sha256}) into HA's www/hatch/show/<path> so the Hatch streams it from the HA host, not the workstation (2026-10-03: the workstation's own
 traffic made songs stutter). Skips files whose sha256 already matches, downloads the rest throttled (~2 MB/s, Playtime may
 be streaming), verifies sha256, writes atomically, removes files no longer in the manifest. themes/ and sfx/ have their
 own syncs (hatch_themes_sync.py, hatch_sfx_sync.py). usage: hatch_show_sync.py [--rate MBps]"""
 import hashlib, json, os, re, sys, time, urllib.request
 
-# 2026-10-05 the parent: "we dont want the laptop streaming stuff by default" - unless --http, every request for the laptop's old
+# 2026-10-05 the parent: "we dont want the laptop streaming stuff by default" - unless --http, every request for the workstation's old
 # server (http://192.0.2.46:8099/<path>) is read from the same <path> in the SMB staging folder on the HA host
 # (/path/to/hatch-card, share //nas/share/hatch-card; --from-dir DIR overrides). HA API calls are untouched.
-_WORKSTATION = 'http://192.0.2.46:8099/'
+_OLD_SERVER = 'http://192.0.2.46:8099/'
 HTTP = '--http' in sys.argv
 if not HTTP:
     _SRC = sys.argv[sys.argv.index('--from-dir') + 1] if '--from-dir' in sys.argv else '/path/to/hatch-card'
     _orig_urlopen = urllib.request.urlopen
     def _staged_urlopen(u, *a, **kw):
         url = u if isinstance(u, str) else u.full_url
-        if url.startswith(_WORKSTATION):
-            rel = url[len(_WORKSTATION):]
+        if url.startswith(_OLD_SERVER):
+            rel = url[len(_OLD_SERVER):]
             if '..' in rel.split('/'): raise ValueError('unsafe path ' + rel)
             return open(os.path.join(_SRC, rel), 'rb')
         return _orig_urlopen(u, *a, **kw)

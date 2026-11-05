@@ -1,4 +1,4 @@
-# Task-helper scenes on the nursery Hatch (2026-10-03), run by the Playtime show (its control API on :8098):
+# Task-helper scenes on the nursery Hatch (the parent 2026-10-03), run by the Playtime show (:8098):
 #   Clean Up    = Barney's Clean Up song ×3 with cheers between, then a celebration (fireworks display, pink Beat light)
 #   Get Dressed = shirt, pants, socks, shoes, each prompted with the word on the display, ≤40 s per step
 #                 (double tap on the ring = done early), then a celebration

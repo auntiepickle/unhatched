@@ -1,6 +1,6 @@
 # Toot that interrupts and resumes (the parent 2026-10-03: "When I click toot it should make the unit stop what it's
 # doing. Toot. Then go back."). Bridge until the firmware can mix an announcement over a paused stream.
-#   1. Playtime running on the laptop → POST the laptop /toot (the show stops, toots, resumes the same item).
+#   1. Playtime running on the show → POST the show /toot (the show stops, toots, resumes the same item).
 #   2. A card sound is looping → remember it, toot (announcement stops the card), reselect it (it fades back in).
 #   3. One of HA's own streams (story, song, story chain) → hold the chain (input_boolean.nursery_hatch_toot_hold),
 #      toot, cut the rest of the file from the elapsed position −1 s with ffmpeg (~1 s) into www/hatch/tmp/,
