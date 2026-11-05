@@ -5,25 +5,36 @@ of the published snapshot, see section C). User-facing documentation is in [READ
 and [docs/](docs/); the history is in [docs/journal.md](docs/journal.md); open work is in
 [docs/ISSUES.md](docs/ISSUES.md).
 
-## Where the release stands (2026-11-02) and what only the maintainer can do
+## Where the release stands (2026-11-04)
 
-Everything that could be prepared without the maintainer is done and committed: 0.1.0-rc.1 firmware (built, image in
-`builds/`), the release test records so far, the 0.1.0 changelog and release notes, the release procedure, issue
-forms, the announcement plan ([docs/release-announcement.md](docs/release-announcement.md)) and an outsider review's
-fixes. This session cannot flash the device or push to GitHub; those steps are in `~/hatch-release-commands.sh` on the
-laptop, each logging to `~/.local/share/hatch-monitor/` for read-back. In order:
+**On the device: 0.1.0-rc.6** since 11-02 17:41 (image `builds/hatch-rest-0.1.0-rc.6.ota.bin`; rollback to the
+long-running rc23: `builds/hatch-rest-0.1.0-alpha.4-rc23.ota.bin`; the stock flash backup is checked against its copy
+on the server). rc.6 = rc23 plus the config split, #42 and #43 fixes, the web page and on-device schedule, the update
+entity, the sound restore after a power cut, 10 s settings writes, stream prebuffer/refill, Opus streams from Home
+Assistant, the decoder on core 0, and the update feedback. Results: [docs/test-runs/0.1.0-rc.1.md](docs/test-runs/0.1.0-rc.1.md).
 
-1. Done 11-02 13:02 (the maintainer authorised device work with a rollback image at hand): rc.1 is on the device,
-   BI3 and BI4 pass, C1/C2/#42 pass on rc.1. The rollback image is `builds/hatch-rest-0.1.0-alpha.4-rc23.ota.bin`.
-2. Run blocks 2 and 3 (push the snapshot to the private GitHub repo; description, topics, issues). CI then runs
-   hassfest and the HACS check (I2).
-3. Approve, in the Home Assistant session, its rows (S, H, P, SP), the integration hand-copy test (I1-I3) and the
-   export re-scrub/split with a start-here README in `homeassistant/`.
-4. The listening rows (D1-D8, H1, H5, H8) with someone at the device, and the opening-the-case paragraph for
-   [docs/flashing.md](docs/flashing.md), which only the person who opened the unit can write. **The release blocks
-   on that paragraph (test plan BI10; the maintainer agreed 11-02).**
-5. Seven nights on rc.1 (K1), then the sign-off (X5): version 0.1.0, tag, release, public, and the announcement
-   plan's day 0 (suggested after Home Assistant 2026.11 ships on 11-04).
+Done: build, install and update rows (BI1-BI4, BI9), card library (C1, C2), the device rows with the maintainer at the
+device (D1-D5, D7, D8, D9 on card playback), Home Assistant rows including the retests after its fixes (#44, #47,
+#48, #50 fixed), H10, H11, I1 by hand copy, the web page and schedule (W1, W2), streaming over a slow link (#52, Opus
+on rc.6 played through), pre-publish checks (X1-X4). The private GitHub repository has the latest snapshot and CI is
+green except the HACS check, which only runs on public repositories. The 2026.10 port branch compiles on 2026.10.1.
+
+Left, in order:
+1. **The maintainer:** how to open the case, for [docs/flashing.md](docs/flashing.md). **The release blocks on it
+   (BI10).** Also, by day at the device (5 min): watch one update (#53: breathing light, spinner) and pull the plug
+   during a stream (D9); listen to one song from Home Assistant now that streams are Opus (#52); a glance at the
+   bedtime routine for red or orange (D6, H1).
+2. **The Home Assistant side, with the maintainer's approval in its session:** deploy the show fix #51; rerun P1's
+   timing when the link is normal; the export re-scrub with the core/extras split; #46 needs a listener.
+3. **K1:** seven clean nights on rc.6 (counting from 11-02), read each morning with
+   `scripts/release-test/soak-report.py`. Night 1 (11-02) and night 2 (11-03) clean; on 11-03 the bedtime Spotify
+   stream refilled twice for 3.0 s and 1.4 s (inside the speaker's buffer). Earliest sign-off: the evening of 11-09.
+4. **Sign-off (X5) and release:** the procedure in [docs/development.md](docs/development.md) (version 0.1.0, tag,
+   release workflow drafts the release with the image and manifest, publish, Pages on "GitHub Actions", make the
+   repository public, add it to the Marketplace on a test instance), then the announcement plan's day 0
+   ([docs/release-announcement.md](docs/release-announcement.md)).
+
+Any firmware change restarts K1, so rc.6 stays unless the soak finds something.
 
 ## Road to the first public release
 

@@ -115,7 +115,7 @@ Columns: **B** = blocker (must pass), **L** = needs someone listening or watchin
 
 | ID | B | L | Check | Pass when |
 |---|---|---|---|---|
-| K1 | B | | Seven nights in a row on the release candidate | No unexplained silence, no reboot lines in the monitor log, no stuck stream; each morning the log and the Home Assistant traces are read |
+| K1 | B | | Seven nights in a row on the release candidate | No unexplained silence, no reboot lines in the monitor log, no stuck stream; each morning `scripts/release-test/soak-report.py` (one night from the monitor log: reboots, stalls, errors, stream refills) and the Home Assistant traces are read |
 
 ## 10. Before publishing
 
