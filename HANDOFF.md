@@ -24,8 +24,10 @@ Left, in order:
    (BI10).** Also, by day at the device (5 min): watch one update (#53: breathing light, spinner) and pull the plug
    during a stream (D9); listen to one song from Home Assistant now that streams are Opus (#52); a glance at the
    bedtime routine for red or orange (D6, H1).
-2. **The Home Assistant side, with the maintainer's approval in its session:** deploy the show fix #51; rerun P1's
-   timing when the link is normal; the export re-scrub with the core/extras split; #46 needs a listener.
+2. **The Home Assistant side, with the maintainer's approval in its session:** rerun P1 (#49) and P3 (#51) on the
+   show, deployed 11-04; #46 needs a listener. The export with the core/extras split is merged (f38b131, after a
+   review that put the phone, Spotify account and playlist back to placeholders and fixed the extras guards); the
+   export script on precious has to reproduce those fixes on the next export.
 3. **K1:** seven clean nights on rc.6 (counting from 11-02), read each morning with
    `scripts/release-test/soak-report.py`. Night 1 (11-02) and night 2 (11-03) clean; on 11-03 the bedtime Spotify
    stream refilled twice for 3.0 s and 1.4 s (inside the speaker's buffer). Earliest sign-off: the evening of 11-09.
@@ -84,10 +86,9 @@ Issue numbers refer to [docs/ISSUES.md](docs/ISSUES.md).
    builder that is not 2026.7.4.
 4. **Speaker fork: documented 10-30.** `components/speaker/README.md` lists every patch, why, and which are
    general enough for an upstream pull request (shared-speaker state, stale stop, the error backstop).
-5. **Home Assistant:** until the integration exists, `homeassistant/` is one household's configuration.
-   Re-export it, separate the core packages (sleep guard, songs, stories, toot, panel, Playtime) from household
-   extras (Room Theme and the conductor, Grandparents Mode, YouTube), and add a start-here README with the
-   minimum set.
+5. **Home Assistant: export split done 11-04.** Until the integration exists, `homeassistant/` is one household's
+   configuration: `packages/core/` (stands alone) and `packages/extras/` (Room Theme and the conductor, Grandparents
+   Mode, YouTube), with a start-here README and the minimum set.
 6. **HACS integration: skeleton built 10-30** (step 4 of [docs/hacs-plan.md](docs/hacs-plan.md)):
    `custom_components/hatch_rest/` with `hacs.json` at the root. Config flow picks the ESPHome device (checks for the
    firmware's Now Playing and Card Play), a Playback sensor parsed from `Now Playing`, a `hatch_rest.stop` service,

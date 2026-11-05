@@ -9,4 +9,3 @@ hatch_helpers:
     grandparents_mode:
       name: Grandparents Mode (bedtime, no story)
       icon: mdi:human-cane
-

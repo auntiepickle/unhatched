@@ -44,4 +44,3 @@ hatch_youtube:
           data:
             media_content_id: "{{ url }}"
             media_content_type: music
-
