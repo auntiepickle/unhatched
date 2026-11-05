@@ -26,8 +26,11 @@ Left, in order:
    bedtime routine for red or orange (D6, H1).
 2. **The Home Assistant side, with the maintainer's approval in its session:** rerun P1 (#49) and P3 (#51) on the
    show, deployed 11-04; #46 needs a listener. The export with the core/extras split is merged (f38b131, after a
-   review that put the phone, Spotify account and playlist back to placeholders and fixed the extras guards); the
-   export script on precious has to reproduce those fixes on the next export.
+   review that put the phone, Spotify account and playlist back to placeholders and fixed the extras guards). The
+   export script on precious (`~/scripts/hatch_ha_export.py`) reproduces master's `homeassistant/` byte for byte and
+   scans for each of those leaks; it never writes `homeassistant/README.md` or `NOTES.md`, which are edited here. The
+   merged Gitea branch `ha-export-core-extras-2026-11-04` (its commit carries a personal e-mail) is the maintainer's
+   to delete.
 3. **K1:** seven clean nights on rc.6 (counting from 11-02), read each morning with
    `scripts/release-test/soak-report.py`. Night 1 (11-02) and night 2 (11-03) clean; on 11-03 the bedtime Spotify
    stream refilled twice for 3.0 s and 1.4 s (inside the speaker's buffer). Earliest sign-off: the evening of 11-09.
