@@ -51,7 +51,7 @@ curl -s localhost:8098/status                       # {"playtime": false, ...}
 
 Updating the show code: copy the new `scripts/` into `src/scripts/` and `POST /playtime/reload`; the show
 re-executes itself between two items, so nothing gets cut. Home Assistant's `rest_command`s point at
-`http://127.0.0.1:8098/...` (see `homeassistant/config/packages/playtime_mode.yaml`).
+`http://127.0.0.1:8098/...` (see `homeassistant/config/packages/core/playtime_mode.yaml`).
 
 Access: `GET /status` is open to the LAN (read-only). Every `POST` (Playtime on/off, toot, scenes, skip) answers
 only loopback callers, so Home Assistant must run on the same host with host networking. To control the show from

@@ -6,11 +6,11 @@ hatch_stories:
       name: Nursery Hatch Story Collection
       icon: mdi:bookshelf
       options:
-        - Grimm (Hunt)
-        - Jacobs (English)
-        - Misc
+        - "Grimm (Hunt)"
+        - "Jacobs (English)"
+        - "Misc"
     nursery_hatch_story_grimm_hunt:
-      name: Nursery Hatch Story — Grimm (Hunt)
+      name: "Nursery Hatch Story — Grimm (Hunt)"
       icon: mdi:book-open-page-variant
       options:
         - "001 \u00b7 The Frog King, or Iron Henry (8 min)"
@@ -224,7 +224,7 @@ hatch_stories:
         - "209 \u00b7 Legend 9: The Heavenly Wedding (4 min)"
         - "210 \u00b7 Legend 10: The Hazel-Branch (2 min)"
     nursery_hatch_story_jacobs_english:
-      name: Nursery Hatch Story — Jacobs (English)
+      name: "Nursery Hatch Story — Jacobs (English)"
       icon: mdi:book-open-page-variant
       options:
         - "001 \u00b7 Tom Tit Tot (11 min)"
@@ -271,7 +271,7 @@ hatch_stories:
         - "042 \u00b7 Master of All Masters (3 min)"
         - "043 \u00b7 The Three Heads of the Well (9 min)"
     nursery_hatch_story_misc:
-      name: Nursery Hatch Story — Misc
+      name: "Nursery Hatch Story — Misc"
       icon: mdi:book-open-page-variant
       options:
         - "001 \u00b7 Goldilocks Three Bears"
@@ -289,6 +289,14 @@ hatch_stories:
       name: Nursery Hatch last story
       icon: mdi:bookmark
       max: 120
+    nursery_hatch_story_shuffle_history:
+      name: Nursery Hatch shuffle history
+      icon: mdi:history
+      max: 255
+  input_boolean:
+    nursery_hatch_story_shuffle:
+      name: Shuffle stories
+      icon: mdi:shuffle-variant
   script:
     hatch_play_story:
       alias: Hatch - Play Story
@@ -308,150 +316,181 @@ hatch_stories:
             pickers: {"Grimm (Hunt)": "input_select.nursery_hatch_story_grimm_hunt", "Jacobs (English)": "input_select.nursery_hatch_story_jacobs_english", "Misc": "input_select.nursery_hatch_story_misc"}
             collection: "{{ states('input_select.nursery_hatch_collection') }}"
         - variables:
+            shuffle: "{{ is_state('input_boolean.nursery_hatch_story_shuffle', 'on') }}"
+            # 2026-10-18 the parent: "Shuffle should not impact the first selected item" - Play always starts with the picked
+            # story; Shuffle only picks the ones after it (the rest of the count, Next, Bedtime Stories)
             label: "{{ states(pickers[collection]) }}"
             file: "{{ files[collection][label] }}"
             more: "{{ (states('input_number.nursery_hatch_story_count') | int(1)) - 1 }}"
-        - alias: never interrupt a running story/stream (incl. a story playing from the SD card) — wait until it is over (up to 15 min)
+            # 2026-10-26: a Spotify story that has more after it keeps the stream up (no gap/reconnect between stories)
+            final: "{{ (states('input_number.nursery_hatch_story_count') | int(1)) <= 1 }}"
+        - alias: shuffle - remember it, so the next shuffles avoid it (continue on error, the input_text holds 255 chars at most)
+          if: "{{ shuffle }}"
+          then:
+            - action: input_text.set_value
+              continue_on_error: true
+              target:
+                entity_id: input_text.nursery_hatch_story_shuffle_history
+              data:
+                value: >-
+                  {% set ci = ((order.keys() | list).index(collection)) | string %}{% set h = states('input_text.nursery_hatch_story_shuffle_history') | from_json(default={}) %}{% set h = h if h is mapping else {} %}{% set new = ((h.get(ci, []) + [order[collection].index(label)])[-10:]) %}{ {% for k, v in h.items() if k != ci and k | int(-1) < (order | count) %}"{{ k }}": [{{ v | join(',') }}], {% endfor %}"{{ ci }}": [{{ new | join(',') }}] }
+        - alias: never interrupt a running story/stream (incl. a story playing from the SD card) — wait until it is over (up to 15 min); our own chained Spotify stream (2026-10-26) is not an interruption
           wait_template: >-
-            {{ states('media_player.nursery_hatch_speaker') not in ['playing', 'announcing', 'buffering']
-               and is_state('input_boolean.nursery_hatch_toot_hold', 'off')
-               and not (is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'on') and states('input_text.nursery_hatch_now_playing').startswith('stories/')) }}
+            {{ (is_state('input_boolean.nursery_hatch_spotify_story_run', 'on') and is_state('input_boolean.nursery_hatch_spotify_active', 'on'))
+               or (states('media_player.nursery_hatch_speaker') not in ['playing', 'announcing', 'buffering']
+                   and is_state('input_boolean.nursery_hatch_toot_hold', 'off')
+                   and not (is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'on') and states('input_text.nursery_hatch_now_playing').startswith('stories/'))) }}
           timeout: "00:15:00"
           continue_on_timeout: true
-        - variables:
-            t_req: "{{ now().timestamp() }}"
-            card_ok: >-
-              {{ file in on_card and not (states('sensor.nursery_hatch_card_sync_status') is match('^error')) }}
-        - if: "{{ card_ok }}"
+        - alias: a Spotify playlist entry (a Spotify collection) plays through the Spotify story path - everything else as before
+          if: "{{ file is string and file.startswith('spotify:') }}"
           then:
-            - if: "{{ is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'on') }}"
-              then:
-                - action: select.select_option
-                  continue_on_error: true
-                  target:
-                    entity_id: select.nursery_hatch_sound
-                  data:
-                    option: "Off"
-                - wait_template: "{{ is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'off') }}"
-                  timeout: "00:00:05"
-            - action: text.set_value
-              continue_on_error: true
+            - alias: progress first (the dashboard shows it at once, and the next Bedtime/Next continues after it)
+              action: input_text.set_value
               target:
-                entity_id: text.nursery_hatch_card_play
+                entity_id: input_text.nursery_hatch_last_story
               data:
-                value: "stories/{{ file[:-5] }}.wav"
-            - wait_template: "{{ is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'on') }}"
-              timeout: "00:00:08"
-            - alias: the Hatch's state can arrive seconds late (2026-10-09 19:43); give a card start 7 s more before deciding
-              if: "{{ is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'off') }}"
+                value: "{{ collection }} / {{ label }}"
+            - action: script.hatch_spotify_story_track
+              data:
+                file: "{{ file }}"
+                label: "{{ collection }} / {{ label }}"
+                final: "{{ final | default(true) }}"
+          else:
+            - variables:
+                t_req: "{{ now().timestamp() }}"
+                card_ok: >-
+                  {{ file in on_card and not (states('sensor.nursery_hatch_card_sync_status') is match('^error')) }}
+            - if: "{{ card_ok }}"
               then:
-                - wait_template: "{{ is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'on') }}"
-                  timeout: "00:00:07"
-        - variables:
-            via_card: "{{ card_ok and is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'on') }}"
-            # 2026-10-06 20:09: a stream reported PLAYING for 35 min, silent, and never went idle. Every end-wait now has a
-            # deadline: file length + 60 s (+20 s per toot pause); past it the stream is treated as ended and stopped.
-            t0: "{{ now().timestamp() }}"
-            dur: "{{ durations.get(file, 3600) }}"
-        - variables:
-            # 2026-10-10 the parent: "wtf are we streaming it when it's on the card". No stream at night (sleep mode or 19:00-06:00);
-            # by day only on FRESH Hatch state: Wi-Fi sensor reported in the last 90 s and the Hatch never dropped off since the request.
-            night: "{{ is_state('input_boolean.nursery_sleep_mode', 'on') or now().hour >= 19 or now().hour < 6 }}"
-            fresh: >-
-              {{ states.sensor.nursery_hatch_wifi_signal is not none
-                 and (now() - states.sensor.nursery_hatch_wifi_signal.last_reported).total_seconds() < 90
-                 and not is_state('button.nursery_hatch_restart', 'unavailable')
-                 and as_timestamp(states.button.nursery_hatch_restart.last_changed) < (t_req | float(0)) }}
-        - if: "{{ not via_card and (night or not fresh) }}"
-          then:
-            - action: notify.mobile_app_PHONE
-              continue_on_error: true
-              data:
-                title: Nursery Hatch
-                message: >-
-                  Story "{{ collection }} / {{ label }}" did not start from the SD card{{ '' if card_ok else ' (not on the card)' }}.
-                  Not streaming: {{ 'night' if night else 'Hatch state not fresh' }}.
-            - stop: "Story did not start from the card; no stream (night or stale Hatch state)"
-        - if: "{{ not via_card }}"
-          then:
-            - action: media_player.play_media
-              target:
-                entity_id: media_player.nursery_hatch_speaker
-              data:
-                media_content_id: "http://homeassistant.local:8123/local/hatch/stories/{{ file }}"
-                media_content_type: music
-                extra:
-                  bypass_proxy: true   # our own 32/48 kHz files: the device streams them as-is (no proxy re-encode)
-        - alias: remember what is playing and since when (script.hatch_toot resumes a stream from here; a card story is never tooted over)
-          action: input_text.set_value
-          target:
-            entity_id: input_text.nursery_hatch_now_playing
-          data:
-            value: "stories/{{ file }}|{{ now().timestamp() | round(1) }}"
-        - delay: "00:00:05"
-        - alias: firmware drops the amp 3 s after a stream start (2026-10-02); make sure it is on
-          action: switch.turn_on
-          continue_on_error: true
-          target:
-            entity_id: switch.nursery_hatch_amp_enable
-        - action: input_text.set_value
-          target:
-            entity_id: input_text.nursery_hatch_last_story
-          data:
-            value: "{{ collection }} / {{ label }}"
-        - delay: "00:00:10"
-        - if: "{{ via_card }}"
-          then:
-            - alias: card story - play-once stops at the end of the file (SD Sound Playing goes off); a toot (input_boolean.nursery_hatch_toot_hold) stops it, toots and resumes it, so keep waiting through that (+20 s per toot)
-              repeat:
-                sequence:
-                  - wait_template: "{{ is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'off') }}"
-                    timeout:
-                      seconds: "{{ [((t0 | float(0)) + (dur | int(3600)) + 60 + 20 * (repeat.index - 1)) - now().timestamp(), 1] | max | int }}"
-                  - if: "{{ is_state('input_boolean.nursery_hatch_toot_hold', 'on') }}"
-                    then:
-                      - wait_template: "{{ is_state('input_boolean.nursery_hatch_toot_hold', 'off') }}"
-                        timeout: "00:00:30"
-                until: >-
-                  {{ is_state('input_boolean.nursery_hatch_toot_hold', 'off') and (is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'off')
-                     or now().timestamp() > (t0 | float(0)) + (dur | int(3600)) + 60 + 20 * (repeat.index - 1)) }}
-            - if: "{{ is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'on') }}"
-              then:
-                - alias: past length + 60 s - stuck; stop it and carry on
-                  action: text.set_value
+                - if: "{{ is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'on') }}"
+                  then:
+                    - action: select.select_option
+                      continue_on_error: true
+                      target:
+                        entity_id: select.nursery_hatch_sound
+                      data:
+                        option: "Off"
+                    - wait_template: "{{ is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'off') }}"
+                      timeout: "00:00:05"
+                - action: text.set_value
                   continue_on_error: true
                   target:
                     entity_id: text.nursery_hatch_card_play
                   data:
-                    value: STOP
-          else:
-            - alias: wait for the story to end; a toot (input_boolean.nursery_hatch_toot_hold) interrupts and resumes it, so keep waiting through that
-              repeat:
-                sequence:
-                  - wait_template: "{{ is_state('media_player.nursery_hatch_speaker', 'idle') and is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'off') }}"
-                    timeout:
-                      seconds: "{{ [((t0 | float(0)) + (dur | int(3600)) + 60 + 20 * (repeat.index - 1)) - now().timestamp(), 1] | max | int }}"
-                  - if: "{{ is_state('input_boolean.nursery_hatch_toot_hold', 'on') }}"
-                    then:
-                      - wait_template: "{{ is_state('input_boolean.nursery_hatch_toot_hold', 'off') }}"
-                        timeout: "00:01:00"
-                      - wait_template: "{{ states('media_player.nursery_hatch_speaker') in ['playing', 'buffering', 'announcing'] }}"
-                        timeout: "00:00:10"
-                until: >-
-                  {{ is_state('input_boolean.nursery_hatch_toot_hold', 'off') and ((is_state('media_player.nursery_hatch_speaker', 'idle') and is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'off'))
-                     or now().timestamp() > (t0 | float(0)) + (dur | int(3600)) + 60 + 20 * (repeat.index - 1)) }}
-            - if: "{{ not is_state('media_player.nursery_hatch_speaker', 'idle') }}"
+                    value: "stories/{{ file[:-5] }}.wav"
+                - wait_template: "{{ is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'on') }}"
+                  timeout: "00:00:08"
+                - alias: the Hatch's state can arrive seconds late (2026-10-09 19:43); give a card start 7 s more before deciding
+                  if: "{{ is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'off') }}"
+                  then:
+                    - wait_template: "{{ is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'on') }}"
+                      timeout: "00:00:07"
+            - variables:
+                via_card: "{{ card_ok and is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'on') }}"
+                # 2026-10-06 20:09: a stream reported PLAYING for 35 min, silent, and never went idle. Every end-wait now has a
+                # deadline: file length + 60 s (+20 s per toot pause); past it the stream is treated as ended and stopped.
+                t0: "{{ now().timestamp() }}"
+                dur: "{{ durations.get(file, 3600) }}"
+            - variables:
+                # 2026-10-10 the parent: "wtf are we streaming it when it's on the card". No stream at night (sleep mode or 19:00-06:00);
+                # by day only on FRESH Hatch state: Wi-Fi sensor reported in the last 90 s and the Hatch never dropped off since the request.
+                night: "{{ is_state('input_boolean.nursery_sleep_mode', 'on') or now().hour >= 19 or now().hour < 6 }}"
+                fresh: >-
+                  {{ states.sensor.nursery_hatch_wifi_signal is not none
+                     and (now() - states.sensor.nursery_hatch_wifi_signal.last_reported).total_seconds() < 90
+                     and not is_state('button.nursery_hatch_restart', 'unavailable')
+                     and as_timestamp(states.button.nursery_hatch_restart.last_changed) < (t_req | float(0)) }}
+            - if: "{{ not via_card and (night or not fresh) }}"
               then:
-                - alias: past length + 60 s and still not idle - a stuck stream; stop it and carry on
-                  action: media_player.media_stop
+                - action: notify.mobile_app_PHONE
                   continue_on_error: true
+                  data:
+                    title: Nursery Hatch
+                    message: >-
+                      Story "{{ collection }} / {{ label }}" did not start from the SD card{{ '' if card_ok else ' (not on the card)' }}.
+                      Not streaming: {{ 'night' if night else 'Hatch state not fresh' }}.
+                - stop: "Story did not start from the card; no stream (night or stale Hatch state)"
+            - if: "{{ not via_card }}"
+              then:
+                - action: media_player.play_media
                   target:
                     entity_id: media_player.nursery_hatch_speaker
-        - action: input_text.set_value
-          target:
-            entity_id: input_text.nursery_hatch_now_playing
-          data:
-            value: ""
+                  data:
+                    media_content_id: "http://homeassistant.local:8123/local/hatch/stories/{{ file }}"
+                    media_content_type: music
+                    extra:
+                      bypass_proxy: true   # our own 32/48 kHz files: the device streams them as-is (no proxy re-encode)
+            - alias: remember what is playing and since when (script.hatch_toot resumes a stream from here; a card story is never tooted over)
+              action: input_text.set_value
+              target:
+                entity_id: input_text.nursery_hatch_now_playing
+              data:
+                value: "stories/{{ file }}|{{ now().timestamp() | round(1) }}"
+            - delay: "00:00:05"
+            - alias: firmware drops the amp 3 s after a stream start (2026-10-02); make sure it is on
+              action: switch.turn_on
+              continue_on_error: true
+              target:
+                entity_id: switch.nursery_hatch_amp_enable
+            - action: input_text.set_value
+              target:
+                entity_id: input_text.nursery_hatch_last_story
+              data:
+                value: "{{ collection }} / {{ label }}"
+            - delay: "00:00:10"
+            - if: "{{ via_card }}"
+              then:
+                - alias: card story - play-once stops at the end of the file (SD Sound Playing goes off); a toot (input_boolean.nursery_hatch_toot_hold) stops it, toots and resumes it, so keep waiting through that (+20 s per toot)
+                  repeat:
+                    sequence:
+                      - wait_template: "{{ is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'off') }}"
+                        timeout:
+                          seconds: "{{ [((t0 | float(0)) + (dur | int(3600)) + 60 + 20 * (repeat.index - 1)) - now().timestamp(), 1] | max | int }}"
+                      - if: "{{ is_state('input_boolean.nursery_hatch_toot_hold', 'on') }}"
+                        then:
+                          - wait_template: "{{ is_state('input_boolean.nursery_hatch_toot_hold', 'off') }}"
+                            timeout: "00:00:30"
+                    until: >-
+                      {{ is_state('input_boolean.nursery_hatch_toot_hold', 'off') and (is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'off')
+                         or now().timestamp() > (t0 | float(0)) + (dur | int(3600)) + 60 + 20 * (repeat.index - 1)) }}
+                - if: "{{ is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'on') }}"
+                  then:
+                    - alias: past length + 60 s - stuck; stop it and carry on
+                      action: text.set_value
+                      continue_on_error: true
+                      target:
+                        entity_id: text.nursery_hatch_card_play
+                      data:
+                        value: STOP
+              else:
+                - alias: wait for the story to end; a toot (input_boolean.nursery_hatch_toot_hold) interrupts and resumes it, so keep waiting through that
+                  repeat:
+                    sequence:
+                      - wait_template: "{{ is_state('media_player.nursery_hatch_speaker', 'idle') and is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'off') }}"
+                        timeout:
+                          seconds: "{{ [((t0 | float(0)) + (dur | int(3600)) + 60 + 20 * (repeat.index - 1)) - now().timestamp(), 1] | max | int }}"
+                      - if: "{{ is_state('input_boolean.nursery_hatch_toot_hold', 'on') }}"
+                        then:
+                          - wait_template: "{{ is_state('input_boolean.nursery_hatch_toot_hold', 'off') }}"
+                            timeout: "00:01:00"
+                          - wait_template: "{{ states('media_player.nursery_hatch_speaker') in ['playing', 'buffering', 'announcing'] }}"
+                            timeout: "00:00:10"
+                    until: >-
+                      {{ is_state('input_boolean.nursery_hatch_toot_hold', 'off') and ((is_state('media_player.nursery_hatch_speaker', 'idle') and is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'off'))
+                         or now().timestamp() > (t0 | float(0)) + (dur | int(3600)) + 60 + 20 * (repeat.index - 1)) }}
+                - if: "{{ not is_state('media_player.nursery_hatch_speaker', 'idle') }}"
+                  then:
+                    - alias: past length + 60 s and still not idle - a stuck stream; stop it and carry on
+                      action: media_player.media_stop
+                      continue_on_error: true
+                      target:
+                        entity_id: media_player.nursery_hatch_speaker
+            - action: input_text.set_value
+              target:
+                entity_id: input_text.nursery_hatch_now_playing
+              data:
+                value: ""
         - alias: 2026-10-04 the parent set 2 stories and pressed Play Story; the count must apply here too (picked story + the next ones)
           if: "{{ more | int(0) > 0 }}"
           then:
@@ -516,6 +555,7 @@ hatch_stories:
             pickers: {"Grimm (Hunt)": "input_select.nursery_hatch_story_grimm_hunt", "Jacobs (English)": "input_select.nursery_hatch_story_jacobs_english", "Misc": "input_select.nursery_hatch_story_misc"}
             collection: "{{ states('input_select.nursery_hatch_collection') }}"
         - variables:
+            shuffle: "{{ is_state('input_boolean.nursery_hatch_story_shuffle', 'on') }}"
             last: "{{ states('input_text.nursery_hatch_last_story') }}"
             lst: "{{ order[collection] }}"
             idx: >-
@@ -525,7 +565,7 @@ hatch_stories:
             same: "{{ (order[collection] | count) == 1 }}"
             coll2: "{% set cl = order.keys() | list %}{{ cl[(cl.index(collection) + 1) % (cl | count)] if same else collection }}"
             label: >-
-              {% if same %}{% set l2 = order[coll2] %}{% set cur = states(pickers[coll2]) %}{{ l2[((l2.index(cur) + 1) if cur in l2 else 0) % (l2 | count)] }}{% else %}{{ order[collection][idx | int] }}{% endif %}
+              {% if shuffle %}{% set lst = order[coll2] %}{% set ci = ((order.keys() | list).index(coll2)) | string %}{% set h = states('input_text.nursery_hatch_story_shuffle_history') | from_json(default={}) %}{% set h = h if h is mapping else {} %}{% set n = lst | count %}{% set recent = (h.get(ci, []))[-([10, n - 1] | min):] if n > 1 else [] %}{% set pool = range(n) | reject('in', recent) | list %}{{ lst[pool | random] }}{% elif same %}{% set l2 = order[coll2] %}{% set cur = states(pickers[coll2]) %}{{ l2[((l2.index(cur) + 1) if cur in l2 else 0) % (l2 | count)] }}{% else %}{{ order[collection][idx | int] }}{% endif %}
             file: "{{ files[coll2][label] }}"
         - if: "{{ same }}"
           then:
@@ -541,147 +581,173 @@ hatch_stories:
             entity_id: "{{ pickers[collection] }}"
           data:
             option: "{{ label }}"
-        - alias: never interrupt a running story/stream (incl. a story playing from the SD card) — wait until it is over (up to 15 min)
+        - alias: shuffle - remember it, so the next shuffles avoid it (continue on error, the input_text holds 255 chars at most)
+          if: "{{ shuffle }}"
+          then:
+            - action: input_text.set_value
+              continue_on_error: true
+              target:
+                entity_id: input_text.nursery_hatch_story_shuffle_history
+              data:
+                value: >-
+                  {% set ci = ((order.keys() | list).index(collection)) | string %}{% set h = states('input_text.nursery_hatch_story_shuffle_history') | from_json(default={}) %}{% set h = h if h is mapping else {} %}{% set new = ((h.get(ci, []) + [order[collection].index(label)])[-10:]) %}{ {% for k, v in h.items() if k != ci and k | int(-1) < (order | count) %}"{{ k }}": [{{ v | join(',') }}], {% endfor %}"{{ ci }}": [{{ new | join(',') }}] }
+        - alias: never interrupt a running story/stream (incl. a story playing from the SD card) — wait until it is over (up to 15 min); our own chained Spotify stream (2026-10-26) is not an interruption
           wait_template: >-
-            {{ states('media_player.nursery_hatch_speaker') not in ['playing', 'announcing', 'buffering']
-               and is_state('input_boolean.nursery_hatch_toot_hold', 'off')
-               and not (is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'on') and states('input_text.nursery_hatch_now_playing').startswith('stories/')) }}
+            {{ (is_state('input_boolean.nursery_hatch_spotify_story_run', 'on') and is_state('input_boolean.nursery_hatch_spotify_active', 'on'))
+               or (states('media_player.nursery_hatch_speaker') not in ['playing', 'announcing', 'buffering']
+                   and is_state('input_boolean.nursery_hatch_toot_hold', 'off')
+                   and not (is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'on') and states('input_text.nursery_hatch_now_playing').startswith('stories/'))) }}
           timeout: "00:15:00"
           continue_on_timeout: true
-        - variables:
-            t_req: "{{ now().timestamp() }}"
-            card_ok: >-
-              {{ file in on_card and not (states('sensor.nursery_hatch_card_sync_status') is match('^error')) }}
-        - if: "{{ card_ok }}"
+        - alias: a Spotify playlist entry (a Spotify collection) plays through the Spotify story path - everything else as before
+          if: "{{ file is string and file.startswith('spotify:') }}"
           then:
-            - if: "{{ is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'on') }}"
-              then:
-                - action: select.select_option
-                  continue_on_error: true
-                  target:
-                    entity_id: select.nursery_hatch_sound
-                  data:
-                    option: "Off"
-                - wait_template: "{{ is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'off') }}"
-                  timeout: "00:00:05"
-            - action: text.set_value
-              continue_on_error: true
+            - alias: progress first (the dashboard shows it at once, and the next Bedtime/Next continues after it)
+              action: input_text.set_value
               target:
-                entity_id: text.nursery_hatch_card_play
+                entity_id: input_text.nursery_hatch_last_story
               data:
-                value: "stories/{{ file[:-5] }}.wav"
-            - wait_template: "{{ is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'on') }}"
-              timeout: "00:00:08"
-            - alias: the Hatch's state can arrive seconds late (2026-10-09 19:43); give a card start 7 s more before deciding
-              if: "{{ is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'off') }}"
+                value: "{{ collection }} / {{ label }}"
+            - action: script.hatch_spotify_story_track
+              data:
+                file: "{{ file }}"
+                label: "{{ collection }} / {{ label }}"
+                final: "{{ final | default(true) }}"
+          else:
+            - variables:
+                t_req: "{{ now().timestamp() }}"
+                card_ok: >-
+                  {{ file in on_card and not (states('sensor.nursery_hatch_card_sync_status') is match('^error')) }}
+            - if: "{{ card_ok }}"
               then:
-                - wait_template: "{{ is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'on') }}"
-                  timeout: "00:00:07"
-        - variables:
-            via_card: "{{ card_ok and is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'on') }}"
-            # 2026-10-06 20:09: a stream reported PLAYING for 35 min, silent, and never went idle. Every end-wait now has a
-            # deadline: file length + 60 s (+20 s per toot pause); past it the stream is treated as ended and stopped.
-            t0: "{{ now().timestamp() }}"
-            dur: "{{ durations.get(file, 3600) }}"
-        - variables:
-            # 2026-10-10 the parent: "wtf are we streaming it when it's on the card". No stream at night (sleep mode or 19:00-06:00);
-            # by day only on FRESH Hatch state: Wi-Fi sensor reported in the last 90 s and the Hatch never dropped off since the request.
-            night: "{{ is_state('input_boolean.nursery_sleep_mode', 'on') or now().hour >= 19 or now().hour < 6 }}"
-            fresh: >-
-              {{ states.sensor.nursery_hatch_wifi_signal is not none
-                 and (now() - states.sensor.nursery_hatch_wifi_signal.last_reported).total_seconds() < 90
-                 and not is_state('button.nursery_hatch_restart', 'unavailable')
-                 and as_timestamp(states.button.nursery_hatch_restart.last_changed) < (t_req | float(0)) }}
-        - if: "{{ not via_card and (night or not fresh) }}"
-          then:
-            - action: notify.mobile_app_PHONE
-              continue_on_error: true
-              data:
-                title: Nursery Hatch
-                message: >-
-                  Story "{{ collection }} / {{ label }}" did not start from the SD card{{ '' if card_ok else ' (not on the card)' }}.
-                  Not streaming: {{ 'night' if night else 'Hatch state not fresh' }}.
-            - stop: "Story did not start from the card; no stream (night or stale Hatch state)"
-        - if: "{{ not via_card }}"
-          then:
-            - action: media_player.play_media
-              target:
-                entity_id: media_player.nursery_hatch_speaker
-              data:
-                media_content_id: "http://homeassistant.local:8123/local/hatch/stories/{{ file }}"
-                media_content_type: music
-                extra:
-                  bypass_proxy: true   # our own 32/48 kHz files: the device streams them as-is (no proxy re-encode)
-        - alias: remember what is playing and since when (script.hatch_toot resumes a stream from here; a card story is never tooted over)
-          action: input_text.set_value
-          target:
-            entity_id: input_text.nursery_hatch_now_playing
-          data:
-            value: "stories/{{ file }}|{{ now().timestamp() | round(1) }}"
-        - delay: "00:00:05"
-        - alias: firmware drops the amp 3 s after a stream start (2026-10-02); make sure it is on
-          action: switch.turn_on
-          continue_on_error: true
-          target:
-            entity_id: switch.nursery_hatch_amp_enable
-        - action: input_text.set_value
-          target:
-            entity_id: input_text.nursery_hatch_last_story
-          data:
-            value: "{{ collection }} / {{ label }}"
-        - delay: "00:00:10"
-        - if: "{{ via_card }}"
-          then:
-            - alias: card story - play-once stops at the end of the file (SD Sound Playing goes off); a toot (input_boolean.nursery_hatch_toot_hold) stops it, toots and resumes it, so keep waiting through that (+20 s per toot)
-              repeat:
-                sequence:
-                  - wait_template: "{{ is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'off') }}"
-                    timeout:
-                      seconds: "{{ [((t0 | float(0)) + (dur | int(3600)) + 60 + 20 * (repeat.index - 1)) - now().timestamp(), 1] | max | int }}"
-                  - if: "{{ is_state('input_boolean.nursery_hatch_toot_hold', 'on') }}"
-                    then:
-                      - wait_template: "{{ is_state('input_boolean.nursery_hatch_toot_hold', 'off') }}"
-                        timeout: "00:00:30"
-                until: >-
-                  {{ is_state('input_boolean.nursery_hatch_toot_hold', 'off') and (is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'off')
-                     or now().timestamp() > (t0 | float(0)) + (dur | int(3600)) + 60 + 20 * (repeat.index - 1)) }}
-            - if: "{{ is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'on') }}"
-              then:
-                - alias: past length + 60 s - stuck; stop it and carry on
-                  action: text.set_value
+                - if: "{{ is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'on') }}"
+                  then:
+                    - action: select.select_option
+                      continue_on_error: true
+                      target:
+                        entity_id: select.nursery_hatch_sound
+                      data:
+                        option: "Off"
+                    - wait_template: "{{ is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'off') }}"
+                      timeout: "00:00:05"
+                - action: text.set_value
                   continue_on_error: true
                   target:
                     entity_id: text.nursery_hatch_card_play
                   data:
-                    value: STOP
-          else:
-            - alias: wait for the story to end; a toot (input_boolean.nursery_hatch_toot_hold) interrupts and resumes it, so keep waiting through that
-              repeat:
-                sequence:
-                  - wait_template: "{{ is_state('media_player.nursery_hatch_speaker', 'idle') and is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'off') }}"
-                    timeout:
-                      seconds: "{{ [((t0 | float(0)) + (dur | int(3600)) + 60 + 20 * (repeat.index - 1)) - now().timestamp(), 1] | max | int }}"
-                  - if: "{{ is_state('input_boolean.nursery_hatch_toot_hold', 'on') }}"
-                    then:
-                      - wait_template: "{{ is_state('input_boolean.nursery_hatch_toot_hold', 'off') }}"
-                        timeout: "00:01:00"
-                      - wait_template: "{{ states('media_player.nursery_hatch_speaker') in ['playing', 'buffering', 'announcing'] }}"
-                        timeout: "00:00:10"
-                until: >-
-                  {{ is_state('input_boolean.nursery_hatch_toot_hold', 'off') and ((is_state('media_player.nursery_hatch_speaker', 'idle') and is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'off'))
-                     or now().timestamp() > (t0 | float(0)) + (dur | int(3600)) + 60 + 20 * (repeat.index - 1)) }}
-            - if: "{{ not is_state('media_player.nursery_hatch_speaker', 'idle') }}"
+                    value: "stories/{{ file[:-5] }}.wav"
+                - wait_template: "{{ is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'on') }}"
+                  timeout: "00:00:08"
+                - alias: the Hatch's state can arrive seconds late (2026-10-09 19:43); give a card start 7 s more before deciding
+                  if: "{{ is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'off') }}"
+                  then:
+                    - wait_template: "{{ is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'on') }}"
+                      timeout: "00:00:07"
+            - variables:
+                via_card: "{{ card_ok and is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'on') }}"
+                # 2026-10-06 20:09: a stream reported PLAYING for 35 min, silent, and never went idle. Every end-wait now has a
+                # deadline: file length + 60 s (+20 s per toot pause); past it the stream is treated as ended and stopped.
+                t0: "{{ now().timestamp() }}"
+                dur: "{{ durations.get(file, 3600) }}"
+            - variables:
+                # 2026-10-10 the parent: "wtf are we streaming it when it's on the card". No stream at night (sleep mode or 19:00-06:00);
+                # by day only on FRESH Hatch state: Wi-Fi sensor reported in the last 90 s and the Hatch never dropped off since the request.
+                night: "{{ is_state('input_boolean.nursery_sleep_mode', 'on') or now().hour >= 19 or now().hour < 6 }}"
+                fresh: >-
+                  {{ states.sensor.nursery_hatch_wifi_signal is not none
+                     and (now() - states.sensor.nursery_hatch_wifi_signal.last_reported).total_seconds() < 90
+                     and not is_state('button.nursery_hatch_restart', 'unavailable')
+                     and as_timestamp(states.button.nursery_hatch_restart.last_changed) < (t_req | float(0)) }}
+            - if: "{{ not via_card and (night or not fresh) }}"
               then:
-                - alias: past length + 60 s and still not idle - a stuck stream; stop it and carry on
-                  action: media_player.media_stop
+                - action: notify.mobile_app_PHONE
                   continue_on_error: true
+                  data:
+                    title: Nursery Hatch
+                    message: >-
+                      Story "{{ collection }} / {{ label }}" did not start from the SD card{{ '' if card_ok else ' (not on the card)' }}.
+                      Not streaming: {{ 'night' if night else 'Hatch state not fresh' }}.
+                - stop: "Story did not start from the card; no stream (night or stale Hatch state)"
+            - if: "{{ not via_card }}"
+              then:
+                - action: media_player.play_media
                   target:
                     entity_id: media_player.nursery_hatch_speaker
-        - action: input_text.set_value
-          target:
-            entity_id: input_text.nursery_hatch_now_playing
-          data:
-            value: ""
+                  data:
+                    media_content_id: "http://homeassistant.local:8123/local/hatch/stories/{{ file }}"
+                    media_content_type: music
+                    extra:
+                      bypass_proxy: true   # our own 32/48 kHz files: the device streams them as-is (no proxy re-encode)
+            - alias: remember what is playing and since when (script.hatch_toot resumes a stream from here; a card story is never tooted over)
+              action: input_text.set_value
+              target:
+                entity_id: input_text.nursery_hatch_now_playing
+              data:
+                value: "stories/{{ file }}|{{ now().timestamp() | round(1) }}"
+            - delay: "00:00:05"
+            - alias: firmware drops the amp 3 s after a stream start (2026-10-02); make sure it is on
+              action: switch.turn_on
+              continue_on_error: true
+              target:
+                entity_id: switch.nursery_hatch_amp_enable
+            - action: input_text.set_value
+              target:
+                entity_id: input_text.nursery_hatch_last_story
+              data:
+                value: "{{ collection }} / {{ label }}"
+            - delay: "00:00:10"
+            - if: "{{ via_card }}"
+              then:
+                - alias: card story - play-once stops at the end of the file (SD Sound Playing goes off); a toot (input_boolean.nursery_hatch_toot_hold) stops it, toots and resumes it, so keep waiting through that (+20 s per toot)
+                  repeat:
+                    sequence:
+                      - wait_template: "{{ is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'off') }}"
+                        timeout:
+                          seconds: "{{ [((t0 | float(0)) + (dur | int(3600)) + 60 + 20 * (repeat.index - 1)) - now().timestamp(), 1] | max | int }}"
+                      - if: "{{ is_state('input_boolean.nursery_hatch_toot_hold', 'on') }}"
+                        then:
+                          - wait_template: "{{ is_state('input_boolean.nursery_hatch_toot_hold', 'off') }}"
+                            timeout: "00:00:30"
+                    until: >-
+                      {{ is_state('input_boolean.nursery_hatch_toot_hold', 'off') and (is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'off')
+                         or now().timestamp() > (t0 | float(0)) + (dur | int(3600)) + 60 + 20 * (repeat.index - 1)) }}
+                - if: "{{ is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'on') }}"
+                  then:
+                    - alias: past length + 60 s - stuck; stop it and carry on
+                      action: text.set_value
+                      continue_on_error: true
+                      target:
+                        entity_id: text.nursery_hatch_card_play
+                      data:
+                        value: STOP
+              else:
+                - alias: wait for the story to end; a toot (input_boolean.nursery_hatch_toot_hold) interrupts and resumes it, so keep waiting through that
+                  repeat:
+                    sequence:
+                      - wait_template: "{{ is_state('media_player.nursery_hatch_speaker', 'idle') and is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'off') }}"
+                        timeout:
+                          seconds: "{{ [((t0 | float(0)) + (dur | int(3600)) + 60 + 20 * (repeat.index - 1)) - now().timestamp(), 1] | max | int }}"
+                      - if: "{{ is_state('input_boolean.nursery_hatch_toot_hold', 'on') }}"
+                        then:
+                          - wait_template: "{{ is_state('input_boolean.nursery_hatch_toot_hold', 'off') }}"
+                            timeout: "00:01:00"
+                          - wait_template: "{{ states('media_player.nursery_hatch_speaker') in ['playing', 'buffering', 'announcing'] }}"
+                            timeout: "00:00:10"
+                    until: >-
+                      {{ is_state('input_boolean.nursery_hatch_toot_hold', 'off') and ((is_state('media_player.nursery_hatch_speaker', 'idle') and is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'off'))
+                         or now().timestamp() > (t0 | float(0)) + (dur | int(3600)) + 60 + 20 * (repeat.index - 1)) }}
+                - if: "{{ not is_state('media_player.nursery_hatch_speaker', 'idle') }}"
+                  then:
+                    - alias: past length + 60 s and still not idle - a stuck stream; stop it and carry on
+                      action: media_player.media_stop
+                      continue_on_error: true
+                      target:
+                        entity_id: media_player.nursery_hatch_speaker
+            - action: input_text.set_value
+              target:
+                entity_id: input_text.nursery_hatch_now_playing
+              data:
+                value: ""
         - alias: Water comes back only after the LAST story of a chain
           if: "{{ final is not defined or final in [true, 'true', 'True'] }}"
           then:

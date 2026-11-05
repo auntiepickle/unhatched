@@ -1,5 +1,5 @@
-# Room Theme light conductor (2026-10-04).
-# A process on the laptop (next to the Playtime show) can take over the nursery floods (flood_1/flood_2), the
+# Room Theme light conductor (2026-10-04, the parent via the laptop session "hatch-driver").
+# A process on the workstation (next to the Playtime show) can take over the nursery floods (flood_1/flood_2), the
 # upstairs hallway bathroom flood and galaxy #1 at beat level over LAN (LIFX LAN protocol / OBK HTTP).
 # HA keeps: snapshot/restore, the Hue lamp (conductor sends "lamp" through the webhook, rate-limited here),
 # and all night/exit safety. HA cannot block LAN-direct commands, so the conductor MUST poll
@@ -7,7 +7,7 @@
 room_theme_conductor:
   input_boolean:
     room_theme_conductor:
-      name: Room Theme conductor (the laptop drives floods + galaxy)
+      name: Room Theme conductor (the workstation drives floods + galaxy)
       icon: mdi:music-clef-treble
 
   input_datetime:

@@ -5,18 +5,18 @@ input_select/script/automation — but only when no HA song/story/toot script is
 scripts); otherwise it waits (checks every 30 s, up to 2 h). Downloads are throttled (~2 MB/s, --rate MBps). usage: hatch_themes_sync.py [--rate 2]"""
 import hashlib, json, os, subprocess, sys, time, urllib.request
 
-# 2026-10-05 the parent: "we dont want the laptop streaming stuff by default" - unless --http, every request for the laptop's old
-# server (http://192.0.2.46:8099/<path>) is read from the same <path> in the SMB staging folder on the Home Assistant host
+# 2026-10-05 the parent: "we dont want the laptop streaming stuff by default" - unless --http, every request for the workstation's old
+# server (http://192.0.2.46:8099/<path>) is read from the same <path> in the SMB staging folder on the HA host
 # (/path/to/hatch-card, share //nas/share/hatch-card; --from-dir DIR overrides). HA API calls are untouched.
-_WORKSTATION = 'http://192.0.2.46:8099/'
+_OLD_SERVER = 'http://192.0.2.46:8099/'
 HTTP = '--http' in sys.argv
 if not HTTP:
     _SRC = sys.argv[sys.argv.index('--from-dir') + 1] if '--from-dir' in sys.argv else '/path/to/hatch-card'
     _orig_urlopen = urllib.request.urlopen
     def _staged_urlopen(u, *a, **kw):
         url = u if isinstance(u, str) else u.full_url
-        if url.startswith(_WORKSTATION):
-            rel = url[len(_WORKSTATION):]
+        if url.startswith(_OLD_SERVER):
+            rel = url[len(_OLD_SERVER):]
             if '..' in rel.split('/'): raise ValueError('unsafe path ' + rel)
             return open(os.path.join(_SRC, rel), 'rb')
         return _orig_urlopen(u, *a, **kw)

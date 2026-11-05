@@ -1,0 +1,106 @@
+# "Stop" for everything the Hatch plays (moved out of hatch_youtube.yaml so core stands alone)
+hatch_stop:
+  script:
+    hatch_stop:
+      alias: Hatch - Stop sound
+      icon: mdi:stop
+      mode: single
+      sequence:
+        - alias: >-
+            2026-10-17 audit (the parent "I just stopped Playtime and it's still ongoing") - the show goes FIRST, so it can't
+            start another item, and the toggle follows at once instead of after the 30-60 s status sync
+          action: rest_command.playtime_off_quick
+          continue_on_error: true
+        - if: "{{ is_state('input_boolean.playtime_mode', 'on') }}"
+          then:
+            - action: input_boolean.turn_off
+              continue_on_error: true
+              target:
+                entity_id: input_boolean.playtime_mode
+        - alias: >-
+            any play-once item from the SD card stops via the card player - judged by the Hatch's own Now Playing
+            (the show's items never set HA's now_playing, so the old check missed them); a night loop (loop|...) is not touched here
+          if: >-
+            {{ (states('sensor.nursery_hatch_now_playing').startswith('card|')
+                or (states('input_text.nursery_hatch_now_playing').split('/')[0] in ['stories', 'themes', 'jokes', 'learn', 'scenes', 'tags', 'tts', 'dubs']))
+               and is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'on') }}
+          then:
+            - action: text.set_value
+              continue_on_error: true
+              target:
+                entity_id: text.nursery_hatch_card_play
+              data:
+                value: STOP#ha-stop
+        # 2026-10-02 08:04: Stop only stopped the player, so a running Bedtime Stories / Next loop read the idle
+        # speaker as "story finished" and started the next tale. Stop now cancels every story script first.
+        - action: script.turn_off
+          continue_on_error: true
+          target:
+            entity_id:
+              - script.hatch_bedtime_stories
+              - script.hatch_play_next_story
+              - script.hatch_play_story
+              - script.hatch_play_songs
+              - script.hatch_play_song
+              - script.hatch_toot
+              - script.hatch_spotify_story_track
+              - script.hatch_spotify_start
+        - alias: 2026-10-17 audit - our Spotify stream ends too (Spotify paused, so it can't pull the Hatch back)
+          if: "{{ is_state('input_boolean.nursery_hatch_spotify_active', 'on') or is_state('input_boolean.nursery_hatch_spotify_story_run', 'on') }}"
+          then:
+            - action: input_datetime.set_datetime
+              continue_on_error: true
+              target:
+                entity_id: input_datetime.nursery_hatch_spotify_story_end
+              data:
+                datetime: "{{ now().strftime('%Y-%m-%d %H:%M:%S') }}"
+            - action: shell_command.hatch_spotify_pause
+              continue_on_error: true
+            - action: input_boolean.turn_off
+              continue_on_error: true
+              target:
+                entity_id:
+                  - input_boolean.nursery_hatch_spotify_active
+                  - input_boolean.nursery_hatch_spotify_story_run
+            - action: input_text.set_value
+              continue_on_error: true
+              target:
+                entity_id:
+                  - input_text.nursery_hatch_spotify_restore
+                  - input_text.nursery_hatch_spotify_album
+              data:
+                value: ""
+        - action: input_boolean.turn_off
+          continue_on_error: true
+          target:
+            entity_id: input_boolean.nursery_hatch_songs_paused
+        - action: input_boolean.turn_off
+          continue_on_error: true
+          target:
+            entity_id: input_boolean.nursery_hatch_toot_hold
+        - action: input_text.set_value
+          continue_on_error: true
+          target:
+            entity_id: input_text.nursery_hatch_now_playing
+          data:
+            value: ""
+        - action: media_player.media_stop
+          continue_on_error: true
+          target:
+            entity_id: media_player.nursery_hatch_speaker
+        # the parent 2026-10-02: "stop just means stop playing the stories" — Water is the night baseline, never
+        # killed by Stop. In the daytime (sleep mode off) Stop also silences the card sound.
+        - if:
+            - condition: state
+              entity_id: input_boolean.nursery_sleep_mode
+              state: 'off'
+          then:
+            - action: select.select_option
+              continue_on_error: true
+              target:
+                entity_id: select.nursery_hatch_sound
+              data:
+                option: 'Off'
+        - alias: end the show's Playtime / task scene again (a scene step may have started in between); fire and forget
+          action: rest_command.playtime_off_quick
+          continue_on_error: true

@@ -1,5 +1,5 @@
-# 2026-10-04: a "Previous track" control next to Toot/Stop.
-# Playtime running: POST the laptop /prev ({"handled": true}); the show acts like a CD player (> 5 s in = restart the
+# 2026-10-04 the parent (via the laptop session): a "Previous track" control next to Toot/Stop.
+# Playtime running: POST the show /prev ({"handled": true}); the show acts like a CD player (> 5 s in = restart the
 # song, first 5 s = the song before, during a joke = replay the song just heard).
 # Playtime off ({"handled": false} or no answer): the same CD-player rule on HA's Theme Songs (picker order).
 # Never interrupts a story or a toot; Grandparents Mode (night) = nothing.
@@ -35,17 +35,20 @@ hatch_previous:
             np_file: "{{ np.split('|')[0] }}"
             np_ts: "{{ (np.split('|')[1] if '|' in np else 0) | float(0) }}"
             speaker_busy: "{{ states('media_player.nursery_hatch_speaker') in ['playing', 'buffering', 'announcing'] }}"
+            sd_on: "{{ is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'on') }}"
             song_on: "{{ np_file.startswith('themes/') and speaker_busy }}"
             opts: "{{ state_attr('input_select.nursery_hatch_song', 'options') or [] }}"
             cur: "{{ states('input_select.nursery_hatch_song') }}"
             idx: "{{ opts.index(cur) if cur in opts else 0 }}"
             target: "{{ cur if (song_on and now().timestamp() - np_ts > 5) else (opts[(idx - 1) % (opts | count)] if opts | count else '') }}"
             list_mode: "{{ is_state('script.hatch_play_songs', 'on') }}"
+        # 2026-11-02 release test H3 (#44): a story playing from the SD card was not covered (only streams were); same check as hatch_next
         - alias: never interrupt a story, a toot, or something HA did not start as a theme song
           condition: template
           value_template: >-
             {{ target != '' and is_state('input_boolean.nursery_hatch_toot_hold', 'off')
-               and not (speaker_busy and not np_file.startswith('themes/')) }}
+               and not (speaker_busy and not np_file.startswith('themes/'))
+               and not (sd_on and np_file.startswith('stories/')) }}
         - action: script.turn_off
           target:
             entity_id:
@@ -72,7 +75,7 @@ hatch_previous:
           target:
             entity_id: "{{ 'script.hatch_play_songs' if list_mode else 'script.hatch_play_song' }}"
 
-    # 2026-10-06: Next. Playtime running: POST the laptop /skip ({"handled": true} = the show moved on, like a double tap).
+    # 2026-10-06: Next. Playtime running: POST the show /skip ({"handled": true} = the show moved on, like a double tap).
     # Otherwise: during HA's "Play all" end the current song so the list advances (card song: card_play STOP; stream:
     # media_stop); else play the picker entry after the current one. Never skips a story or a toot.
     hatch_next:

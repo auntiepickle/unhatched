@@ -8,7 +8,7 @@ song/story/toot runs. The FLACs here are what the Playtime show's toot pool list
 import json, os, re, shutil, sys, time, urllib.request
 SRC = sys.argv[sys.argv.index('--from-dir') + 1] if '--from-dir' in sys.argv else '/path/to/hatch-card/sfx'
 D = os.path.expanduser('~/server/configs/homeassistant/www/hatch/sfx')
-PKG = os.path.expanduser('~/server/configs/homeassistant/packages/hatch_toot.yaml')
+PKG = os.path.expanduser('~/server/configs/homeassistant/packages/core/hatch_toot.yaml')
 T = open(os.path.expanduser('~/.config/ha-token')).read().strip(); H = 'http://localhost:8123/api'
 BUSY = ['script.hatch_play_songs', 'script.hatch_play_song', 'script.hatch_bedtime_stories', 'script.hatch_play_next_story',
         'script.hatch_play_story', 'script.hatch_play_item', 'script.hatch_toot']
