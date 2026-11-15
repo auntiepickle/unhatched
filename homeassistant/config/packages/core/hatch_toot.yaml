@@ -76,7 +76,7 @@ hatch_toot:
             # stories/card:<path> = the stock card's own audio (2026-11-14), resumed by its path on the card
             item_ok: >-
               {{ np_start > 0 and '..' not in np_file and (np_file is match('^(stories|themes)/[a-z0-9_./-]+\\.flac$')
-                 or np_file is match('^stories/card:[A-Za-z_]+/[A-Za-z0-9_. -]+\\.(mp3|wav)$')) }}
+                 or np_file is match('^stories/card:[A-Za-z_]+/[\\w. -]+\\.(mp3|wav)$')) }}
             card_item: "{{ sd_on and item_ok }}"
             starting: >-
               {{ expand('script.hatch_play_song', 'script.hatch_play_songs', 'script.hatch_play_story', 'script.hatch_play_next_story')

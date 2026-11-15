@@ -157,6 +157,7 @@ struct Producer {
   // Main loop: start a job. On false the caller still owns (and closes) the file.
   bool begin(FILE *file, bool is_mp3, long s, long l, long sk, uint32_t r, uint16_t c, bool lp) {
     if (!ensure()) { err = "no-memory"; return false; }
+    if (state.load() == RUN && stop_req.load()) { err = "busy"; return false; }   // a stop already timed out: don't wait again
     halt();
     if (state.load() == RUN) { err = "busy"; return false; }
     f = file; mp3 = is_mp3; start = s; len = l; seek = sk; rate = r; ch = c; loop = lp; err = nullptr; decode_errors = 0;
@@ -270,12 +271,14 @@ struct Producer {
     std::unique_ptr<micro_mp3::Mp3Decoder> dec(new micro_mp3::Mp3Decoder());
     if (!set_rate(rate)) return false;
     fseek(f, start + seek, SEEK_SET);
-    size_t have = 0, off = 0; uint16_t c = ch; uint32_t frames = 0; bool eof = false;
+    size_t have = 0, off = 0; uint16_t c = ch; uint32_t frames = 0, stuck = 0; bool eof = false;
     while (!stop_req.load()) {
       if (off >= have) {
         if (eof) {
           if (frames == 0 && seek == 0) { err = "bad-mp3"; return false; }   // not one decodable frame
           if (!loop) return true;
+          // reset(): the bit reservoir must not reach across the seam. It frees the decoder's memory and the next
+          // decode() allocates it again; nothing loops an MP3 today (Sound lists WAVs only, Card Play plays once).
           fseek(f, start, SEEK_SET); dec->reset(); eof = false; frames = 0; seek = 0; continue;
         }
         have = fread(in, 1, IN_BYTES, f); off = 0;
@@ -289,7 +292,11 @@ struct Producer {
         if (c < 1 || c > 2 || !set_rate(dec->get_sample_rate())) { if (!err) err = "bad-mp3"; return false; }
         continue;
       }
-      if (r == micro_mp3::MP3_NEED_MORE_DATA) { if (used == 0) off = have; continue; }
+      if (r == micro_mp3::MP3_NEED_MORE_DATA) {        // used == 0: the decoder shifted its own buffer; call again
+        if (used == 0 && ++stuck > 64) { off = have; stuck = 0; }   // (it always moves on; this is only a backstop)
+        continue;
+      }
+      stuck = 0;
       if (r == micro_mp3::MP3_DECODE_ERROR) { decode_errors++; if (used == 0) off++; continue; }
       if (r < 0) { err = r == micro_mp3::MP3_ALLOCATION_FAILED ? "no-memory" : "bad-mp3"; return false; }
       if (samples > 0) {

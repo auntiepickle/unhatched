@@ -310,12 +310,15 @@ struct Player {
     for (int i = 0; i < 6; i++) {
       if (off >= have && fade_done) { spk->finish(); draining = true; stop_sent = false; drain_since = esphome::millis(); return; }
       if (off >= have && proc) {                     // producer track: take what the task has decoded
+        // State first: END/FAIL are stored after the task's last write, so an empty read after seeing them really
+        // means the track is over (read first, and a last block written in between looked like a failure).
+        int st = producer.state.load();
         have = producer.ring.read(buf, sizeof(buf)); off = 0;
         if (have == 0) {
-          int st = producer.state.load();
-          if (st == Producer::END && once && producer.ring.used() == 0) { fade_done = true; finished = true; continue; }
+          if (st == Producer::END && once) { fade_done = true; finished = true; continue; }
           if (st == Producer::FAIL || st == Producer::END) {
-            ESP_LOGE(TAG, "card decode failed (%s), stopping", producer.err ? producer.err : "end");
+            error = producer.err ? producer.err : "read";
+            ESP_LOGE(TAG, "card decode failed (%s), stopping", error);
             stop(spk); read_error = true; return;
           }
           return;                                    // nothing decoded yet: come back next tick
@@ -326,7 +329,7 @@ struct Player {
         if (remaining <= 0) { fseek(f, data_start, SEEK_SET); remaining = data_len; loops++; }
         size_t want = remaining < (long) sizeof(buf) ? (size_t) remaining : sizeof(buf);
         have = fread(buf, 1, want, f); off = 0;
-        if (have == 0) { ESP_LOGE(TAG, "read error, stopping"); stop(spk); read_error = true; return; }
+        if (have == 0) { ESP_LOGE(TAG, "read error, stopping"); stop(spk); read_error = true; error = "read"; return; }
         remaining -= (long) have;
         apply_gain(have);
       }

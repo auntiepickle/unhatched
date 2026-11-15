@@ -11,7 +11,11 @@ card image with scripts/fat32_ls.py) and writes:
 Names: the file name without its date, words split ("BirdsChirping" -> "Birds Chirping"); a name that is taken gets
 the file's year ("White Noise (2019)", because "White Noise" is the Rest sound). File names only: no audio is copied.
 
-  scripts/stock_sounds.py [--check]     --check: exit 1 if the generated files are out of date
+Order: the device restores the last sound and the Bedtime Sound by their index, so names already in stock_sounds.h
+keep their places and new ones go at the end (A to Z among themselves). A name that disappears would shift the ones
+after it: that stops the script unless --allow-reorder is given (then say so in the release notes).
+
+  scripts/stock_sounds.py [--check] [--allow-reorder]     --check: exit 1 if the generated files are out of date
 """
 import os, re, sys
 
@@ -72,7 +76,15 @@ def catalog():
             cand = f'{name} {n}'; n += 1
         taken.add(cand.lower())
         out.append((cand, path))
-    return sorted(out, key=lambda t: t[0].lower())
+    out = sorted(out, key=lambda t: t[0].lower())
+    old = re.findall(r'^    \{"((?:[^"\\]|\\.)*)", "', open(HEADER, encoding='utf-8').read(), re.M) if os.path.exists(HEADER) else []
+    names = {n for n, _ in out}
+    gone = [n for n in old if n not in names]
+    if gone and '--allow-reorder' not in sys.argv:
+        sys.exit('these names would disappear and shift the sounds after them (restored by index): ' + ', '.join(gone))
+    by_name = dict(out)
+    kept = [(n, by_name[n]) for n in old if n in by_name]
+    return kept + [t for t in out if t[0] not in set(old)]
 
 
 def c_str(s):

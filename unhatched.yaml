@@ -141,6 +141,7 @@ esp32:
       CONFIG_FATFS_LFN_NONE: n        # ESPHome defaults to no long-file-name support; must be switched off explicitly
       CONFIG_FATFS_LFN_HEAP: y        # the stock tracks have long file names
       CONFIG_FATFS_MAX_LFN: "255"
+      CONFIG_FATFS_API_ENCODING_UTF_8: y   # paths are UTF-8: one stock file name has Cyrillic letters (Restore_Sounds/Chocolate_Сhip_Сookies)
       CONFIG_VFS_SUPPORT_DIR: y                      # mkdir/rename/unlink/stat for Card Sync (ESPHome turns it off)
       CONFIG_FREERTOS_USE_TRACE_FACILITY: y          # per-task CPU accounting (stutter diagnosis, docs/ISSUES.md #21)
       CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS: y
@@ -792,7 +793,8 @@ script:
           if (!id(ack_open)) return;
           id(ack_open) = false;
           std::string sfx = id(ack_tag).empty() ? "" : "#" + id(ack_tag);
-          const char *how = hatch_sd::player.finished ? "done:" : hatch_sd::player.read_error ? "error:read:" : "stopped:";
+          std::string how = hatch_sd::player.finished ? "done:" : hatch_sd::player.read_error
+              ? std::string("error:") + (hatch_sd::player.error ? hatch_sd::player.error : "read") + ":" : "stopped:";
           id(card_ack).publish_state(how + id(ack_path) + sfx);
           id(ack_closed_ms) = millis();
   - id: sd_takeover
