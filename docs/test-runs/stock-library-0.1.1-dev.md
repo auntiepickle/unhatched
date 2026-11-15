@@ -32,3 +32,6 @@ at 0.05 for the tests unless someone is listening on purpose, the previous volum
 | S10 | By ear (the maintainer) | One stock song and one stock loop: right pitch, no crackle | |
 | S11 | First night | A stock loop overnight at the bedtime volume, read from the monitor log | |
 | S12 | Home Assistant | After the HA deploy (approved in its session): a "Hatch Kids" story from the picker, then a toot over it and the resume | |
+| U1 | Update from rc.6 (#54) | The first try (08:17, light on low) crashed rc.6 12 s in; it came back on rc.6 with Water. Second try: Sound Off and the SD player stopped, light off, OTA 0.1.1-dev.2, light put back as it was | |
+| U2 | Update with the light dimly lit (the fix) | 0.1.1-dev.2 over itself with the light on low (dithering): the light breathes, no crash, chime | |
+| U3 | Update over the release path | The same with the light on low, through the release manifest's `update` entity (http_request) | |

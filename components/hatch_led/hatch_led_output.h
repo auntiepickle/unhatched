@@ -48,6 +48,20 @@ class HatchLightOutput final : public light::LightOutput, public Component {
     a.dispatch_method = ESP_TIMER_TASK;
     a.name = "hatch_dither";
     esp_timer_create(&a, &this->timer_);
+    instance_ = this;
+  }
+
+  // While an update installs, it owns the LEDs (components/hatch_rest/hatch_ota.h): this driver writes nothing until
+  // hold(false). The dither timer stops and a tick in progress is waited out first, so the update's writes never run
+  // beside this driver's (rc.6 crashed in an update with the light dimly lit, the timer writing on the other core:
+  // docs/ISSUES.md #54). The caller repaints the light after hold(false) (a light call).
+  static void hold(bool h) {
+    held_ = h;
+    auto *self = instance_;
+    if (self == nullptr) return;
+    for (int k = 0; self->busy_.exchange(true) && k < 2000; k++) delayMicroseconds(4);
+    if (h && self->timer_ != nullptr) { esp_timer_stop(self->timer_); self->dithering_ = false; }
+    self->busy_ = false;
   }
 
   void write_state(light::LightState *state) override {
@@ -69,7 +83,7 @@ class HatchLightOutput final : public light::LightOutput, public Component {
     this->target_[3] = this->map_(w, i, 355.0f);
     // The dither timer may be mid-update; wait for it (it holds the flag for a few microseconds at most).
     for (int k = 0; this->busy_.exchange(true) && k < 500; k++) delayMicroseconds(4);
-    this->apply_();
+    if (!held_) this->apply_();                        // held: keep the targets, write them after the update
     this->busy_ = false;
   }
 
@@ -81,7 +95,7 @@ class HatchLightOutput final : public light::LightOutput, public Component {
   static void dither_tick_(void *arg) {
     auto *self = static_cast<HatchLightOutput *>(arg);
     if (self->busy_.exchange(true)) return;            // write_state is updating; the next tick catches up
-    self->apply_();
+    if (!held_) self->apply_();
     self->busy_ = false;
   }
   float get_setup_priority() const override { return setup_priority::HARDWARE; }
@@ -138,6 +152,8 @@ class HatchLightOutput final : public light::LightOutput, public Component {
   bool dithering_{false};
   esp_timer_handle_t timer_{nullptr};
   std::atomic<bool> busy_{false};
+  static inline std::atomic<bool> held_{false};
+  static inline HatchLightOutput *instance_{nullptr};
 
   output::FloatOutput *red_{nullptr};
   output::FloatOutput *green_{nullptr};
