@@ -6,7 +6,13 @@ Restore MP3s through `Card Play` (decoded on the device). Not a release candidat
 
 **Before the device:** `tests/host/run.sh` passes 10 of 10 (pitch, length, offset, seamless loop, no clicks; WAV and
 MP3, 44.1/48 kHz, mono/stereo, ID3). A stock song decoded there matches ffmpeg to 62 dB. The firmware compiles
-on ESPHome 2026.7.4 with both decoder paths built in.
+on ESPHome 2026.7.4 with both decoder paths built in (`builds/hatch-rest-0.1.1-dev.1-c54e398.ota.bin`, after the
+audit's fixes); `hatch-rest-minimal.yaml` compiles, the factory and BLE configs validate.
+
+**Every stock file through the host build (11-15 00:30):** 605 files in the four folders; 600 decode (114.8 h of
+audio), each to its expected length (within 0.2 %, against ffprobe). The 5 that do not are the ones left out on
+purpose: `Downloaded/noSound.wav` (empty) and the four AAC files named .mp3. `Restore_Sounds/A_Zen_Flight_20200211.mp3`
+is damaged on the reference card (ffmpeg reports the same); the decoder skips 18 frames (about 0.5 s) and plays on.
 
 **Rules for the run:** by day only, never during a nap or the bedtime routine, nothing playing when flashing, volume
 at 0.05 for the tests unless someone is listening on purpose, the previous volume put back afterwards. Rollback:
