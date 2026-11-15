@@ -5,6 +5,25 @@ of the published snapshot, see section C). User-facing documentation is in [READ
 and [docs/](docs/); the history is in [docs/journal.md](docs/journal.md); open work is in
 [docs/ISSUES.md](docs/ISSUES.md).
 
+## Update 2026-11-14 (read this first; the 11-04 section below is the detail)
+
+- **K1 on rc.6: pass on stability (recommended).** Uptime 1,012,031 s at 11-14 10:48: no reboot since rc.6 went on
+  (11.7 days). Monitor data for 8 nights (11-02 to 11-06, 11-08 to 11-10): no reboots, no main-loop stalls, no
+  errors, no card errors. Stream refills on 11-04 (9.2 s, 13.8 s, 1.0 s, around 19:11) and 11-06 (4.3 s), and an
+  11.6 s rebuffer on 11-14 20:20: the Spotify stream over the weak link, issue #52, a known issue for 0.1.0. No data
+  11-07 and 11-11 to 11-13 (laptop away). The 11-09 "REBOOTED" line is a monitor false positive (its uptime check
+  misfires across an API reconnect; the uptime proves no reboot).
+- **New: the stock library** (branch `stock-library`, firmware `0.1.1-dev.1`, reviewed by an audit agent, findings fixed): the rest of the stock
+  card plays in place, 129 more `Sound` loops and 469 Rest Mini / Restore tracks as Home Assistant story collections.
+  Not copied: 13 GB as WAV would not fit (1.4 GB free on the clone). Plan: **0.1.0 ships as rc.6** (soaked); the
+  stock library ships as the first update after it. Device test plan and results:
+  [docs/test-runs/stock-library-0.1.1-dev.md](docs/test-runs/stock-library-0.1.1-dev.md). Order: OTA by day with
+  nothing playing, S1-S9, then the Home Assistant deploy (needs the maintainer's approval in its session; the
+  firmware must be on the device first, rc.6 answers stock paths with `not-found`), then S12 and the first night.
+- Still left for 0.1.0: items 1, 2 and 4 below (BI10 case-opening paragraph; the 5-minute daytime checks; P1/P3 on
+  the show; sign-off). D9, #52 and D6/H1 checks done on 0.1.1-dev count for 0.1.0 too: the change only touches the
+  card player's MP3/44.1 kHz path.
+
 ## Where the release stands (2026-11-04)
 
 **On the device: 0.1.0-rc.6** since 11-02 17:41 (image `builds/hatch-rest-0.1.0-rc.6.ota.bin`; rollback to the

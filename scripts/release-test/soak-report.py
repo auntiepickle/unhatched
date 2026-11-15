@@ -30,6 +30,9 @@ reboots, stalls, kinds, streams, refills, card_err, drops = [], [], collections.
 reason = None
 for t, x in lines:
     if x.startswith('Reset Reason = '): reason = x[len('Reset Reason = '):]
+    m = re.match(r'REBOOTED .*\(uptime (\d+) s\)', x)
+    if m and int(m.group(1)) > (t - start).total_seconds() + 18 * 3600:
+        continue    # monitors before 11-14 flagged stale readings: an uptime longer than the night is no reboot in it
     if x.startswith('REBOOTED'): reboots.append([t, x, None])
     if reboots and reboots[-1][2] is None and x.startswith('Reset Reason = '): reboots[-1][2] = reason
     m = re.match(r'loop stall ([\d.]+) ms', x)
