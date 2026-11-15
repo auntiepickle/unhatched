@@ -1,0 +1,2497 @@
+{
+ "comment": "The stock card's other audio (Hatch Rest Mini and Restore content, already on every Hatch Rest 2nd gen card). Card paths, titles and lengths only; no audio. Generated once from the card listing; see scripts/stock_sounds.py for the loops. Left out: four Restore files that are AAC under an .mp3 name (Effortless Reset, Sweet Dreams, Yin for Quiet Mind 2020-01-02, Yoga Nidra; the firmware decodes MP3 only) and a 0.4 s stub (Yin_for_Quiet_Mind_20200303).",
+ "collections": [
+  {
+   "key": "hatch-kids-space",
+   "name": "Hatch Kids: Space Explorers",
+   "audience": "kids",
+   "items": [
+    {
+     "path": "RestMini_Sounds/ExplorersS1_Sun_20210202.mp3",
+     "title": "The Sun",
+     "duration_s": 676
+    },
+    {
+     "path": "RestMini_Sounds/ExplorersS1_Mercury_20210202.mp3",
+     "title": "Mercury",
+     "duration_s": 603
+    },
+    {
+     "path": "RestMini_Sounds/ExplorersS1_Venus_20210202.mp3",
+     "title": "Venus",
+     "duration_s": 606
+    },
+    {
+     "path": "RestMini_Sounds/ExplorersS1_Moon_20210202.mp3",
+     "title": "The Moon",
+     "duration_s": 687
+    },
+    {
+     "path": "RestMini_Sounds/ExplorersS1_Mars_20210202.mp3",
+     "title": "Mars",
+     "duration_s": 618
+    },
+    {
+     "path": "RestMini_Sounds/ExplorersS1_Jupiter_20210202.mp3",
+     "title": "Jupiter",
+     "duration_s": 679
+    },
+    {
+     "path": "RestMini_Sounds/ExplorersS1_Saturn_20210202.mp3",
+     "title": "Saturn",
+     "duration_s": 589
+    },
+    {
+     "path": "RestMini_Sounds/ExplorersS1_Pluto_20210202.mp3",
+     "title": "Pluto",
+     "duration_s": 607
+    },
+    {
+     "path": "RestMini_Sounds/ExplorersS1_SpaceDust_20210202.mp3",
+     "title": "Space Dust",
+     "duration_s": 601
+    },
+    {
+     "path": "RestMini_Sounds/ExplorersS1_MilkyWay_20210202.mp3",
+     "title": "The Milky Way",
+     "duration_s": 623
+    }
+   ]
+  },
+  {
+   "key": "hatch-kids-dinosaurs",
+   "name": "Hatch Kids: Dinosaur Explorers",
+   "audience": "kids",
+   "items": [
+    {
+     "path": "RestMini_Sounds/ExplorersS2_Brachiosaurus_20210202.mp3",
+     "title": "Brachiosaurus",
+     "duration_s": 537
+    },
+    {
+     "path": "RestMini_Sounds/ExplorersS2_Crocodile_20210202.mp3",
+     "title": "Crocodile",
+     "duration_s": 530
+    },
+    {
+     "path": "RestMini_Sounds/ExplorersS2_Megalodon_20210202.mp3",
+     "title": "Megalodon",
+     "duration_s": 595
+    },
+    {
+     "path": "RestMini_Sounds/ExplorersS2_Microraptor_20210202.mp3",
+     "title": "Microraptor",
+     "duration_s": 541
+    },
+    {
+     "path": "RestMini_Sounds/ExplorersS2_Minmi_20210202.mp3",
+     "title": "Minmi",
+     "duration_s": 543
+    },
+    {
+     "path": "RestMini_Sounds/ExplorersS2_Prerodactyl_20210202.mp3",
+     "title": "Pterodactyl",
+     "duration_s": 552
+    },
+    {
+     "path": "RestMini_Sounds/ExplorersS2_Stegosaurus_20210202.mp3",
+     "title": "Stegosaurus",
+     "duration_s": 541
+    },
+    {
+     "path": "RestMini_Sounds/ExplorersS2_Triceratops_20210202.mp3",
+     "title": "Triceratops",
+     "duration_s": 550
+    },
+    {
+     "path": "RestMini_Sounds/ExplorersS2_TyrannosaurusRex_20210202.mp3",
+     "title": "Tyrannosaurus Rex",
+     "duration_s": 538
+    },
+    {
+     "path": "RestMini_Sounds/ExplorersS2_Velociraptor_20210202.mp3",
+     "title": "Velociraptor",
+     "duration_s": 526
+    }
+   ]
+  },
+  {
+   "key": "hatch-kids-magical-places",
+   "name": "Hatch Kids: Magical Places",
+   "audience": "kids",
+   "items": [
+    {
+     "path": "RestMini_Sounds/ExplorersS3_Beach_20210202.mp3",
+     "title": "Beach",
+     "duration_s": 871
+    },
+    {
+     "path": "RestMini_Sounds/ExplorersS3_FairyLand_20210202.mp3",
+     "title": "Fairy Land",
+     "duration_s": 742
+    },
+    {
+     "path": "RestMini_Sounds/ExplorersS3_MagicIsland_20210202.mp3",
+     "title": "Magic Island",
+     "duration_s": 693
+    },
+    {
+     "path": "RestMini_Sounds/ExplorersS3_MagicalForest_20210202.mp3",
+     "title": "Magical Forest",
+     "duration_s": 829
+    },
+    {
+     "path": "RestMini_Sounds/ExplorersS3_TheMountain_20210202.mp3",
+     "title": "The Mountain",
+     "duration_s": 779
+    },
+    {
+     "path": "RestMini_Sounds/ExplorersS3_Rainbow_20210202.mp3",
+     "title": "Rainbow",
+     "duration_s": 880
+    },
+    {
+     "path": "RestMini_Sounds/ExplorersS3_RocketToTheMoon_20210202.mp3",
+     "title": "Rocket to the Moon",
+     "duration_s": 839
+    },
+    {
+     "path": "RestMini_Sounds/ExplorersS3_UnderTheSea_20210202.mp3",
+     "title": "Under the Sea",
+     "duration_s": 841
+    }
+   ]
+  },
+  {
+   "key": "hatch-kids-feelings",
+   "name": "Hatch Kids: Feelings",
+   "audience": "kids",
+   "items": [
+    {
+     "path": "RestMini_Sounds/DaytimeExplorers_Anger_20210217.mp3",
+     "title": "Anger",
+     "duration_s": 471
+    },
+    {
+     "path": "RestMini_Sounds/DaytimeExplorers_Brave_20210217.mp3",
+     "title": "Brave",
+     "duration_s": 525
+    },
+    {
+     "path": "RestMini_Sounds/DaytimeExplorers_Embarassed_20210223.mp3",
+     "title": "Embarrassed",
+     "duration_s": 486
+    },
+    {
+     "path": "RestMini_Sounds/DaytimeExplorers_Frustrated_20210223.mp3",
+     "title": "Frustrated",
+     "duration_s": 547
+    },
+    {
+     "path": "RestMini_Sounds/DaytimeExplorers_Guilt_20210223.mp3",
+     "title": "Guilt",
+     "duration_s": 552
+    },
+    {
+     "path": "RestMini_Sounds/DaytimeExplorers_Happy_20210217.mp3",
+     "title": "Happy",
+     "duration_s": 521
+    },
+    {
+     "path": "RestMini_Sounds/DaytimeExplorers_Jealous_20210223.mp3",
+     "title": "Jealous",
+     "duration_s": 610
+    },
+    {
+     "path": "RestMini_Sounds/DaytimeExplorers_Pride_20210223.mp3",
+     "title": "Pride",
+     "duration_s": 511
+    },
+    {
+     "path": "RestMini_Sounds/DaytimeExplorers_Sad_20210223.mp3",
+     "title": "Sad",
+     "duration_s": 536
+    },
+    {
+     "path": "RestMini_Sounds/DaytimeExplorers_Worry_20210223.mp3",
+     "title": "Worry",
+     "duration_s": 576
+    }
+   ]
+  },
+  {
+   "key": "hatch-kids-stories",
+   "name": "Hatch Kids: Stories",
+   "audience": "kids",
+   "items": [
+    {
+     "path": "RestMini_Sounds/JapaneseFairtales_20210211.mp3",
+     "title": "Japanese Fairy Tales",
+     "duration_s": 1265
+    },
+    {
+     "path": "RestMini_Sounds/TheMagicFeather_20210211.mp3",
+     "title": "The Magic Feather",
+     "duration_s": 512
+    },
+    {
+     "path": "RestMini_Sounds/TheStoryBookOfScience_20210211.mp3",
+     "title": "The Story Book of Science",
+     "duration_s": 1314
+    }
+   ]
+  },
+  {
+   "key": "hatch-kids-breathing",
+   "name": "Hatch Kids: Breathing & Calm",
+   "audience": "kids",
+   "items": [
+    {
+     "path": "RestMini_Sounds/BeKindToYourselfToday_20210211.mp3",
+     "title": "Be Kind to Yourself Today",
+     "duration_s": 118
+    },
+    {
+     "path": "RestMini_Sounds/BedtimeBreathing_20210211.mp3",
+     "title": "Bedtime Breathing",
+     "duration_s": 274
+    },
+    {
+     "path": "RestMini_Sounds/BestMemoryOfTheDay_20210211.mp3",
+     "title": "Best Memory of the Day",
+     "duration_s": 117
+    },
+    {
+     "path": "RestMini_Sounds/BreathCounting_20210211.mp3",
+     "title": "Breath Counting",
+     "duration_s": 212
+    },
+    {
+     "path": "RestMini_Sounds/BreathingWithBaby_BellyBreathing_20210324.mp3",
+     "title": "Breathing with Baby (Belly Breathing)",
+     "duration_s": 253
+    },
+    {
+     "path": "RestMini_Sounds/BreathingWithBaby_ComfortingSips_20210324.mp3",
+     "title": "Breathing with Baby (Comforting Sips)",
+     "duration_s": 255
+    },
+    {
+     "path": "RestMini_Sounds/BreathingWithBaby_Relaxing448_20210324.mp3",
+     "title": "Breathing with Baby (Relaxing 4-4-8)",
+     "duration_s": 274
+    },
+    {
+     "path": "RestMini_Sounds/CatAndCow_20210211.mp3",
+     "title": "Cat and Cow",
+     "duration_s": 252
+    },
+    {
+     "path": "RestMini_Sounds/EasingIntoBedtime_20210211.mp3",
+     "title": "Easing into Bedtime",
+     "duration_s": 200
+    },
+    {
+     "path": "RestMini_Sounds/ElephantBreathing_20210211.mp3",
+     "title": "Elephant Breathing",
+     "duration_s": 164
+    },
+    {
+     "path": "RestMini_Sounds/FeelingsAreLikeClouds_20210211.mp3",
+     "title": "Feelings Are Like Clouds",
+     "duration_s": 140
+    },
+    {
+     "path": "RestMini_Sounds/FlowerBreath_20210211.mp3",
+     "title": "Flower Breath",
+     "duration_s": 196
+    },
+    {
+     "path": "RestMini_Sounds/KindnessForAllEvenYou_20210324.mp3",
+     "title": "Kindness for All, Even You",
+     "duration_s": 94
+    },
+    {
+     "path": "RestMini_Sounds/MakingARainbow_20210211.mp3",
+     "title": "Making a Rainbow",
+     "duration_s": 270
+    },
+    {
+     "path": "RestMini_Sounds/TheNicestThingYouDidToday_20210211.mp3",
+     "title": "The Nicest Thing You Did Today",
+     "duration_s": 164
+    },
+    {
+     "path": "RestMini_Sounds/OwlsAndButterflies_20210211.mp3",
+     "title": "Owls and Butterflies",
+     "duration_s": 246
+    },
+    {
+     "path": "RestMini_Sounds/PizzaTime_20210211.mp3",
+     "title": "Pizza Time",
+     "duration_s": 303
+    },
+    {
+     "path": "RestMini_Sounds/PressPause_20210211.mp3",
+     "title": "Press Pause",
+     "duration_s": 167
+    },
+    {
+     "path": "RestMini_Sounds/RestWellLittleOne_20210324.mp3",
+     "title": "Rest Well, Little One",
+     "duration_s": 83
+    },
+    {
+     "path": "RestMini_Sounds/ShoulderBreath_20210211.mp3",
+     "title": "Shoulder Breath",
+     "duration_s": 178
+    },
+    {
+     "path": "RestMini_Sounds/SnakeBreath_20210211.mp3",
+     "title": "Snake Breath",
+     "duration_s": 210
+    },
+    {
+     "path": "RestMini_Sounds/StuffedAnimalBellyBreathing_20210211.mp3",
+     "title": "Stuffed Animal Belly Breathing",
+     "duration_s": 156
+    },
+    {
+     "path": "RestMini_Sounds/ThankYouBusyBrainKids_20210211.mp3",
+     "title": "Thank You, Busy Brain",
+     "duration_s": 117
+    },
+    {
+     "path": "RestMini_Sounds/ThanksBody_20210211.mp3",
+     "title": "Thanks, Body",
+     "duration_s": 150
+    },
+    {
+     "path": "RestMini_Sounds/ThreeGratitudesBeforeBed_20210211.mp3",
+     "title": "Three Gratitudes Before Bed",
+     "duration_s": 251
+    },
+    {
+     "path": "RestMini_Sounds/TwinkleTwinkleNighttimeStar_20210211.mp3",
+     "title": "Twinkle, Twinkle, Nighttime Star",
+     "duration_s": 212
+    },
+    {
+     "path": "RestMini_Sounds/TwoMinutesForYou_20210324.mp3",
+     "title": "Two Minutes for You",
+     "duration_s": 102
+    },
+    {
+     "path": "RestMini_Sounds/WakingUpTheSun_20210211.mp3",
+     "title": "Waking Up the Sun",
+     "duration_s": 216
+    },
+    {
+     "path": "RestMini_Sounds/WhatDoYouSee_20210211.mp3",
+     "title": "What Do You See?",
+     "duration_s": 123
+    },
+    {
+     "path": "RestMini_Sounds/YourFavoriteThings_20210211.mp3",
+     "title": "Your Favorite Things",
+     "duration_s": 167
+    }
+   ]
+  },
+  {
+   "key": "hatch-kids-baby-words",
+   "name": "Hatch Kids: Baby Words & Numbers",
+   "audience": "kids",
+   "items": [
+    {
+     "path": "RestMini_Sounds/BabyWords_English_20210324.mp3",
+     "title": "Baby Words (English)",
+     "duration_s": 159
+    },
+    {
+     "path": "RestMini_Sounds/BabyWords_French_20210322.mp3",
+     "title": "Baby Words (French)",
+     "duration_s": 177
+    },
+    {
+     "path": "RestMini_Sounds/BabyWords_Spanish_20210324.mp3",
+     "title": "Baby Words (Spanish)",
+     "duration_s": 155
+    },
+    {
+     "path": "RestMini_Sounds/BabyWords_ThreeLanguages_20210322.mp3",
+     "title": "Baby Words (Three Languages)",
+     "duration_s": 481
+    },
+    {
+     "path": "RestMini_Sounds/BabyCounting_English_20210324.mp3",
+     "title": "Baby Counting (English)",
+     "duration_s": 181
+    },
+    {
+     "path": "RestMini_Sounds/BabyCounting_French_20210322.mp3",
+     "title": "Baby Counting (French)",
+     "duration_s": 152
+    },
+    {
+     "path": "RestMini_Sounds/BabyCounting_Spanish_20210322.mp3",
+     "title": "Baby Counting (Spanish)",
+     "duration_s": 168
+    },
+    {
+     "path": "RestMini_Sounds/BabyCounting_ThreeLanguages_20210324.mp3",
+     "title": "Baby Counting (Three Languages)",
+     "duration_s": 477
+    },
+    {
+     "path": "RestMini_Sounds/BabyColors_English_20210322.mp3",
+     "title": "Baby Colors (English)",
+     "duration_s": 84
+    },
+    {
+     "path": "RestMini_Sounds/BabyColors_French_20210322.mp3",
+     "title": "Baby Colors (French)",
+     "duration_s": 80
+    },
+    {
+     "path": "RestMini_Sounds/BabyColors_Spanish_20210322.mp3",
+     "title": "Baby Colors (Spanish)",
+     "duration_s": 82
+    },
+    {
+     "path": "RestMini_Sounds/BabyColorsShapes_ThreeLanguages_20210324.mp3",
+     "title": "Baby Colors and Shapes (Three Languages)",
+     "duration_s": 217
+    }
+   ]
+  },
+  {
+   "key": "hatch-kids-songs",
+   "name": "Hatch Kids: Songs & Lullabies",
+   "audience": "kids",
+   "items": [
+    {
+     "path": "RestMini_Sounds/AfricanLullaby_20210218.mp3",
+     "title": "African Lullaby",
+     "duration_s": 168
+    },
+    {
+     "path": "RestMini_Sounds/AreYouSleeping_20210218.mp3",
+     "title": "Are You Sleeping?",
+     "duration_s": 123
+    },
+    {
+     "path": "RestMini_Sounds/CaptainsSong_20210218.mp3",
+     "title": "Captain's Song",
+     "duration_s": 224
+    },
+    {
+     "path": "RestMini_Sounds/DannyBoy_20210218.mp3",
+     "title": "Danny Boy",
+     "duration_s": 165
+    },
+    {
+     "path": "RestMini_Sounds/TheDinoTheLullabyAndPaco_20210218.mp3",
+     "title": "The Dino, the Lullaby and Paco",
+     "duration_s": 263
+    },
+    {
+     "path": "RestMini_Sounds/FareTheeWell_20210218.mp3",
+     "title": "Fare Thee Well",
+     "duration_s": 201
+    },
+    {
+     "path": "RestMini_Sounds/FiveLittleMonkeys_20210218.mp3",
+     "title": "Five Little Monkeys",
+     "duration_s": 123
+    },
+    {
+     "path": "RestMini_Sounds/HeadShouldersKneesandToes_20210218.mp3",
+     "title": "Head, Shoulders, Knees and Toes",
+     "duration_s": 71
+    },
+    {
+     "path": "RestMini_Sounds/HushLittleBaby_20210218.mp3",
+     "title": "Hush, Little Baby",
+     "duration_s": 153
+    },
+    {
+     "path": "RestMini_Sounds/IfYoureHappyAndYouKnowIt_20210218.mp3",
+     "title": "If You're Happy and You Know It",
+     "duration_s": 62
+    },
+    {
+     "path": "RestMini_Sounds/JapaneseRyoLullaby_20210218.mp3",
+     "title": "Japanese Ryo Lullaby",
+     "duration_s": 202
+    },
+    {
+     "path": "RestMini_Sounds/RockAByeBaby_20210218.mp3",
+     "title": "Rock-a-Bye Baby",
+     "duration_s": 85
+    },
+    {
+     "path": "RestMini_Sounds/RowRowRowYourBoat_20210218.mp3",
+     "title": "Row, Row, Row Your Boat",
+     "duration_s": 130
+    },
+    {
+     "path": "RestMini_Sounds/TwinkleTwinkleLittleStar_20210218.mp3",
+     "title": "Twinkle, Twinkle, Little Star",
+     "duration_s": 62
+    },
+    {
+     "path": "RestMini_Sounds/TheWheelsOnTheBus_20210218.mp3",
+     "title": "The Wheels on the Bus",
+     "duration_s": 66
+    }
+   ]
+  },
+  {
+   "key": "hatch-kids-music",
+   "name": "Hatch Kids: Music",
+   "audience": "kids",
+   "items": [
+    {
+     "path": "RestMini_Sounds/AggravatinPapa_20210218.mp3",
+     "title": "Aggravatin' Papa",
+     "duration_s": 334
+    },
+    {
+     "path": "RestMini_Sounds/Amber_20201201.mp3",
+     "title": "Amber",
+     "duration_s": 168
+    },
+    {
+     "path": "RestMini_Sounds/Aperture_20210211.mp3",
+     "title": "Aperture",
+     "duration_s": 232
+    },
+    {
+     "path": "RestMini_Sounds/BealeStreetBlues_20210218.mp3",
+     "title": "Beale Street Blues",
+     "duration_s": 181
+    },
+    {
+     "path": "RestMini_Sounds/BeeBeBig_20210218.mp3",
+     "title": "Bee Be Big",
+     "duration_s": 259
+    },
+    {
+     "path": "RestMini_Sounds/Beethoven1SameFilesAs2_20210218.mp3",
+     "title": "Beethoven Piano Piece",
+     "duration_s": 210
+    },
+    {
+     "path": "RestMini_Sounds/BeethovenPianoSonatina_20210218.mp3",
+     "title": "Beethoven Piano Sonatina",
+     "duration_s": 188
+    },
+    {
+     "path": "RestMini_Sounds/ByTheAshTree_20210211.mp3",
+     "title": "By the Ash Tree",
+     "duration_s": 196
+    },
+    {
+     "path": "RestMini_Sounds/CrawlingInTheSky_20210218.mp3",
+     "title": "Crawling in the Sky",
+     "duration_s": 199
+    },
+    {
+     "path": "RestMini_Sounds/DreamDreamDream_20210218.mp3",
+     "title": "Dream, Dream, Dream",
+     "duration_s": 135
+    },
+    {
+     "path": "RestMini_Sounds/IndianSummer_20210218.mp3",
+     "title": "Indian Summer",
+     "duration_s": 224
+    },
+    {
+     "path": "RestMini_Sounds/LateAutumn_20210218.mp3",
+     "title": "Late Autumn",
+     "duration_s": 156
+    },
+    {
+     "path": "RestMini_Sounds/MagicPasta_20210218.mp3",
+     "title": "Magic Pasta",
+     "duration_s": 185
+    },
+    {
+     "path": "RestMini_Sounds/ManuelTheDreamer_20210218.mp3",
+     "title": "Manuel the Dreamer",
+     "duration_s": 146
+    },
+    {
+     "path": "RestMini_Sounds/MatildesBicycle_20210218.mp3",
+     "title": "Matilde's Bicycle",
+     "duration_s": 117
+    },
+    {
+     "path": "RestMini_Sounds/MozartPianoMinuet_20210218.mp3",
+     "title": "Mozart Piano Minuet",
+     "duration_s": 208
+    },
+    {
+     "path": "RestMini_Sounds/MozartPianoSonatina_20210218.mp3",
+     "title": "Mozart Piano Sonatina",
+     "duration_s": 339
+    },
+    {
+     "path": "RestMini_Sounds/Oliver_20210218.mp3",
+     "title": "Oliver",
+     "duration_s": 304
+    },
+    {
+     "path": "RestMini_Sounds/PeacefulPiano_Extended_20210324.mp3",
+     "title": "Peaceful Piano (Extended)",
+     "duration_s": 2567
+    },
+    {
+     "path": "RestMini_Sounds/PelicanMood_20210218.mp3",
+     "title": "Pelican Mood",
+     "duration_s": 220
+    },
+    {
+     "path": "RestMini_Sounds/Pinchon_20201201.mp3",
+     "title": "Pinchon",
+     "duration_s": 125
+    },
+    {
+     "path": "RestMini_Sounds/PoorButterfly_20210218.mp3",
+     "title": "Poor Butterfly",
+     "duration_s": 239
+    },
+    {
+     "path": "RestMini_Sounds/RainyNap_20210218.mp3",
+     "title": "Rainy Nap",
+     "duration_s": 205
+    },
+    {
+     "path": "RestMini_Sounds/RoseRoom_20210218.mp3",
+     "title": "Rose Room",
+     "duration_s": 223
+    },
+    {
+     "path": "RestMini_Sounds/SameMoon_20201201.mp3",
+     "title": "Same Moon",
+     "duration_s": 193
+    },
+    {
+     "path": "RestMini_Sounds/SchubertBalsesSentimentales12_20210218.mp3",
+     "title": "Schubert Valses Sentimentales Nos. 1-2",
+     "duration_s": 210
+    },
+    {
+     "path": "RestMini_Sounds/SchuberValsesSentimentales567_20210218.mp3",
+     "title": "Schubert Valses Sentimentales Nos. 5-7",
+     "duration_s": 294
+    },
+    {
+     "path": "RestMini_Sounds/SchubertBalsesSentimentales9101112_20210218.mp3",
+     "title": "Schubert Valses Sentimentales Nos. 9-12",
+     "duration_s": 286
+    },
+    {
+     "path": "RestMini_Sounds/StrollingAround_20210218.mp3",
+     "title": "Strolling Around",
+     "duration_s": 225
+    },
+    {
+     "path": "RestMini_Sounds/SwingingMorning_20210218.mp3",
+     "title": "Swinging Morning",
+     "duration_s": 304
+    },
+    {
+     "path": "RestMini_Sounds/Whispering_20210218.mp3",
+     "title": "Whispering",
+     "duration_s": 331
+    }
+   ]
+  },
+  {
+   "key": "hatch-kids-soundscapes",
+   "name": "Hatch Kids: Soundscapes",
+   "audience": "kids",
+   "items": [
+    {
+     "path": "RestMini_Sounds/DimondSandBeach_20200228.mp3",
+     "title": "Diamond Sand Beach",
+     "duration_s": 1800
+    },
+    {
+     "path": "RestMini_Sounds/LightHailVirginia_20200228.mp3",
+     "title": "Light Hail, Virginia",
+     "duration_s": 1800
+    },
+    {
+     "path": "RestMini_Sounds/PortlandCityscape_20201201.mp3",
+     "title": "Portland Cityscape",
+     "duration_s": 3844
+    },
+    {
+     "path": "RestMini_Sounds/RiverRainforestThailand_20201201.mp3",
+     "title": "Rainforest River, Thailand",
+     "duration_s": 3264
+    },
+    {
+     "path": "RestMini_Sounds/WoodlandSavannaAustralia_20201201.mp3",
+     "title": "Woodland Savanna, Australia",
+     "duration_s": 2066
+    }
+   ]
+  },
+  {
+   "key": "hatch-restore-sleep-stories",
+   "name": "Hatch Restore: Sleep Stories",
+   "audience": "grown-ups",
+   "items": [
+    {
+     "path": "Restore_Sounds/ABlockFromHome_20200225.mp3",
+     "title": "A Block from Home",
+     "duration_s": 930
+    },
+    {
+     "path": "Restore_Sounds/Chocolate_Сhip_Сookies_20191231.mp3",
+     "title": "Chocolate Chip Cookies",
+     "duration_s": 2084
+    },
+    {
+     "path": "Restore_Sounds/ClosingUpShop_20200225.mp3",
+     "title": "Closing Up Shop",
+     "duration_s": 1027
+    },
+    {
+     "path": "Restore_Sounds/HokusaiDawnAtIsawa_20200229.mp3",
+     "title": "Dawn at Isawa (Hokusai)",
+     "duration_s": 1317
+    },
+    {
+     "path": "Restore_Sounds/FirefliesOnASummerNight_20200225.mp3",
+     "title": "Fireflies on a Summer Night",
+     "duration_s": 1504
+    },
+    {
+     "path": "Restore_Sounds/Garden_20191231.mp3",
+     "title": "Garden",
+     "duration_s": 1832
+    },
+    {
+     "path": "Restore_Sounds/TannerGateway_20200229.mp3",
+     "title": "Gateway (Tanner)",
+     "duration_s": 1239
+    },
+    {
+     "path": "Restore_Sounds/Getaway_20200225.mp3",
+     "title": "Getaway",
+     "duration_s": 1279
+    },
+    {
+     "path": "Restore_Sounds/Jalais_Hill_20191231.mp3",
+     "title": "Jalais Hill",
+     "duration_s": 1447
+    },
+    {
+     "path": "Restore_Sounds/TheLilacThief_20200225.mp3",
+     "title": "The Lilac Thief",
+     "duration_s": 1330
+    },
+    {
+     "path": "Restore_Sounds/BashkirtseffAMeeting_20200229.mp3",
+     "title": "A Meeting (Bashkirtseff)",
+     "duration_s": 1323
+    },
+    {
+     "path": "Restore_Sounds/ANewLeaf_20200225.mp3",
+     "title": "A New Leaf",
+     "duration_s": 1222
+    },
+    {
+     "path": "Restore_Sounds/OpeningUpTheCottage_20200225.mp3",
+     "title": "Opening Up the Cottage",
+     "duration_s": 1523
+    },
+    {
+     "path": "Restore_Sounds/ARainyDayMakingSoup_20200225.mp3",
+     "title": "A Rainy Day Making Soup",
+     "duration_s": 1270
+    },
+    {
+     "path": "Restore_Sounds/Twilight_Painting_20191231.mp3",
+     "title": "Twilight Painting",
+     "duration_s": 1360
+    }
+   ]
+  },
+  {
+   "key": "hatch-restore-classic-books",
+   "name": "Hatch Restore: Classic Books",
+   "audience": "grown-ups",
+   "items": [
+    {
+     "path": "Restore_Sounds/AesopsFables_20201201.mp3",
+     "title": "Aesop's Fables",
+     "duration_s": 1169
+    },
+    {
+     "path": "Restore_Sounds/AladdinandtheMagicLamp_20201201.mp3",
+     "title": "Aladdin and the Magic Lamp",
+     "duration_s": 1372
+    },
+    {
+     "path": "Restore_Sounds/AutobiographyofAnnieBesant_20201201.mp3",
+     "title": "Autobiography of Annie Besant",
+     "duration_s": 1384
+    },
+    {
+     "path": "Restore_Sounds/AutobiographyofBenjaminFranklin_20201201.mp3",
+     "title": "The Autobiography of Benjamin Franklin",
+     "duration_s": 1202
+    },
+    {
+     "path": "Restore_Sounds/CavendishTheBlazing_20200229.mp3",
+     "title": "The Blazing World (Margaret Cavendish)",
+     "duration_s": 1311
+    },
+    {
+     "path": "Restore_Sounds/PerkinsGilman_20200229.mp3",
+     "title": "Charlotte Perkins Gilman",
+     "duration_s": 1340
+    },
+    {
+     "path": "Restore_Sounds/FreudDreamPsychology_20200229.mp3",
+     "title": "Dream Psychology (Sigmund Freud)",
+     "duration_s": 1313
+    },
+    {
+     "path": "Restore_Sounds/LennoxTheFemaleQuixote_20200229.mp3",
+     "title": "The Female Quixote (Charlotte Lennox)",
+     "duration_s": 1354
+    },
+    {
+     "path": "Restore_Sounds/GuideToNewZealand_20201201.mp3",
+     "title": "Guide to New Zealand",
+     "duration_s": 937
+    },
+    {
+     "path": "Restore_Sounds/HowtoEnjoyParisin1842_20201201.mp3",
+     "title": "How to Enjoy Paris in 1842",
+     "duration_s": 949
+    },
+    {
+     "path": "Restore_Sounds/ImpressionsofSpain_20201201.mp3",
+     "title": "Impressions of Spain",
+     "duration_s": 937
+    },
+    {
+     "path": "Restore_Sounds/AMonseigneurLeDauphinetdautres_20201201.mp3",
+     "title": "La Fontaine, À Monseigneur le Dauphin et d'autres (French)",
+     "duration_s": 1240
+    },
+    {
+     "path": "Restore_Sounds/LhommeEtSonImageetdautres_20201201.mp3",
+     "title": "La Fontaine, L'Homme et son Image et d'autres (French)",
+     "duration_s": 1306
+    },
+    {
+     "path": "Restore_Sounds/LesFrelonsetLesMouchesAMieletdautres_20201201.mp3",
+     "title": "La Fontaine, Les Frelons et les Mouches à Miel et d'autres (French)",
+     "duration_s": 1236
+    },
+    {
+     "path": "Restore_Sounds/LeLionEtLeRatetdautres_20201201.mp3",
+     "title": "La Fontaine, Le Lion et le Rat et d'autres (French)",
+     "duration_s": 1256
+    },
+    {
+     "path": "Restore_Sounds/LeMeuniersonfilsEtLAneetdautres_20201201.mp3",
+     "title": "La Fontaine, Le Meunier, son Fils et l'Âne et d'autres (French)",
+     "duration_s": 1264
+    },
+    {
+     "path": "Restore_Sounds/AustinLandOfLittleRain_20200229.mp3",
+     "title": "The Land of Little Rain (Mary Austin)",
+     "duration_s": 1371
+    },
+    {
+     "path": "Restore_Sounds/LightsandShadowsofNewYork_20201201.mp3",
+     "title": "Lights and Shadows of New York",
+     "duration_s": 934
+    },
+    {
+     "path": "Restore_Sounds/BellamyLooking_20200229.mp3",
+     "title": "Looking Backward (Edward Bellamy)",
+     "duration_s": 1293
+    },
+    {
+     "path": "Restore_Sounds/MyFathersDragon_20201201.mp3",
+     "title": "My Father's Dragon",
+     "duration_s": 1388
+    },
+    {
+     "path": "Restore_Sounds/MythsandLegendsofAncientGreece_20201201.mp3",
+     "title": "Myths and Legends of Ancient Greece",
+     "duration_s": 1270
+    },
+    {
+     "path": "Restore_Sounds/MythsandLegendsofJapan_20201201.mp3",
+     "title": "Myths and Legends of Japan",
+     "duration_s": 1255
+    },
+    {
+     "path": "Restore_Sounds/NorseMythology_20201201.mp3",
+     "title": "Norse Mythology",
+     "duration_s": 1287
+    },
+    {
+     "path": "Restore_Sounds/OhiyesaCharlesEastman_20200229.mp3",
+     "title": "Ohiyesa (Charles Eastman)",
+     "duration_s": 1496
+    },
+    {
+     "path": "Restore_Sounds/PeterPan_20201201.mp3",
+     "title": "Peter Pan",
+     "duration_s": 1255
+    },
+    {
+     "path": "Restore_Sounds/Pictures_from_Italy_20191231.mp3",
+     "title": "Pictures from Italy (Charles Dickens)",
+     "duration_s": 1523
+    },
+    {
+     "path": "Restore_Sounds/GibranTheProphet_20200229.mp3",
+     "title": "The Prophet (Kahlil Gibran)",
+     "duration_s": 1358
+    },
+    {
+     "path": "Restore_Sounds/KembleRecordsOfAGirhood_20200229.mp3",
+     "title": "Records of a Girlhood (Fanny Kemble)",
+     "duration_s": 1204
+    },
+    {
+     "path": "Restore_Sounds/RizalsOwnStoryofHisLife_20201201.mp3",
+     "title": "Rizal's Own Story of His Life",
+     "duration_s": 1361
+    },
+    {
+     "path": "Restore_Sounds/EliotScenesOfClericalLife_20200229.mp3",
+     "title": "Scenes of Clerical Life (George Eliot)",
+     "duration_s": 1386
+    },
+    {
+     "path": "Restore_Sounds/ShelleysASixWeeksTour_20200229.mp3",
+     "title": "A Six Weeks' Tour (Mary and Percy Shelley)",
+     "duration_s": 1307
+    },
+    {
+     "path": "Restore_Sounds/DuBoisSoulsOfBlackFolk_20200229.mp3",
+     "title": "The Souls of Black Folk (W. E. B. Du Bois)",
+     "duration_s": 1552
+    },
+    {
+     "path": "Restore_Sounds/TheStoryofMyLifebyHelenKeller_20201201.mp3",
+     "title": "The Story of My Life (Helen Keller)",
+     "duration_s": 1316
+    },
+    {
+     "path": "Restore_Sounds/Summer_on_the_Lakes_20191231.mp3",
+     "title": "Summer on the Lakes (Margaret Fuller)",
+     "duration_s": 1670
+    },
+    {
+     "path": "Restore_Sounds/TheTaleofJohnnyTownMouse_20201201.mp3",
+     "title": "The Tale of Johnny Town-Mouse",
+     "duration_s": 843
+    },
+    {
+     "path": "Restore_Sounds/ThailandCambodiaandLaos_20201201.mp3",
+     "title": "Thailand, Cambodia and Laos",
+     "duration_s": 929
+    },
+    {
+     "path": "Restore_Sounds/BrownThreeYearsInEurope_20200229.mp3",
+     "title": "Three Years in Europe (William Wells Brown)",
+     "duration_s": 1678
+    },
+    {
+     "path": "Restore_Sounds/VerneTwentyThousand_20200229.mp3",
+     "title": "Twenty Thousand Leagues Under the Sea (Jules Verne)",
+     "duration_s": 1357
+    },
+    {
+     "path": "Restore_Sounds/TheVelveteenRabbit_20201201.mp3",
+     "title": "The Velveteen Rabbit",
+     "duration_s": 1277
+    },
+    {
+     "path": "Restore_Sounds/DarwinVoyageOfTheBeagle_20200229.mp3",
+     "title": "The Voyage of the Beagle (Charles Darwin)",
+     "duration_s": 1482
+    },
+    {
+     "path": "Restore_Sounds/WellsWarOfTheWorlds_20200229.mp3",
+     "title": "The War of the Worlds (H. G. Wells)",
+     "duration_s": 1383
+    },
+    {
+     "path": "Restore_Sounds/WhereAnimalsTalkWestAfricanFolkLore_20201201.mp3",
+     "title": "Where Animals Talk (West African Folklore)",
+     "duration_s": 1256
+    },
+    {
+     "path": "Restore_Sounds/SeacoleWonderfuleAdventures_20200229.mp3",
+     "title": "Wonderful Adventures of Mary Seacole (22 min)",
+     "duration_s": 1305
+    },
+    {
+     "path": "Restore_Sounds/WonderfulAdventuresofMarySeacole_20201201.mp3",
+     "title": "Wonderful Adventures of Mary Seacole (23 min)",
+     "duration_s": 1409
+    }
+   ]
+  },
+  {
+   "key": "hatch-restore-sleep-meditations",
+   "name": "Hatch Restore: Sleep Meditations",
+   "audience": "grown-ups",
+   "items": [
+    {
+     "path": "Restore_Sounds/All_Night_Peace_20200229.mp3",
+     "title": "All Night Peace",
+     "duration_s": 1807
+    },
+    {
+     "path": "Restore_Sounds/Arriving_to_Soft_Slumber_20200229.mp3",
+     "title": "Arriving to Soft Slumber",
+     "duration_s": 2707
+    },
+    {
+     "path": "Restore_Sounds/Back_to_Sleep_9min_20200229.mp3",
+     "title": "Back to Sleep (5 min)",
+     "duration_s": 307
+    },
+    {
+     "path": "Restore_Sounds/Back_to_Sleep_20200229.mp3",
+     "title": "Back to Sleep (10 min)",
+     "duration_s": 577
+    },
+    {
+     "path": "Restore_Sounds/Be_Asleep_20200229.mp3",
+     "title": "Be Asleep",
+     "duration_s": 2707
+    },
+    {
+     "path": "Restore_Sounds/The_Bridge_Back_20200229.mp3",
+     "title": "The Bridge Back",
+     "duration_s": 307
+    },
+    {
+     "path": "Restore_Sounds/Calm_Sleep_20200229.mp3",
+     "title": "Calm Sleep",
+     "duration_s": 1807
+    },
+    {
+     "path": "Restore_Sounds/Countdownfrom500byJayne_20201201.mp3",
+     "title": "Countdown from 500 (Jayne)",
+     "duration_s": 1576
+    },
+    {
+     "path": "Restore_Sounds/Countdownfrom500byJon_20201201.mp3",
+     "title": "Countdown from 500 (Jon)",
+     "duration_s": 1242
+    },
+    {
+     "path": "Restore_Sounds/Countdownfrom500byNicole_20201201.mp3",
+     "title": "Countdown from 500 (Nicole)",
+     "duration_s": 1604
+    },
+    {
+     "path": "Restore_Sounds/Counting_Down_to_Sleep_20200229.mp3",
+     "title": "Counting Down to Sleep",
+     "duration_s": 607
+    },
+    {
+     "path": "Restore_Sounds/Deep_Body_Relax_20200229.mp3",
+     "title": "Deep Body Relax",
+     "duration_s": 2707
+    },
+    {
+     "path": "Restore_Sounds/Deep_Muscle_Relax_20200229.mp3",
+     "title": "Deep Muscle Relax",
+     "duration_s": 607
+    },
+    {
+     "path": "Restore_Sounds/Deep_Quiet_Night_20200229.mp3",
+     "title": "Deep Quiet Night",
+     "duration_s": 1807
+    },
+    {
+     "path": "Restore_Sounds/Deep_Relax_20200229.mp3",
+     "title": "Deep Relax",
+     "duration_s": 1207
+    },
+    {
+     "path": "Restore_Sounds/Deeprest_20191120.mp3",
+     "title": "Deep Rest",
+     "duration_s": 242
+    },
+    {
+     "path": "Restore_Sounds/Drifting_Into_Deep_Sleep_20200229.mp3",
+     "title": "Drifting into Deep Sleep",
+     "duration_s": 2707
+    },
+    {
+     "path": "Restore_Sounds/Drifting_Off_To_Dreamland_20200229.mp3",
+     "title": "Drifting Off to Dreamland",
+     "duration_s": 1807
+    },
+    {
+     "path": "Restore_Sounds/Drifting_to_Rest_20200229.mp3",
+     "title": "Drifting to Rest",
+     "duration_s": 607
+    },
+    {
+     "path": "Restore_Sounds/Falling_into_Sleep_20200229.mp3",
+     "title": "Falling into Sleep",
+     "duration_s": 1207
+    },
+    {
+     "path": "Restore_Sounds/Finding_Stillness_20200229.mp3",
+     "title": "Finding Stillness",
+     "duration_s": 607
+    },
+    {
+     "path": "Restore_Sounds/Float_To_Sleep_20200229.mp3",
+     "title": "Float to Sleep",
+     "duration_s": 2707
+    },
+    {
+     "path": "Restore_Sounds/GentleNight_20191120.mp3",
+     "title": "Gentle Night",
+     "duration_s": 204
+    },
+    {
+     "path": "Restore_Sounds/Happiness_Before_Sleep_20200229.mp3",
+     "title": "Happiness Before Sleep",
+     "duration_s": 1807
+    },
+    {
+     "path": "Restore_Sounds/HBDeepRest_20200227.mp3",
+     "title": "HB Deep Rest",
+     "duration_s": 800
+    },
+    {
+     "path": "Restore_Sounds/Letting_Go_Back_Into_Sleep_20200229.mp3",
+     "title": "Letting Go Back into Sleep",
+     "duration_s": 607
+    },
+    {
+     "path": "Restore_Sounds/Letting_Go_into_Stillness_20200229.mp3",
+     "title": "Letting Go into Stillness",
+     "duration_s": 1207
+    },
+    {
+     "path": "Restore_Sounds/Letting_Go_of_the_Day_20200229.mp3",
+     "title": "Letting Go of the Day",
+     "duration_s": 1207
+    },
+    {
+     "path": "Restore_Sounds/Meeting_Sleep_with_Ease_20200229.mp3",
+     "title": "Meeting Sleep with Ease",
+     "duration_s": 607
+    },
+    {
+     "path": "Restore_Sounds/Navigating_The_Nightscape_20200229.mp3",
+     "title": "Navigating the Nightscape",
+     "duration_s": 1207
+    },
+    {
+     "path": "Restore_Sounds/Night_Rest_20200229.mp3",
+     "title": "Night Rest",
+     "duration_s": 1807
+    },
+    {
+     "path": "Restore_Sounds/Nighttime_Noting_20200229.mp3",
+     "title": "Nighttime Noting",
+     "duration_s": 1207
+    },
+    {
+     "path": "Restore_Sounds/Peace_Within_20200229.mp3",
+     "title": "Peace Within",
+     "duration_s": 607
+    },
+    {
+     "path": "Restore_Sounds/Preparing_for_Bed_20200229.mp3",
+     "title": "Preparing for Bed",
+     "duration_s": 1207
+    },
+    {
+     "path": "Restore_Sounds/PutAwaytheDay_20191120.mp3",
+     "title": "Put Away the Day",
+     "duration_s": 168
+    },
+    {
+     "path": "Restore_Sounds/Quiet_Mind_20200229.mp3",
+     "title": "Quiet Mind",
+     "duration_s": 1807
+    },
+    {
+     "path": "Restore_Sounds/Rejuvenating_Sleep_20200229.mp3",
+     "title": "Rejuvenating Sleep",
+     "duration_s": 1207
+    },
+    {
+     "path": "Restore_Sounds/Relax_and_Fall_Asleep_20200229.mp3",
+     "title": "Relax and Fall Asleep",
+     "duration_s": 547
+    },
+    {
+     "path": "Restore_Sounds/RelaxintoSleep_20191120.mp3",
+     "title": "Relax into Sleep",
+     "duration_s": 817
+    },
+    {
+     "path": "Restore_Sounds/Release_Into_Rest_20200229.mp3",
+     "title": "Release into Rest",
+     "duration_s": 1807
+    },
+    {
+     "path": "Restore_Sounds/Releasing_Thoughts_20200229.mp3",
+     "title": "Releasing Thoughts",
+     "duration_s": 607
+    },
+    {
+     "path": "Restore_Sounds/Rest_and_Restore_20200229.mp3",
+     "title": "Rest and Restore",
+     "duration_s": 1207
+    },
+    {
+     "path": "Restore_Sounds/Rhythmic_Falling_Back_to_Sleep_20200229.mp3",
+     "title": "Rhythmic Falling Back to Sleep",
+     "duration_s": 607
+    },
+    {
+     "path": "Restore_Sounds/Seas_and_Waves_20200229.mp3",
+     "title": "Seas and Waves",
+     "duration_s": 307
+    },
+    {
+     "path": "Restore_Sounds/SleepAffirmation_20191120.mp3",
+     "title": "Sleep Affirmation",
+     "duration_s": 164
+    },
+    {
+     "path": "Restore_Sounds/Sleep_Tight_20200229.mp3",
+     "title": "Sleep Tight",
+     "duration_s": 1207
+    },
+    {
+     "path": "Restore_Sounds/Sleeping_Soundly_20200229.mp3",
+     "title": "Sleeping Soundly",
+     "duration_s": 1807
+    },
+    {
+     "path": "Restore_Sounds/Sleeping_Well_20200229.mp3",
+     "title": "Sleeping Well",
+     "duration_s": 1207
+    },
+    {
+     "path": "Restore_Sounds/Snuggle_In_20191230.mp3",
+     "title": "Snuggle In",
+     "duration_s": 308
+    },
+    {
+     "path": "Restore_Sounds/Starry_Night_Sky_20200229.mp3",
+     "title": "Starry Night Sky",
+     "duration_s": 1807
+    },
+    {
+     "path": "Restore_Sounds/StarrySky_20191120.mp3",
+     "title": "Starry Sky",
+     "duration_s": 358
+    },
+    {
+     "path": "Restore_Sounds/Start_Sleeping_Now_20200229.mp3",
+     "title": "Start Sleeping Now",
+     "duration_s": 1207
+    },
+    {
+     "path": "Restore_Sounds/Unwind_20200229.mp3",
+     "title": "Unwind",
+     "duration_s": 1207
+    },
+    {
+     "path": "Restore_Sounds/Wash_Worries_Away_20200229.mp3",
+     "title": "Wash Worries Away",
+     "duration_s": 307
+    },
+    {
+     "path": "Restore_Sounds/Weehours_20191120.mp3",
+     "title": "Wee Hours",
+     "duration_s": 264
+    },
+    {
+     "path": "Restore_Sounds/Wise_Night_Release_20200229.mp3",
+     "title": "Wise Night Release",
+     "duration_s": 1807
+    }
+   ]
+  },
+  {
+   "key": "hatch-restore-meditations",
+   "name": "Hatch Restore: Meditations",
+   "audience": "grown-ups",
+   "items": [
+    {
+     "path": "Restore_Sounds/Acceptance_20191120.mp3",
+     "title": "Acceptance",
+     "duration_s": 300
+    },
+    {
+     "path": "Restore_Sounds/AtEase_20191120.mp3",
+     "title": "At Ease",
+     "duration_s": 362
+    },
+    {
+     "path": "Restore_Sounds/Autogenic_20200227.mp3",
+     "title": "Autogenic",
+     "duration_s": 885
+    },
+    {
+     "path": "Restore_Sounds/Awareness_Inside_Out_20191231.mp3",
+     "title": "Awareness Inside Out",
+     "duration_s": 495
+    },
+    {
+     "path": "Restore_Sounds/Balancing_Body_Scan_20200229.mp3",
+     "title": "Balancing Body Scan",
+     "duration_s": 607
+    },
+    {
+     "path": "Restore_Sounds/BeginAgain_20201201.mp3",
+     "title": "Begin Again",
+     "duration_s": 74
+    },
+    {
+     "path": "Restore_Sounds/BodyAwareness_20200227.mp3",
+     "title": "Body Awareness",
+     "duration_s": 614
+    },
+    {
+     "path": "Restore_Sounds/Body_Scan_For_Ease_20200106.mp3",
+     "title": "Body Scan for Ease (Version 1)",
+     "duration_s": 300
+    },
+    {
+     "path": "Restore_Sounds/Body_Scan_For_Ease_20200229.mp3",
+     "title": "Body Scan for Ease (Version 2)",
+     "duration_s": 307
+    },
+    {
+     "path": "Restore_Sounds/Calm_Your_Mind_20191230.mp3",
+     "title": "Calm Your Mind",
+     "duration_s": 366
+    },
+    {
+     "path": "Restore_Sounds/DarknessMeditation_20200226.mp3",
+     "title": "Darkness Meditation",
+     "duration_s": 690
+    },
+    {
+     "path": "Restore_Sounds/ForPeace_20201201.mp3",
+     "title": "For Peace",
+     "duration_s": 104
+    },
+    {
+     "path": "Restore_Sounds/GentleRiseforaSleepyBody_20201201.mp3",
+     "title": "Gentle Rise for a Sleepy Body",
+     "duration_s": 87
+    },
+    {
+     "path": "Restore_Sounds/GreetYourselfintheMorning_20201201.mp3",
+     "title": "Greet Yourself in the Morning",
+     "duration_s": 93
+    },
+    {
+     "path": "Restore_Sounds/Heart_Meditation_20191230.mp3",
+     "title": "Heart Meditation",
+     "duration_s": 555
+    },
+    {
+     "path": "Restore_Sounds/InviteYourBodytoRest_20201201.mp3",
+     "title": "Invite Your Body to Rest",
+     "duration_s": 146
+    },
+    {
+     "path": "Restore_Sounds/Mindful_Body_Scan_20200106.mp3",
+     "title": "Mindful Body Scan",
+     "duration_s": 354
+    },
+    {
+     "path": "Restore_Sounds/Morning_Calm_20200229.mp3",
+     "title": "Morning Calm",
+     "duration_s": 307
+    },
+    {
+     "path": "Restore_Sounds/Morning_Mood_Booster_20191230.mp3",
+     "title": "Morning Mood Booster",
+     "duration_s": 372
+    },
+    {
+     "path": "Restore_Sounds/Morning_Positivity_Boost_20200229.mp3",
+     "title": "Morning Positivity Boost",
+     "duration_s": 307
+    },
+    {
+     "path": "Restore_Sounds/One_Day_a_Time_20200229.mp3",
+     "title": "One Day at a Time",
+     "duration_s": 607
+    },
+    {
+     "path": "Restore_Sounds/OneThing_20200229.mp3",
+     "title": "One Thing",
+     "duration_s": 328
+    },
+    {
+     "path": "Restore_Sounds/Open_to_Opportunity_20191230.mp3",
+     "title": "Open to Opportunity",
+     "duration_s": 391
+    },
+    {
+     "path": "Restore_Sounds/PermissiontoRest_20201201.mp3",
+     "title": "Permission to Rest",
+     "duration_s": 100
+    },
+    {
+     "path": "Restore_Sounds/Pinky_to_Pinky_20200106.mp3",
+     "title": "Pinky to Pinky",
+     "duration_s": 306
+    },
+    {
+     "path": "Restore_Sounds/Productive_Day_Ahead_20200229.mp3",
+     "title": "Productive Day Ahead",
+     "duration_s": 320
+    },
+    {
+     "path": "Restore_Sounds/RestWellLittleOne_20201201.mp3",
+     "title": "Rest Well, Little One",
+     "duration_s": 100
+    },
+    {
+     "path": "Restore_Sounds/Rise_Shine_Morning_20200229.mp3",
+     "title": "Rise and Shine Morning",
+     "duration_s": 307
+    },
+    {
+     "path": "Restore_Sounds/ASecretHidingInTheOpen_20201201.mp3",
+     "title": "A Secret Hiding in the Open",
+     "duration_s": 474
+    },
+    {
+     "path": "Restore_Sounds/SimplyBeing_20200227.mp3",
+     "title": "Simply Being",
+     "duration_s": 617
+    },
+    {
+     "path": "Restore_Sounds/Smiling_to_the_Body_20200106.mp3",
+     "title": "Smiling to the Body",
+     "duration_s": 499
+    },
+    {
+     "path": "Restore_Sounds/Start_the_Day_in_Peace_20200229.mp3",
+     "title": "Start the Day in Peace",
+     "duration_s": 130
+    },
+    {
+     "path": "Restore_Sounds/Start_With_An_Open_Heart_20191230.mp3",
+     "title": "Start with an Open Heart",
+     "duration_s": 407
+    },
+    {
+     "path": "Restore_Sounds/Start_Your_Day_with_Ease_20200229.mp3",
+     "title": "Start Your Day with Ease",
+     "duration_s": 122
+    },
+    {
+     "path": "Restore_Sounds/ThankYouBusyMind_20201201.mp3",
+     "title": "Thank You, Busy Mind",
+     "duration_s": 99
+    },
+    {
+     "path": "Restore_Sounds/Three_Dim_Meditation_20191230.mp3",
+     "title": "Three-Dimensional Meditation",
+     "duration_s": 457
+    },
+    {
+     "path": "Restore_Sounds/TwoMinutesforYou_20201201.mp3",
+     "title": "Two Minutes for You",
+     "duration_s": 122
+    },
+    {
+     "path": "Restore_Sounds/Wake_up_2min_20200229.mp3",
+     "title": "Wake Up (2 min)",
+     "duration_s": 130
+    },
+    {
+     "path": "Restore_Sounds/WakeUp_and_Smile_20191230.mp3",
+     "title": "Wake Up and Smile",
+     "duration_s": 255
+    },
+    {
+     "path": "Restore_Sounds/Waking_with_Intention_20200229.mp3",
+     "title": "Waking with Intention",
+     "duration_s": 607
+    },
+    {
+     "path": "Restore_Sounds/Whats_Not_Wrong_20200106.mp3",
+     "title": "What's Not Wrong",
+     "duration_s": 214
+    },
+    {
+     "path": "Restore_Sounds/WholeBodyRelaxation_20200227.mp3",
+     "title": "Whole Body Relaxation",
+     "duration_s": 1402
+    },
+    {
+     "path": "Restore_Sounds/You_Are_Enough_20191230.mp3",
+     "title": "You Are Enough",
+     "duration_s": 397
+    },
+    {
+     "path": "Restore_Sounds/YouveGotThis_20201201.mp3",
+     "title": "You've Got This",
+     "duration_s": 74
+    }
+   ]
+  },
+  {
+   "key": "hatch-restore-gratitude",
+   "name": "Hatch Restore: Gratitude & Kindness",
+   "audience": "grown-ups",
+   "items": [
+    {
+     "path": "Restore_Sounds/CountYourGratitudes_20200229.mp3",
+     "title": "Count Your Gratitudes",
+     "duration_s": 1294
+    },
+    {
+     "path": "Restore_Sounds/DeepGratitude_20200229.mp3",
+     "title": "Deep Gratitude",
+     "duration_s": 2700
+    },
+    {
+     "path": "Restore_Sounds/TheGoodnessOfGratitude_20200229.mp3",
+     "title": "The Goodness of Gratitude",
+     "duration_s": 648
+    },
+    {
+     "path": "Restore_Sounds/Gratitude_Before_Bed_20200229.mp3",
+     "title": "Gratitude Before Bed",
+     "duration_s": 1807
+    },
+    {
+     "path": "Restore_Sounds/GratitudeForDeepSleep_20200229.mp3",
+     "title": "Gratitude for Deep Sleep",
+     "duration_s": 1800
+    },
+    {
+     "path": "Restore_Sounds/GratitudeReflections_20200229.mp3",
+     "title": "Gratitude Reflections",
+     "duration_s": 2700
+    },
+    {
+     "path": "Restore_Sounds/In_Gratitude_20191230.mp3",
+     "title": "In Gratitude",
+     "duration_s": 438
+    },
+    {
+     "path": "Restore_Sounds/Kindness_For_Bedtime_20200229.mp3",
+     "title": "Kindness for Bedtime",
+     "duration_s": 1807
+    },
+    {
+     "path": "Restore_Sounds/KindnessforEveryoneEvenYourself_20201201.mp3",
+     "title": "Kindness for Everyone, Even Yourself",
+     "duration_s": 123
+    },
+    {
+     "path": "Restore_Sounds/MoreGratitudePlease_20200229.mp3",
+     "title": "More Gratitude Please",
+     "duration_s": 1200
+    },
+    {
+     "path": "Restore_Sounds/OceanOfGratitude_20200229.mp3",
+     "title": "Ocean of Gratitude",
+     "duration_s": 635
+    },
+    {
+     "path": "Restore_Sounds/ThankYouBreath_20200229.mp3",
+     "title": "Thank You Breath",
+     "duration_s": 1819
+    },
+    {
+     "path": "Restore_Sounds/TheTwoWordsOfGratitude_20200229.mp3",
+     "title": "The Two Words of Gratitude",
+     "duration_s": 334
+    }
+   ]
+  },
+  {
+   "key": "hatch-restore-breathwork",
+   "name": "Hatch Restore: Breathwork",
+   "audience": "grown-ups",
+   "items": [
+    {
+     "path": "Restore_Sounds/AnxietyBellyBreath_20200227.mp3",
+     "title": "Anxiety Belly Breath",
+     "duration_s": 712
+    },
+    {
+     "path": "Restore_Sounds/Balance_Breath_Meditation_20191230.mp3",
+     "title": "Balance Breath Meditation",
+     "duration_s": 409
+    },
+    {
+     "path": "Restore_Sounds/BellyBreathing_20191120.mp3",
+     "title": "Belly Breathing",
+     "duration_s": 240
+    },
+    {
+     "path": "Restore_Sounds/BreathAwareness_20191120.mp3",
+     "title": "Breath Awareness",
+     "duration_s": 308
+    },
+    {
+     "path": "Restore_Sounds/Breathe_Deep_20200229.mp3",
+     "title": "Breathe Deep",
+     "duration_s": 1207
+    },
+    {
+     "path": "Restore_Sounds/Breathe_Out_Blue_20200229.mp3",
+     "title": "Breathe Out Blue",
+     "duration_s": 1807
+    },
+    {
+     "path": "Restore_Sounds/Breathe_Out_For_Release_20200229.mp3",
+     "title": "Breathe Out for Release",
+     "duration_s": 1807
+    },
+    {
+     "path": "Restore_Sounds/Breeathe_to_Sleep_20200229.mp3",
+     "title": "Breathe to Sleep",
+     "duration_s": 307
+    },
+    {
+     "path": "Restore_Sounds/Breathing_Your_Way_to_Sleep_20200229.mp3",
+     "title": "Breathing Your Way to Sleep",
+     "duration_s": 607
+    },
+    {
+     "path": "Restore_Sounds/Deep_Breaths_20200229.mp3",
+     "title": "Deep Breaths",
+     "duration_s": 149
+    },
+    {
+     "path": "Restore_Sounds/EveningBreathingDayOne_20201201.mp3",
+     "title": "Evening Breathing (Day 1)",
+     "duration_s": 328
+    },
+    {
+     "path": "Restore_Sounds/EveningBreathingDayTwo_20201201.mp3",
+     "title": "Evening Breathing (Day 2)",
+     "duration_s": 244
+    },
+    {
+     "path": "Restore_Sounds/EveningBreathingDayThree_20201201.mp3",
+     "title": "Evening Breathing (Day 3)",
+     "duration_s": 221
+    },
+    {
+     "path": "Restore_Sounds/EveningBreathingDayFour_20201201.mp3",
+     "title": "Evening Breathing (Day 4)",
+     "duration_s": 285
+    },
+    {
+     "path": "Restore_Sounds/EveningBreathingDayFive_20201201.mp3",
+     "title": "Evening Breathing (Day 5)",
+     "duration_s": 330
+    },
+    {
+     "path": "Restore_Sounds/Exhale_into_Sleep_20200229.mp3",
+     "title": "Exhale into Sleep",
+     "duration_s": 307
+    },
+    {
+     "path": "Restore_Sounds/Focusing_on_Breath_20191230.mp3",
+     "title": "Focusing on Breath",
+     "duration_s": 410
+    },
+    {
+     "path": "Restore_Sounds/Hands_on_Breathing_20200229.mp3",
+     "title": "Hands on Breathing",
+     "duration_s": 307
+    },
+    {
+     "path": "Restore_Sounds/MorningBreathingDayOne_20201201.mp3",
+     "title": "Morning Breathing (Day 1)",
+     "duration_s": 231
+    },
+    {
+     "path": "Restore_Sounds/MorningBreathingDayTwo_20201201.mp3",
+     "title": "Morning Breathing (Day 2)",
+     "duration_s": 286
+    },
+    {
+     "path": "Restore_Sounds/MorningBreathingDayThree_20201201.mp3",
+     "title": "Morning Breathing (Day 3)",
+     "duration_s": 411
+    },
+    {
+     "path": "Restore_Sounds/MorningBreathingDayFour_20201201.mp3",
+     "title": "Morning Breathing (Day 4)",
+     "duration_s": 164
+    },
+    {
+     "path": "Restore_Sounds/MorningBreathingDayFive_20201201.mp3",
+     "title": "Morning Breathing (Day 5)",
+     "duration_s": 347
+    },
+    {
+     "path": "Restore_Sounds/Nighttime_Breaths_20200229.mp3",
+     "title": "Nighttime Breaths",
+     "duration_s": 1207
+    }
+   ]
+  },
+  {
+   "key": "hatch-restore-yoga",
+   "name": "Hatch Restore: Yoga & Movement",
+   "audience": "grown-ups",
+   "items": [
+    {
+     "path": "Restore_Sounds/Active_Body_20191230.mp3",
+     "title": "Active Body",
+     "duration_s": 975
+    },
+    {
+     "path": "Restore_Sounds/Attitude_Grattitude_20191230.mp3",
+     "title": "Attitude Gratitude",
+     "duration_s": 915
+    },
+    {
+     "path": "Restore_Sounds/Awaken_Your_Core_20200228.mp3",
+     "title": "Awaken Your Core",
+     "duration_s": 716
+    },
+    {
+     "path": "Restore_Sounds/Blackbone_Flow_20191230.mp3",
+     "title": "Backbone Flow",
+     "duration_s": 480
+    },
+    {
+     "path": "Restore_Sounds/Core_Strong_20191230.mp3",
+     "title": "Core Strong",
+     "duration_s": 806
+    },
+    {
+     "path": "Restore_Sounds/Cultivate_Joy_20191230.mp3",
+     "title": "Cultivate Joy",
+     "duration_s": 784
+    },
+    {
+     "path": "Restore_Sounds/Decom_Spine_and_Mind_20191230.mp3",
+     "title": "Decompress Spine and Mind",
+     "duration_s": 648
+    },
+    {
+     "path": "Restore_Sounds/EaseandMobility_20201201.mp3",
+     "title": "Ease and Mobility",
+     "duration_s": 230
+    },
+    {
+     "path": "Restore_Sounds/Energize_for_the_Day_20191230.mp3",
+     "title": "Energize for the Day",
+     "duration_s": 651
+    },
+    {
+     "path": "Restore_Sounds/Healthy_Joints_20191230.mp3",
+     "title": "Healthy Joints",
+     "duration_s": 691
+    },
+    {
+     "path": "Restore_Sounds/Increase_Your_Prana_20191230.mp3",
+     "title": "Increase Your Prana",
+     "duration_s": 909
+    },
+    {
+     "path": "Restore_Sounds/LegStretches_20201201.mp3",
+     "title": "Leg Stretches",
+     "duration_s": 309
+    },
+    {
+     "path": "Restore_Sounds/LowBackandHips_20201201.mp3",
+     "title": "Low Back and Hips",
+     "duration_s": 290
+    },
+    {
+     "path": "Restore_Sounds/Morning_Flow_Glow_20191230.mp3",
+     "title": "Morning Flow and Glow",
+     "duration_s": 710
+    },
+    {
+     "path": "Restore_Sounds/Pillow_Talk_20191230.mp3",
+     "title": "Pillow Talk",
+     "duration_s": 730
+    },
+    {
+     "path": "Restore_Sounds/Rise_and_Shine_20191230.mp3",
+     "title": "Rise and Shine",
+     "duration_s": 589
+    },
+    {
+     "path": "Restore_Sounds/ShoulderandNeckRelease_20201201.mp3",
+     "title": "Shoulder and Neck Release",
+     "duration_s": 231
+    },
+    {
+     "path": "Restore_Sounds/Side_Sleeper_20191230.mp3",
+     "title": "Side Sleeper",
+     "duration_s": 473
+    },
+    {
+     "path": "Restore_Sounds/Slow_and_Gentle_Rise_20191230.mp3",
+     "title": "Slow and Gentle Rise",
+     "duration_s": 810
+    },
+    {
+     "path": "Restore_Sounds/Slow_WakeUp_20191230.mp3",
+     "title": "Slow Wake-Up",
+     "duration_s": 681
+    },
+    {
+     "path": "Restore_Sounds/TheSpaciousSideStretch_20201201.mp3",
+     "title": "The Spacious Side Stretch",
+     "duration_s": 211
+    },
+    {
+     "path": "Restore_Sounds/Stretch_and_Shine_20191230.mp3",
+     "title": "Stretch and Shine",
+     "duration_s": 710
+    },
+    {
+     "path": "Restore_Sounds/Tackle_the_Day_20191230.mp3",
+     "title": "Tackle the Day",
+     "duration_s": 669
+    },
+    {
+     "path": "Restore_Sounds/Thankful_Body_20191230.mp3",
+     "title": "Thankful Body",
+     "duration_s": 834
+    },
+    {
+     "path": "Restore_Sounds/Twists_and_Flow_20191230.mp3",
+     "title": "Twists and Flow",
+     "duration_s": 602
+    },
+    {
+     "path": "Restore_Sounds/Unique_Body_20191230.mp3",
+     "title": "Unique Body",
+     "duration_s": 996
+    },
+    {
+     "path": "Restore_Sounds/Wake_the_Fire_20191230.mp3",
+     "title": "Wake the Fire",
+     "duration_s": 485
+    },
+    {
+     "path": "Restore_Sounds/WakeUp_the_Core_20200228.mp3",
+     "title": "Wake Up the Core",
+     "duration_s": 636
+    },
+    {
+     "path": "Restore_Sounds/WakeUp_Stretch_20200225.mp3",
+     "title": "Wake-Up Stretch",
+     "duration_s": 669
+    },
+    {
+     "path": "Restore_Sounds/Wallwork_20191230.mp3",
+     "title": "Wall Work",
+     "duration_s": 806
+    }
+   ]
+  },
+  {
+   "key": "hatch-restore-soundscapes",
+   "name": "Hatch Restore: Soundscapes",
+   "audience": "grown-ups",
+   "items": [
+    {
+     "path": "Restore_Sounds/MountainAlpineNepal_20201201.mp3",
+     "title": "Alpine Mountain, Nepal",
+     "duration_s": 2037
+    },
+    {
+     "path": "Restore_Sounds/BeachThailand_20201201.mp3",
+     "title": "Beach, Thailand",
+     "duration_s": 1834
+    },
+    {
+     "path": "Restore_Sounds/CampervanRainIceland_20200227.mp3",
+     "title": "Campervan Rain, Iceland",
+     "duration_s": 900
+    },
+    {
+     "path": "Restore_Sounds/CapeKiwandaPacificCityBeach_20201201.mp3",
+     "title": "Cape Kiwanda, Pacific City Beach",
+     "duration_s": 3235
+    },
+    {
+     "path": "Restore_Sounds/CitySoundscapeGuanajuato_20191120.mp3",
+     "title": "City Soundscape, Guanajuato",
+     "duration_s": 3605
+    },
+    {
+     "path": "Restore_Sounds/CitySounscapeMonterrey_20200227.mp3",
+     "title": "City Soundscape, Monterrey",
+     "duration_s": 2700
+    },
+    {
+     "path": "Restore_Sounds/StormCloudForestMalaysia_20201201.mp3",
+     "title": "Cloud Forest Storm, Malaysia",
+     "duration_s": 2395
+    },
+    {
+     "path": "Restore_Sounds/CresentLake_20201201.mp3",
+     "title": "Crescent Lake",
+     "duration_s": 2610
+    },
+    {
+     "path": "Restore_Sounds/DarkHollowFalls_20200228.mp3",
+     "title": "Dark Hollow Falls",
+     "duration_s": 900
+    },
+    {
+     "path": "Restore_Sounds/Deep_Waterfall_20200211.mp3",
+     "title": "Deep Waterfall",
+     "duration_s": 1800
+    },
+    {
+     "path": "Restore_Sounds/DimondSandBeach_20200228.mp3",
+     "title": "Diamond Sand Beach",
+     "duration_s": 1800
+    },
+    {
+     "path": "Restore_Sounds/Dyrholaey_20200228.mp3",
+     "title": "Dyrhólaey",
+     "duration_s": 1800
+    },
+    {
+     "path": "Restore_Sounds/FallsCreek_20201201.mp3",
+     "title": "Falls Creek",
+     "duration_s": 1820
+    },
+    {
+     "path": "Restore_Sounds/FirstSnowfall_20200227.mp3",
+     "title": "First Snowfall",
+     "duration_s": 900
+    },
+    {
+     "path": "Restore_Sounds/Fog_Horns_20200228.mp3",
+     "title": "Fog Horns",
+     "duration_s": 1800
+    },
+    {
+     "path": "Restore_Sounds/ForestWalk_20200228.mp3",
+     "title": "Forest Walk",
+     "duration_s": 899
+    },
+    {
+     "path": "Restore_Sounds/GlacierLagoon_20200227.mp3",
+     "title": "Glacier Lagoon",
+     "duration_s": 2700
+    },
+    {
+     "path": "Restore_Sounds/GrasslandNepalBardia_20201201.mp3",
+     "title": "Grassland, Bardia, Nepal",
+     "duration_s": 1997
+    },
+    {
+     "path": "Restore_Sounds/LightHailVirginia_20200228.mp3",
+     "title": "Light Hail, Virginia",
+     "duration_s": 1800
+    },
+    {
+     "path": "Restore_Sounds/MorningMontreal_20200228.mp3",
+     "title": "Morning, Montreal",
+     "duration_s": 2700
+    },
+    {
+     "path": "Restore_Sounds/MountainForestTasmania_20201201.mp3",
+     "title": "Mountain Forest, Tasmania",
+     "duration_s": 2062
+    },
+    {
+     "path": "Restore_Sounds/NYCCityscape_20200228.mp3",
+     "title": "NYC Cityscape",
+     "duration_s": 1800
+    },
+    {
+     "path": "Restore_Sounds/PortlandCityscape_20201201.mp3",
+     "title": "Portland Cityscape",
+     "duration_s": 3844
+    },
+    {
+     "path": "Restore_Sounds/RainWindowDC_20200227.mp3",
+     "title": "Rain on the Window, DC",
+     "duration_s": 903
+    },
+    {
+     "path": "Restore_Sounds/RainforestAustraliaCapeYork_20201201.mp3",
+     "title": "Rainforest, Cape York, Australia",
+     "duration_s": 1911
+    },
+    {
+     "path": "Restore_Sounds/RainforestMalaysiaKinabatanganDawn_20201201.mp3",
+     "title": "Rainforest Dawn, Kinabatangan, Malaysia",
+     "duration_s": 2113
+    },
+    {
+     "path": "Restore_Sounds/RiverRainforestMalaysia_20201201.mp3",
+     "title": "Rainforest River, Malaysia",
+     "duration_s": 2726
+    },
+    {
+     "path": "Restore_Sounds/RiverRainforestThailand_20201201.mp3",
+     "title": "Rainforest River, Thailand",
+     "duration_s": 3264
+    },
+    {
+     "path": "Restore_Sounds/StormRainforestMalaysiaBorneo_20201201.mp3",
+     "title": "Rainforest Storm, Borneo, Malaysia",
+     "duration_s": 2127
+    },
+    {
+     "path": "Restore_Sounds/StormRainforestSriLanka_20201201.mp3",
+     "title": "Rainforest Storm, Sri Lanka",
+     "duration_s": 2825
+    },
+    {
+     "path": "Restore_Sounds/ShrublandAustraliaNombinnieDawn_20201201.mp3",
+     "title": "Shrubland Dawn, Nombinnie, Australia",
+     "duration_s": 1889
+    },
+    {
+     "path": "Restore_Sounds/Skogafoss_20200228.mp3",
+     "title": "Skógafoss",
+     "duration_s": 1800
+    },
+    {
+     "path": "Restore_Sounds/SpringpointLighthouse_20200228.mp3",
+     "title": "Spring Point Lighthouse",
+     "duration_s": 2701
+    },
+    {
+     "path": "Restore_Sounds/A_Stormy_Cabin_20200211.mp3",
+     "title": "A Stormy Cabin",
+     "duration_s": 1800
+    },
+    {
+     "path": "Restore_Sounds/TemperateForestSpain_20201204.mp3",
+     "title": "Temperate Forest, Spain",
+     "duration_s": 2035
+    },
+    {
+     "path": "Restore_Sounds/TokyoRain_20191120.mp3",
+     "title": "Tokyo Rain",
+     "duration_s": 2711
+    },
+    {
+     "path": "Restore_Sounds/WoodlandTropicalDayThailand_20201201.mp3",
+     "title": "Tropical Woodland Day, Thailand",
+     "duration_s": 2011
+    },
+    {
+     "path": "Restore_Sounds/WetlandAustraliaSweetwater_20201201.mp3",
+     "title": "Wetland, Sweetwater, Australia",
+     "duration_s": 2438
+    },
+    {
+     "path": "Restore_Sounds/Whales_20200211.mp3",
+     "title": "Whales",
+     "duration_s": 1800
+    },
+    {
+     "path": "Restore_Sounds/WoodlandSavannaAustralia_20201201.mp3",
+     "title": "Woodland Savanna, Australia",
+     "duration_s": 2066
+    }
+   ]
+  },
+  {
+   "key": "hatch-restore-music",
+   "name": "Hatch Restore: Music",
+   "audience": "grown-ups",
+   "items": [
+    {
+     "path": "Restore_Sounds/Aerlendumsvidum_20201201.mp3",
+     "title": "Aerlendumsvidum",
+     "duration_s": 149
+    },
+    {
+     "path": "Restore_Sounds/Afasawaya_20201201.mp3",
+     "title": "Afasawaya",
+     "duration_s": 181
+    },
+    {
+     "path": "Restore_Sounds/Amber_20201201.mp3",
+     "title": "Amber",
+     "duration_s": 168
+    },
+    {
+     "path": "Restore_Sounds/Aperture_20201201.mp3",
+     "title": "Aperture",
+     "duration_s": 232
+    },
+    {
+     "path": "Restore_Sounds/AwakeTheWorld_20201201.mp3",
+     "title": "Awake the World",
+     "duration_s": 124
+    },
+    {
+     "path": "Restore_Sounds/BackToYou_20201201.mp3",
+     "title": "Back to You",
+     "duration_s": 246
+    },
+    {
+     "path": "Restore_Sounds/Ballet_20201201.mp3",
+     "title": "Ballet",
+     "duration_s": 251
+    },
+    {
+     "path": "Restore_Sounds/BeforeDawn_20201201.mp3",
+     "title": "Before Dawn",
+     "duration_s": 254
+    },
+    {
+     "path": "Restore_Sounds/BlindFaith_20201201.mp3",
+     "title": "Blind Faith",
+     "duration_s": 231
+    },
+    {
+     "path": "Restore_Sounds/Blindspot_20201201.mp3",
+     "title": "Blindspot",
+     "duration_s": 207
+    },
+    {
+     "path": "Restore_Sounds/Break_20201201.mp3",
+     "title": "Break",
+     "duration_s": 270
+    },
+    {
+     "path": "Restore_Sounds/ByTheAshTree_20201201.mp3",
+     "title": "By the Ash Tree",
+     "duration_s": 196
+    },
+    {
+     "path": "Restore_Sounds/Celestial_Cello_20200211.mp3",
+     "title": "Celestial Cello",
+     "duration_s": 1800
+    },
+    {
+     "path": "Restore_Sounds/Cleanse_20200211.mp3",
+     "title": "Cleanse",
+     "duration_s": 1800
+    },
+    {
+     "path": "Restore_Sounds/Distant_Echos_20200211.mp3",
+     "title": "Distant Echoes",
+     "duration_s": 1800
+    },
+    {
+     "path": "Restore_Sounds/Endless_Dreams_20200211.mp3",
+     "title": "Endless Dreams",
+     "duration_s": 1800
+    },
+    {
+     "path": "Restore_Sounds/Gaze_20201201.mp3",
+     "title": "Gaze",
+     "duration_s": 160
+    },
+    {
+     "path": "Restore_Sounds/GreyLock_20201201.mp3",
+     "title": "Grey Lock",
+     "duration_s": 206
+    },
+    {
+     "path": "Restore_Sounds/HearLook_20201201.mp3",
+     "title": "Hear Look",
+     "duration_s": 237
+    },
+    {
+     "path": "Restore_Sounds/IAmMine_20201201.mp3",
+     "title": "I Am Mine",
+     "duration_s": 219
+    },
+    {
+     "path": "Restore_Sounds/Journey_to_Callisto_20200211.mp3",
+     "title": "Journey to Callisto",
+     "duration_s": 1800
+    },
+    {
+     "path": "Restore_Sounds/Joyous_Reverie_20200211.mp3",
+     "title": "Joyous Reverie",
+     "duration_s": 1800
+    },
+    {
+     "path": "Restore_Sounds/Meadowland_20201201.mp3",
+     "title": "Meadowland",
+     "duration_s": 152
+    },
+    {
+     "path": "Restore_Sounds/NatulTortuosa_20201201.mp3",
+     "title": "Natul Tortuosa",
+     "duration_s": 200
+    },
+    {
+     "path": "Restore_Sounds/Ochre_20201201.mp3",
+     "title": "Ochre",
+     "duration_s": 193
+    },
+    {
+     "path": "Restore_Sounds/Opening_20200211.mp3",
+     "title": "Opening",
+     "duration_s": 1800
+    },
+    {
+     "path": "Restore_Sounds/Overlook_20201201.mp3",
+     "title": "Overlook",
+     "duration_s": 184
+    },
+    {
+     "path": "Restore_Sounds/PavingTheRunway_20201201.mp3",
+     "title": "Paving the Runway",
+     "duration_s": 205
+    },
+    {
+     "path": "Restore_Sounds/Peace_20201201.mp3",
+     "title": "Peace",
+     "duration_s": 196
+    },
+    {
+     "path": "Restore_Sounds/Pinchon_20201201.mp3",
+     "title": "Pinchon",
+     "duration_s": 125
+    },
+    {
+     "path": "Restore_Sounds/Quintana_20201201.mp3",
+     "title": "Quintana",
+     "duration_s": 253
+    },
+    {
+     "path": "Restore_Sounds/A_Regeneration_20200211.mp3",
+     "title": "A Regeneration",
+     "duration_s": 1800
+    },
+    {
+     "path": "Restore_Sounds/Rings_20200211.mp3",
+     "title": "Rings",
+     "duration_s": 1800
+    },
+    {
+     "path": "Restore_Sounds/Rounded_Edges_20200211.mp3",
+     "title": "Rounded Edges",
+     "duration_s": 1800
+    },
+    {
+     "path": "Restore_Sounds/SameMoon_20201201.mp3",
+     "title": "Same Moon",
+     "duration_s": 193
+    },
+    {
+     "path": "Restore_Sounds/SomewhereWithYou_20201201.mp3",
+     "title": "Somewhere with You",
+     "duration_s": 163
+    },
+    {
+     "path": "Restore_Sounds/SongForOne_20201201.mp3",
+     "title": "Song for One",
+     "duration_s": 302
+    },
+    {
+     "path": "Restore_Sounds/Streams_of_Desire_20200211.mp3",
+     "title": "Streams of Desire",
+     "duration_s": 1800
+    },
+    {
+     "path": "Restore_Sounds/Sunset_cello_20200211.mp3",
+     "title": "Sunset Cello",
+     "duration_s": 1800
+    },
+    {
+     "path": "Restore_Sounds/Tears_20200211.mp3",
+     "title": "Tears",
+     "duration_s": 1800
+    },
+    {
+     "path": "Restore_Sounds/There_is_a_Field_20200211.mp3",
+     "title": "There Is a Field",
+     "duration_s": 1800
+    },
+    {
+     "path": "Restore_Sounds/TheThingsYourEyesHaveSeen_20201201.mp3",
+     "title": "The Things Your Eyes Have Seen",
+     "duration_s": 257
+    },
+    {
+     "path": "Restore_Sounds/Wash_Away_20200211.mp3",
+     "title": "Wash Away",
+     "duration_s": 1800
+    },
+    {
+     "path": "Restore_Sounds/You_are_Loved_20200211.mp3",
+     "title": "You Are Loved",
+     "duration_s": 1800
+    },
+    {
+     "path": "Restore_Sounds/A_Zen_Flight_20200211.mp3",
+     "title": "A Zen Flight",
+     "duration_s": 1652
+    }
+   ]
+  },
+  {
+   "key": "hatch-restore-sound-baths",
+   "name": "Hatch Restore: Sound Baths & Bowls",
+   "audience": "grown-ups",
+   "items": [
+    {
+     "path": "Restore_Sounds/Big_Singing_Bowl_3min_20200228.mp3",
+     "title": "Big Singing Bowl (3 min)",
+     "duration_s": 194
+    },
+    {
+     "path": "Restore_Sounds/Big_Singing_Bowl_5min_20200228.mp3",
+     "title": "Big Singing Bowl (5 min)",
+     "duration_s": 310
+    },
+    {
+     "path": "Restore_Sounds/Big_Singing_Bowl_10min_20200228.mp3",
+     "title": "Big Singing Bowl (10 min)",
+     "duration_s": 602
+    },
+    {
+     "path": "Restore_Sounds/Big_Singing_Bowl_15min_20200228.mp3",
+     "title": "Big Singing Bowl (15 min)",
+     "duration_s": 893
+    },
+    {
+     "path": "Restore_Sounds/Cleansing_Bath_20191230.mp3",
+     "title": "Cleansing Bath",
+     "duration_s": 3631
+    },
+    {
+     "path": "Restore_Sounds/Forged_Singing_Bowl_3min_20200228.mp3",
+     "title": "Forged Singing Bowl (3 min)",
+     "duration_s": 190
+    },
+    {
+     "path": "Restore_Sounds/Forged_Singing_Bowl_5min_20200228.mp3",
+     "title": "Forged Singing Bowl (5 min)",
+     "duration_s": 304
+    },
+    {
+     "path": "Restore_Sounds/Forged_Singing_Bowl_10min_20200228.mp3",
+     "title": "Forged Singing Bowl (10 min)",
+     "duration_s": 608
+    },
+    {
+     "path": "Restore_Sounds/Forged_Singing_Bowl_15min_20200228.mp3",
+     "title": "Forged Singing Bowl (15 min)",
+     "duration_s": 893
+    },
+    {
+     "path": "Restore_Sounds/Seven_Instrument_Bath_20191230.mp3",
+     "title": "Seven Instrument Bath",
+     "duration_s": 2694
+    },
+    {
+     "path": "Restore_Sounds/Sound_Healing_Bath_20191230.mp3",
+     "title": "Sound Healing Bath",
+     "duration_s": 834
+    },
+    {
+     "path": "Restore_Sounds/Thin_Singing_Bowl_3min_20200228.mp3",
+     "title": "Thin Singing Bowl (3 min)",
+     "duration_s": 188
+    },
+    {
+     "path": "Restore_Sounds/Thin_Singing_Bowl_5min_20200228.mp3",
+     "title": "Thin Singing Bowl (5 min)",
+     "duration_s": 306
+    },
+    {
+     "path": "Restore_Sounds/Thin_Singing_Bowl_10min_20200228.mp3",
+     "title": "Thin Singing Bowl (10 min)",
+     "duration_s": 612
+    },
+    {
+     "path": "Restore_Sounds/Thin_Singing_Bowl_15min_20200228.mp3",
+     "title": "Thin Singing Bowl (15 min)",
+     "duration_s": 894
+    },
+    {
+     "path": "Restore_Sounds/Tibetan_Healing_Sounds_20191230.mp3",
+     "title": "Tibetan Healing Sounds",
+     "duration_s": 1827
+    },
+    {
+     "path": "Restore_Sounds/Tibetan_Singing_Bowl_3min_20200228.mp3",
+     "title": "Tibetan Singing Bowl (3 min)",
+     "duration_s": 191
+    },
+    {
+     "path": "Restore_Sounds/Tibetan_Singing_Bowl_5min_20200228.mp3",
+     "title": "Tibetan Singing Bowl (5 min)",
+     "duration_s": 319
+    },
+    {
+     "path": "Restore_Sounds/Tibetan_Singing_Bowl_10min_20200228.mp3",
+     "title": "Tibetan Singing Bowl (10 min)",
+     "duration_s": 606
+    },
+    {
+     "path": "Restore_Sounds/Tibetan_Singing_Bowl_15min_20200228.mp3",
+     "title": "Tibetan Singing Bowl (15 min)",
+     "duration_s": 892
+    }
+   ]
+  },
+  {
+   "key": "hatch-restore-more",
+   "name": "Hatch Restore: More",
+   "audience": "grown-ups",
+   "items": [
+    {
+     "path": "Restore_Sounds/Unguided_timer_5_20200229.mp3",
+     "title": "Unguided Timer (5 min)",
+     "duration_s": 318
+    },
+    {
+     "path": "Restore_Sounds/Unguided_timer_10_20200229.mp3",
+     "title": "Unguided Timer (10 min)",
+     "duration_s": 614
+    },
+    {
+     "path": "Restore_Sounds/Unguided_timer_20_20200229.mp3",
+     "title": "Unguided Timer (20 min)",
+     "duration_s": 1220
+    },
+    {
+     "path": "Restore_Sounds/Unguided_timer_30_20200229.mp3",
+     "title": "Unguided Timer (30 min)",
+     "duration_s": 1798
+    }
+   ]
+  }
+ ]
+}

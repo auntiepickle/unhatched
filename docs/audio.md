@@ -55,8 +55,34 @@ The `Sound` select maps names to files in `/Rest_Sounds/WAV/`:
 All are 16-bit mono. Water and White Noise were confirmed by ear, and Water passed a 15-minute loop test
 without errors. The other tracks, in particular the 8 kHz and 16 kHz ones, have no recorded listening test.
 
-The card also holds 44.1 kHz stereo WAVs (`Sleep_Sounds/`) and MP3s. They are not exposed: 44.1 kHz is
-affected by the bug below, and stereo input has not been tested with the mono speaker setup.
+### The rest of the stock card
+
+The card also carries the audio of Hatch's other products, about 117 hours:
+
+| Folder | Files | What | Format |
+|---|---|---|---|
+| `Sleep_Sounds/` | 128 | sleep sounds (fans, noise colours, rain, sea, fire, singing bowls, alarms) | WAV, 44.1 kHz stereo |
+| `Downloaded/` | 3 | Forest Lake and a 6 s brown noise the app downloaded, plus an empty placeholder | WAV, 44.1 kHz stereo |
+| `RestMini_Sounds/` | 134 | kids' songs and lullabies, stories, breathing, baby words/counting/colours in three languages, music | MP3, 44.1 kHz |
+| `Restore_Sounds/` | 340 | meditations, breathwork, yoga, sleep stories, audiobooks, soundscapes, music | MP3, 44.1/48 kHz |
+
+The card player plays them where they are (`components/hatch_rest/hatch_sd_producer.h`). Two things stood in the
+way: 44.1 kHz plays at half speed (below), and an MP3 takes about a third of a CPU core to decode on this chip, too
+much for the main loop. So a track that is MP3 or 44.1 kHz goes to a decoder task on the second core: it reads the
+file, decodes MP3 (`micro-mp3`, the decoder ESPHome's media player uses), mixes stereo to mono, resamples to 48 kHz
+(the resampler ESPHome's `resampler` speaker uses: 16 taps, 32 filters) and fills a 64 KB ring in PSRAM; the main
+loop drains the ring through the same fades and gains as every other card track. Loops rewind inside the task, so
+they stay seamless. An offset into an MP3 is found from its bitrate (the stock files are constant-bitrate).
+
+- `Sound` lists 129 of them after the twelve Rest sounds; `scripts/stock_sounds.py` makes the list from the
+  card listing. Stereo files play at the stock firmware's stereo level (64 %), mixed to mono.
+- `Card Play` takes any path in those folders; the stock songs and stories play at the library level (50 %). Their
+  loudness is close to the library's (median about -16.5 LUFS against -17).
+- `tests/host/run.sh` builds the decoder on a PC against the same sources and checks pitch, length, offsets, loops
+  and clicks; a stock song decoded there matches ffmpeg's decode to 62 dB.
+- Left out of `Sound`: `Downloaded/noSound.wav` (an empty placeholder) and `Downloaded/RIOT_BrownNoise_CGV3_20240115.wav`,
+  a 6 s loop that has 1.2 s of zeros on the reference card (unreadable sectors when it was imaged); the two other brown
+  noises cover it. `Card Play` still plays it by its path.
 
 The files are not part of this repository. The full track list is in
 [notes/sound-map.md](../notes/sound-map.md) and [notes/sd-card-contents.md](../notes/sd-card-contents.md).
@@ -115,7 +141,8 @@ Measured by timing a 15-second clip:
 - The cause is unknown.
 - `use_apll: true` on the speaker did not change it and made all audio scratchy. Do not use it.
 - Workaround: keep everything at 32 kHz or 48 kHz. Streams through Home Assistant are already converted to
-  48 kHz by the declared pipeline format. Re-encode files you play from a direct URL.
+  48 kHz by the declared pipeline format. Re-encode files you play from a direct URL. Card files at 44.1 kHz are
+  resampled to 48 kHz on the device (see "The rest of the stock card" above).
 
 ## Preparing music
 

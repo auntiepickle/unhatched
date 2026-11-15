@@ -6,6 +6,17 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+- **Everything on the stock card plays** (0.1.1-dev.1): the card also carries the audio of Hatch's other products,
+  about 117 hours that the firmware could not play (44.1 kHz WAV plays at half speed; the rest is MP3). The card
+  player now decodes MP3 and converts 44.1 kHz to 48 kHz on a decoder task on the second core, so the files play from
+  the card where they are, with no copy and no stream. `Sound` lists the 129 other sleep sounds after the twelve
+  Rest sounds (`scripts/stock_sounds.py` generates the list from the card listing); `Card Play` takes paths in the
+  stock folders; Home Assistant gets them as story collections (`tools/hatch/stock_library.json`), with toot and
+  resume. Plain WAVs (the Rest sounds, the `/Playtime` library) still play exactly as before.
+- `tests/host/run.sh`: the decoder built on a PC against the firmware's own MP3 and resampler sources, checked for
+  pitch, length, offsets, seamless loops and clicks.
+
 ## [0.1.0] - 2026-11-XX
 
 First public release. ESPHome 2026.7.4 (ESP-IDF) on a Hatch Rest 2nd gen (HBREST2). Everything below has been on

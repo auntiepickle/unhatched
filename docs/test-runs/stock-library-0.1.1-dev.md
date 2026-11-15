@@ -1,0 +1,28 @@
+# Stock library, 0.1.1-dev.1 (branch `stock-library`)
+
+Plays the rest of the stock card in place: 129 more `Sound` loops (44.1 kHz WAV, resampled) and the Rest Mini /
+Restore MP3s through `Card Play` (decoded on the device). Not a release candidate: 0.1.0 is rc.6 as soaked
+(11-02 to 11-14 on the device); this is meant to ship as the first update after it.
+
+**Before the device:** `tests/host/run.sh` passes 10 of 10 (pitch, length, offset, seamless loop, no clicks; WAV and
+MP3, 44.1/48 kHz, mono/stereo, ID3). A stock song decoded there matches ffmpeg to 62 dB. The firmware compiles
+on ESPHome 2026.7.4 with both decoder paths built in.
+
+**Rules for the run:** by day only, never during a nap or the bedtime routine, nothing playing when flashing, volume
+at 0.05 for the tests unless someone is listening on purpose, the previous volume put back afterwards. Rollback:
+`builds/hatch-rest-0.1.0-rc.6.ota.bin` over the air (the stock flash backup is the last resort).
+
+| ID | Check | How (objective unless marked) | Result |
+|---|---|---|---|
+| S1 | Update from rc.6 | OTA by day; boot log clean; `Heap Free`/`PSRAM Free` against rc.6; the daytime chime plays | |
+| S2 | Nothing changed for plain WAVs | `Sound = Water`: the log shows the plain path (32000 Hz, looping), no decoder line; `Card Play` a `/Playtime` song: `done:` after its length | |
+| S3 | A stock loop | `Sound = Rain Roof`: `WAV 44100 Hz, 2 ch -> 48 kHz mono, looping`; three loops (93 s each) with no `card decode failed`, no refill or stall in the monitor log | |
+| S4 | Right speed | `Card Play` a stock MP3 of known length with a tag: `playing:` to `done:` within 1 s of its length (half speed would take twice as long) | |
+| S5 | Offset | The same file `@60`: `done:` after length minus 60 s | |
+| S6 | Switching | MP3, `STOP` after 3 s, another MP3, `Sound = Water`, `Off`: no `decoder did not stop`, each `Card Ack` arrives, the amp goes off | |
+| S7 | Stream hand-over | A Home Assistant stream while a stock MP3 plays, and the reverse | |
+| S8 | Load | During an MP3: main-loop time (debug sensors), heap, and the `decoder done (stack: N bytes never used)` line | |
+| S9 | Power cut | `Sound` = a stock loop, pull the plug, plug in: it comes back | |
+| S10 | By ear (the maintainer) | One stock song and one stock loop: right pitch, no crackle | |
+| S11 | First night | A stock loop overnight at the bedtime volume, read from the monitor log | |
+| S12 | Home Assistant | After the HA deploy (approved in its session): a "Hatch Kids" story from the picker, then a toot over it and the resume | |

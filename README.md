@@ -36,6 +36,10 @@ second unit. See [Known issues](#known-issues).
 - **Clock**: the 4-digit display shows the time (12 h, SNTP) and can be switched off for the night.
 - **Sounds from the card**: the stock tracks loop gaplessly and losslessly straight from the microSD card,
   chosen with a `Sound` select. Works with Wi-Fi and Home Assistant down.
+- **All the audio on the stock card**: the card also carries the sounds of Hatch's other products, about 117 hours.
+  Its 129 other sleep sounds are in `Sound` too, and its songs, lullabies, kids' stories, breathing exercises,
+  meditations and audiobooks play from the card with `Card Play` (in Home Assistant: story collections). The device
+  decodes the MP3s and converts 44.1 kHz to 48 kHz itself; nothing is copied, nothing is streamed.
 - **Streaming**: the speaker is a Home Assistant media player for music, lullabies and TTS.
 - **Physical controls work on the device itself**: volume up/down, brightness up/down, nightlight button,
   touch ring. Each is also exposed to Home Assistant.
@@ -90,7 +94,7 @@ Names as defined in [`unhatched.yaml`](unhatched.yaml). More detail and example 
 |---|---|---|
 | Light | `light` | RGBW light. Colour and white are separate modes (`color_interlock`). Effects: `Audio Reactive`, `Beat`. |
 | Speaker | `media_player` | Plays streams from Home Assistant (media and TTS); volume is shared with the card sounds. |
-| Sound | `select` | Loops a track from the microSD card: Off, Water, White Noise, Ocean, Rain, Wind, Crickets, Heartbeat, Dryer, Birds, Brahms, Twinkle, Rock-a-bye. |
+| Sound | `select` | Loops a track from the microSD card: Off, the twelve Rest sounds (Water, White Noise, Ocean, Rain, Wind, Crickets, Heartbeat, Dryer, Birds, Brahms, Twinkle, Rock-a-bye), then the card's 129 other sleep sounds (`/Sleep_Sounds`, `/Downloaded`), A to Z. |
 | SD Sound Playing | `binary_sensor` | On while a card track is looping (the media player stays idle then). |
 | Clock Display | `switch` | Off blanks the clock. The state survives reboots. |
 | Volume Up Button, Volume Down Button | `binary_sensor` | Physical buttons; also change the speaker volume on the device. |
@@ -105,8 +109,8 @@ Names as defined in [`unhatched.yaml`](unhatched.yaml). More detail and example 
 | Reactive Depth, Reactive Smoothing, Beat Sensitivity, Beat Decay, Ticker Speed | `number` | Effect and ticker tuning. |
 | Card Sync, Card Sync Stop | `button` | Fill `/Playtime/` on the card from Home Assistant's `www/hatch/card/`; stop it. |
 | Card Sync Status | `text_sensor` | `idle`, progress, `done: N/N on card`, or `error ...`. |
-| Card Play | `text` | Write `path.wav[@seconds][#tag]` to play one library file once from the card; `STOP[#tag]` stops it. The optional tag comes back on `Card Ack`. |
-| Card Ack | `text_sensor` | The answer to `Card Play`, with the request's tag: `playing:<path>#tag`, then `done:`, `stopped:` or `error:<reason>:<path>#tag` (reasons `not-found`, `bad-wav`, `no-card`, `bad-request`, `read`). |
+| Card Play | `text` | Write `path[@seconds][#tag]` to play one file once from the card; `STOP[#tag]` stops it. The path is relative to `/Playtime/`, or starts with a stock folder (`RestMini_Sounds/`, `Restore_Sounds/`, `Sleep_Sounds/`, `Downloaded/`, `Rest_Sounds/`). WAV or MP3. The optional tag comes back on `Card Ack`. |
+| Card Ack | `text_sensor` | The answer to `Card Play`, with the request's tag: `playing:<path>#tag`, then `done:`, `stopped:` or `error:<reason>:<path>#tag` (reasons `not-found`, `bad-wav`, `bad-mp3`, `unsupported`, `no-memory`, `busy`, `no-card`, `bad-request`, `read`). |
 | Now Playing | `text_sensor` | What the device plays, from the device itself: `card\|<path>\|<start s>\|<tag>`, `loop\|<Sound>`, `stream\|<state>` or `idle`. |
 | Echo | `text` | Ordered round trip: write any value and wait for the entity to report it back. Every state the device sent before it has then arrived, so "echo back, no ack" means a request did not start. |
 | Schedule | `switch` | Turns the on-device schedule on or off. Kept across reboots. |
@@ -178,8 +182,14 @@ same for both, and the backup in step 3 is never skipped.
 ## Using it
 
 - **Sounds from the card.** Pick a track in `Sound`; it loops until you select `Off`. The card must contain
-  the stock `Rest_Sounds/WAV/` folder. If the card or the file is missing, the select falls back to `Off`.
-  After a power cut or a reboot the sound that was looping starts again by itself, with its fade-in.
+  the stock `Rest_Sounds/WAV/` folder (and `Sleep_Sounds/` for the other sleep sounds). If the card or the file is
+  missing, the select falls back to `Off`. After a power cut or a reboot the sound that was looping starts again by
+  itself, with its fade-in. A skip gesture moves through the twelve Rest sounds, or through the other sleep sounds
+  when one of those is playing.
+- **The rest of the stock card.** `Card Play` plays any file in the card's stock folders once, for example
+  `RestMini_Sounds/FiveLittleMonkeys_20210218.mp3` (songs, lullabies, kids' stories and breathing exercises) or a
+  `Restore_Sounds/` meditation or audiobook. With the Home Assistant packages they are story collections ("Hatch Kids:
+  ...", "Hatch Restore: ..."), listed in `homeassistant/config/tools/hatch/stock_library.json`.
 - **Streaming.** Play media or TTS to the `Speaker` media player from Home Assistant. Starting a stream
   switches the card sound off; selecting a card sound stops the stream.
 - **Preparing music.** The small speaker distorts on bass and full-scale peaks. `scripts/prep-audio.sh`
@@ -200,7 +210,7 @@ The device does not need Home Assistant to be useful.
 - **No network at all.** The buttons, the touch gestures, the card sounds and the clock (once it has had the time
   from the network at least once since power-up) work on the device itself.
 - **The device's own web page.** Open `http://<device-ip>/` on your home network. It is ESPHome's web server with
-  every control: `Sound`, the light, `Display`, volume, `Card Play` (plays one library file by its path), the
+  every control: `Sound`, the light, `Display`, volume, `Card Play` (plays one library or stock file by its path), the
   schedule below, and the health sensors. A REST API sits behind it for scripts; it addresses entities by their
   display name, URL-encoded, for example `GET http://<device-ip>/select/Sound` to read the sound and
   `POST http://<device-ip>/select/Sound/set?option=Water` to pick one (`GET /text_sensor/Now%20Playing`,
