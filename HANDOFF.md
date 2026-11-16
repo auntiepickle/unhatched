@@ -7,14 +7,16 @@ and [docs/](docs/); the history is in [docs/journal.md](docs/journal.md); open w
 
 ## Update 2026-11-15 (read this first)
 
-- **On the device: 0.1.1-dev.3** (26875d7, branch `stock-library`) since 11-15 17:28. Rollback: `builds/hatch-rest-0.1.0-rc.7-1a66501.ota.bin`
-  (or rc.6, but see #54: update from rc.6 only with the light off).
+- **On the device: 0.1.0-rc.7** (1a66501, branch `rc7`) since 11-15 17:36, for the release soak. An audit decided
+  0.1.0 ships as rc.7 after at least 3 nights on that exact image (plan and rows: `docs/test-runs/0.1.0-rc.7.md` on
+  `rc7`). The stock library (0.1.1-dev.3, 26875d7) goes back on after the soak, then its Home Assistant deploy (on
+  hold in the HA session until then) and S12. Rollback: rc.6 (update from it only with the light off, #54).
 - **Two rc.6 bugs found while updating it** (docs/ISSUES.md #54, #55):
   - #54: an update from rc.6 crashes when the light is dimly lit (the update feedback's LEDC hardware fade raced the
     light driver's dither timer). It fails safe: the old firmware boots again.
   - #55: that dither timer ran on core 0 and slowed the MP3 decoder below real time with the light dim.
   - Both are fixed in dev.3 and on branch `rc7` (0.1.0-rc.7 = master + the same two headers; image built).
-  - Whether 0.1.0 ships as rc.6 or rc.7 is with an audit agent; the recommendation is rc.7.
+  - 0.1.0 ships as rc.7 (audit, 11-15), after its soak.
 - **Stock library on the device:** S1-S9 and U1-U6 pass on dev.3 ([results](docs/test-runs/stock-library-0.1.1-dev.md)).
   Left: the Home Assistant deploy (the maintainer approves in the HA session), then S12, S10 (by ear), S11 (first
   night), U3 (needs a release manifest).
