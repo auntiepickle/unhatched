@@ -1,15 +1,21 @@
 // Update feedback (the maintainer, 11-02: the update looked too static). While an update installs, the main loop is
 // busy receiving and ESPHome reports progress about once a second, so:
-//  - the light breathes blue with the LEDC hardware fade, which runs smoothly on its own between progress calls;
+//  - the light breathes blue: a 50 Hz ramp on its own timer, so it stays smooth while the main loop is busy receiving.
+//    The light driver is held meanwhile (hatch_led hold()): nothing else writes the LEDs during an update. rc.6 used
+//    the LEDC hardware fade here instead; its fade lock raced the light driver's dither timer on the other core and
+//    an update with the light dimly lit crashed (docs/ISSUES.md #54). The fade service is no longer installed;
 //  - the clock shows a spinner on the first digit beside the percentage, one step per progress call;
 //  - after the update reboot, in the daytime, a short two-note chime plays from the card.
 // Levels stay far below the stock LED ceilings (blue peaks at 400 of 4096; the firmware's own cap is 1023).
 #pragma once
+#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <sys/stat.h>
 #include "driver/ledc.h"
+#include "esp_timer.h"
+#include "esphome/components/hatch_led/hatch_led_output.h"
 #include "esphome/core/hal.h"
 #include "hatch_card.h"
 #include "hatch_sd.h"
@@ -20,28 +26,48 @@ static const ledc_mode_t MODE = LEDC_HIGH_SPEED_MODE;
 static const ledc_channel_t BLUE = LEDC_CHANNEL_2;
 static const ledc_channel_t OTHERS[3] = {LEDC_CHANNEL_0, LEDC_CHANNEL_1, LEDC_CHANNEL_3};
 static const uint32_t DIM = 30, BRIGHT = 400;        // 12-bit duty
-static bool rising = true, active = false;
+static const uint32_t PERIOD_MS = 1900, STEP_MS = 20; // one breath (dim, bright, dim); 50 steps a second
+static std::atomic<bool> active{false}, in_tick{false};
 static int spin = 0;
+static uint32_t phase = 0;
+static esp_timer_handle_t timer = nullptr;
+
+// esp_timer task: a triangle between DIM and BRIGHT. Only this timer writes the LEDs while the update runs.
+static void tick(void *) {
+  in_tick = true;                                    // set before reading active: stop_light() waits on it
+  if (active) {
+    phase = (phase + STEP_MS) % PERIOD_MS;
+    const uint32_t half = PERIOD_MS / 2, p = phase < half ? phase : PERIOD_MS - phase;
+    ledc_set_duty(MODE, BLUE, DIM + (BRIGHT - DIM) * p / half);
+    ledc_update_duty(MODE, BLUE);
+  }
+  in_tick = false;
+}
 
 inline void begin() {
-  ledc_fade_func_install(0);                         // harmless if already installed
+  esphome::hatch_led::HatchLightOutput::hold(true);  // the light driver lets go of the LEDs first
+  if (timer != nullptr) esp_timer_stop(timer);       // an earlier update that failed without a reboot
   for (auto c : OTHERS) { ledc_set_duty(MODE, c, 0); ledc_update_duty(MODE, c); }
   ledc_set_duty(MODE, BLUE, DIM); ledc_update_duty(MODE, BLUE);
-  rising = true; active = true; spin = 0;
+  phase = 0; spin = 0; active = true;
+  if (timer == nullptr) {
+    esp_timer_create_args_t a{};
+    a.callback = &tick; a.dispatch_method = ESP_TIMER_TASK; a.name = "hatch_ota_breath";
+    esp_timer_create(&a, &timer);
+  }
+  if (timer != nullptr) esp_timer_start_periodic(timer, STEP_MS * 1000);
 }
 
-// One breath step per progress call (about 1 s): fade to the other end over just under a second.
-inline void breathe() {
-  if (!active) return;
-  ledc_set_fade_with_time(MODE, BLUE, rising ? BRIGHT : DIM, 950);
-  ledc_fade_start(MODE, BLUE, LEDC_FADE_NO_WAIT);
-  rising = !rising;
-}
-
+// The update ended (failed, or done and about to reboot): the light driver gets the LEDs back and shows the light as
+// it was. esp_timer_stop() does not wait for a tick already running, so wait for it here (a few microseconds; the
+// bound only matters if the tick is preempted for long).
 inline void stop_light() {
   if (!active) return;
   active = false;
+  if (timer != nullptr) esp_timer_stop(timer);
+  for (int k = 0; in_tick && k < 2500; k++) esphome::delayMicroseconds(4);
   ledc_set_duty(MODE, BLUE, 0); ledc_update_duty(MODE, BLUE);
+  esphome::hatch_led::HatchLightOutput::hold(false);
 }
 
 // TM1652 frame: spinner (the six outer segments in turn) on digit 1, the percentage on digits 3-4.

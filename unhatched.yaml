@@ -48,7 +48,7 @@ esphome:
   min_version: 2026.7.0          # tested only on 2026.7.4 (components/speaker is a patched copy of that release)
   project:
     name: auntiepickle.unhatched
-    version: "0.1.0-rc.6"
+    version: "0.1.0-rc.7"
   on_boot:
     - priority: -100
       then:
@@ -188,7 +188,6 @@ ota:
           id(clock_uart).write_array(fr, 6); id(clock_uart).flush();
     on_progress:
       - lambda: |-
-          hatch_ota::breathe();
           uint8_t fr[6]; hatch_ota::progress_frame(fr, (int) x);
           id(clock_uart).write_array(fr, 6); id(clock_uart).flush();
     on_end:
@@ -215,7 +214,6 @@ ota:
           id(clock_uart).write_array(fr, 6); id(clock_uart).flush();
     on_progress:
       - lambda: |-
-          hatch_ota::breathe();
           uint8_t fr[6]; hatch_ota::progress_frame(fr, (int) x);
           id(clock_uart).write_array(fr, 6); id(clock_uart).flush();
     on_end:
