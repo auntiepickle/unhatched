@@ -5,6 +5,21 @@ of the published snapshot, see section C). User-facing documentation is in [READ
 and [docs/](docs/); the history is in [docs/journal.md](docs/journal.md); open work is in
 [docs/ISSUES.md](docs/ISSUES.md).
 
+## Update 2026-11-15 (read this first)
+
+- **On the device: 0.1.1-dev.3** (26875d7, branch `stock-library`) since 11-15 17:28. Rollback: `builds/hatch-rest-0.1.0-rc.7-1a66501.ota.bin`
+  (or rc.6, but see #54: update from rc.6 only with the light off).
+- **Two rc.6 bugs found while updating it** (docs/ISSUES.md #54, #55):
+  - #54: an update from rc.6 crashes when the light is dimly lit (the update feedback's LEDC hardware fade raced the
+    light driver's dither timer). It fails safe: the old firmware boots again.
+  - #55: that dither timer ran on core 0 and slowed the MP3 decoder below real time with the light dim.
+  - Both are fixed in dev.3 and on branch `rc7` (0.1.0-rc.7 = master + the same two headers; image built).
+  - Whether 0.1.0 ships as rc.6 or rc.7 is with an audit agent; the recommendation is rc.7.
+- **Stock library on the device:** S1-S9 and U1-U6 pass on dev.3 ([results](docs/test-runs/stock-library-0.1.1-dev.md)).
+  Left: the Home Assistant deploy (the maintainer approves in the HA session), then S12, S10 (by ear), S11 (first
+  night), U3 (needs a release manifest).
+- Driver for the device rows: `scripts/release-test/stocktest.py` (volume 0.05; puts Sound and volume back).
+
 ## Update 2026-11-14 (read this first; the 11-04 section below is the detail)
 
 - **K1 on rc.6: pass on stability (recommended).** Uptime 1,012,031 s at 11-14 10:48: no reboot since rc.6 went on
