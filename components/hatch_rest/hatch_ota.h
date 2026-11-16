@@ -8,6 +8,7 @@
 //  - after the update reboot, in the daytime, a short two-note chime plays from the card.
 // Levels stay far below the stock LED ceilings (blue peaks at 400 of 4096; the firmware's own cap is 1023).
 #pragma once
+#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -26,17 +27,21 @@ static const ledc_channel_t BLUE = LEDC_CHANNEL_2;
 static const ledc_channel_t OTHERS[3] = {LEDC_CHANNEL_0, LEDC_CHANNEL_1, LEDC_CHANNEL_3};
 static const uint32_t DIM = 30, BRIGHT = 400;        // 12-bit duty
 static const uint32_t PERIOD_MS = 1900, STEP_MS = 20; // one breath (dim, bright, dim); 50 steps a second
-static bool active = false;
+static std::atomic<bool> active{false}, in_tick{false};
 static int spin = 0;
 static uint32_t phase = 0;
 static esp_timer_handle_t timer = nullptr;
 
 // esp_timer task: a triangle between DIM and BRIGHT. Only this timer writes the LEDs while the update runs.
 static void tick(void *) {
-  phase = (phase + STEP_MS) % PERIOD_MS;
-  const uint32_t half = PERIOD_MS / 2, p = phase < half ? phase : PERIOD_MS - phase;
-  ledc_set_duty(MODE, BLUE, DIM + (BRIGHT - DIM) * p / half);
-  ledc_update_duty(MODE, BLUE);
+  in_tick = true;                                    // set before reading active: stop_light() waits on it
+  if (active) {
+    phase = (phase + STEP_MS) % PERIOD_MS;
+    const uint32_t half = PERIOD_MS / 2, p = phase < half ? phase : PERIOD_MS - phase;
+    ledc_set_duty(MODE, BLUE, DIM + (BRIGHT - DIM) * p / half);
+    ledc_update_duty(MODE, BLUE);
+  }
+  in_tick = false;
 }
 
 inline void begin() {
@@ -53,13 +58,14 @@ inline void begin() {
   if (timer != nullptr) esp_timer_start_periodic(timer, STEP_MS * 1000);
 }
 
-// The update ended (failed, or done and about to reboot): blue off, the light driver gets the LEDs back. On a failure
-// the caller repaints the light (a light call) a few seconds later.
+// The update ended (failed, or done and about to reboot): the light driver gets the LEDs back and shows the light as
+// it was. esp_timer_stop() does not wait for a tick already running, so wait for it here (a few microseconds; the
+// bound only matters if the tick is preempted for long).
 inline void stop_light() {
   if (!active) return;
   active = false;
   if (timer != nullptr) esp_timer_stop(timer);
-  esphome::delay(3);                                 // a tick already running finishes before the last write
+  for (int k = 0; in_tick && k < 2500; k++) esphome::delayMicroseconds(4);
   ledc_set_duty(MODE, BLUE, 0); ledc_update_duty(MODE, BLUE);
   esphome::hatch_led::HatchLightOutput::hold(false);
 }
