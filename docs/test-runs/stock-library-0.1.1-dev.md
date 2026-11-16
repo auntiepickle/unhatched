@@ -14,7 +14,7 @@ audio), each to its expected length (within 0.2 %, against ffprobe). The 5 that 
 purpose: `Downloaded/noSound.wav` (empty) and the four AAC files named .mp3. `Restore_Sounds/A_Zen_Flight_20200211.mp3`
 is damaged on the reference card (ffmpeg reports the same); the decoder skips 18 frames (about 0.5 s) and plays on.
 
-**On the device (11-15):** the first update from rc.6 crashed it (#54, the light was dimly lit); with the light off it went on as 0.1.1-dev.2. dev.2 failed S4/S5 (#55: the light's dither timer slowed the MP3 decoder on core 0); 0.1.1-dev.3 (26875d7) fixes both and passes S1-S9, U1, U2. Driver: `scripts/release-test/stocktest.py`.
+**On the device (11-15):** the first update from rc.6 crashed it (#54, the light was dimly lit); with the light off it went on as 0.1.1-dev.2. dev.2 failed S4/S5 (#55: the light's dither timer slowed the MP3 decoder on core 0); 0.1.1-dev.3 (26875d7) fixes both and passes S1-S9 and U1-U6 (U3 waits for a release). Driver: `scripts/release-test/stocktest.py`.
 
 **Rules for the run:** by day only, never during a nap or the bedtime routine, nothing playing when flashing, volume
 at 0.05 for the tests unless someone is listening on purpose, the previous volume put back afterwards. Rollback:
@@ -37,3 +37,6 @@ at 0.05 for the tests unless someone is listening on purpose, the previous volum
 | U1 | Update from rc.6 (#54) | The first try (08:17, light on low) crashed rc.6 12 s in; it came back on rc.6 with Water. Second try: Sound Off and the SD player stopped, light off, OTA 0.1.1-dev.2, light put back as it was | **fail, then pass**: 08:17 crashed rc.6 12 s in (#54; back on rc.6 with Water, boot partition untouched). 16:57 with the light off: OK in 11 s |
 | U2 | Update with the light dimly lit (the fix) | 0.1.1-dev.2 over itself with the light on low (dithering): the light breathes, no crash, chime | **pass** (17:11): dev.2 to dev.3 with the light at 25 % teal (dithering), upload 11.5 s, no crash, chime |
 | U3 | Update over the release path | The same with the light on low, through the release manifest's `update` entity (http_request) | not run: needs a published release manifest; the hooks are the same code as U2. Run at release |
+| U4 | An update aborted midway, light dim (dev.3) | **pass** (17:26): client stopped 5 s into the upload; `Remote closed`, error flag set and cleared, no reboot, still dev.3, light state unchanged (that the LEDs came back is by code: `hold(false)` rewrites them; by eye still to confirm) |
+| U5 | dev.3 to 0.1.0-rc.7, light dim (dev.3's update code) | **pass** (17:27): 13.8 s, chime |
+| U6 | rc.7 to dev.3, light dim (rc.7's update code) | **pass** (17:28): 12.8 s, chime; the Hatch stays on dev.3 for the first night |
