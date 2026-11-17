@@ -20,7 +20,7 @@ are in [docs/release-notes-0.1.0.md](docs/release-notes-0.1.0.md).
 - **Streams ride out a slow link** (rc.4 to rc.6): Home Assistant sends streams as Opus (about a sixth of FLAC's
   data), the Hatch buffers about 6 s before a stream starts and pauses to refill instead of stuttering (logged), and
   the decoder runs on the second CPU core so the clock, buttons and light never wait for it.
-- **Update feedback** (rc.6, reworked in rc.7): while an update installs, the light breathes blue and the clock shows a spinner beside
+- **Update feedback** (rc.6, reworked in rc.8): while an update installs, the light breathes blue and the clock shows a spinner beside
   the percentage; after the update reboot a short chime plays in the daytime.
 - **Install from the browser** (`unhatched.factory.yaml`): a release image with no Wi-Fi password, API key or OTA
   password inside. CI builds it and attaches it to each GitHub release; the install page at
@@ -107,8 +107,7 @@ are in [docs/release-notes-0.1.0.md](docs/release-notes-0.1.0.md).
 - Playtime show voices: Chatterbox for the storyteller and the kid, Kokoro for phonics.
 
 ### Fixed
-- An update no longer crashes when the light is dimly lit (rc.7, #54): the update feedback's LEDC hardware fade raced the light's dither on the other core. The light driver now lets go of the LEDs while an update installs, and the breathing runs on its own timer.
-- Card audio and streams no longer slow down while the light is dimly lit (rc.7, #55): the light's 1 kHz dither now runs on the second core, away from the audio decoders.
+- An update no longer crashes when the light is dimly lit (rc.8, #54): the update feedback's LEDC hardware fade raced the light's dither on the other core. The light driver now lets go of the LEDs while an update installs, and the breathing runs on its own timer.
 - Selecting `Sound = Off` within a few seconds of picking another sound no longer leaves the new sound looping; a
   switch no longer fails with `Parent bus is busy` and a one-second gap (#43).
 - A `Card Ack` for an item that another `Card Play` or `STOP` replaced is no longer lost to the API's 100 ms state batch (#42).

@@ -92,6 +92,7 @@ LEDs and the accelerometer.
 Numbers refer to [docs/ISSUES.md](ISSUES.md).
 
 - Tested on a single unit (HBREST2) in one nursery. No second device, no long-term data beyond that unit.
+- When a stream starts, the clock, buttons and light can pause for a fraction of a second (up to about half a second in testing) while the Hatch fills its 6-second buffer; the sound is not affected (#56).
 - Testers on 0.1.0-rc.6: turn the light off before updating from it. An update from rc.6 can stop partway with the light dimly lit; it fails safe and rc.6 keeps running (#54, fixed in 0.1.0). Earlier builds had no update feedback and are not affected.
 - Needs the patched `speaker` component, so only ESPHome 2026.7.4 builds it (#5).
 - 44.1 kHz audio plays at half speed; 32 kHz and 48 kHz are correct. Prepare audio at 48 kHz with
