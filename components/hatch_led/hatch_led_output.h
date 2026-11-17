@@ -68,6 +68,9 @@ class HatchLightOutput final : public light::LightOutput, public Component {
       // level would be skipped: zero them through the outputs first, then write the real levels.
       output::FloatOutput *outs[4] = {self->red_, self->green_, self->blue_, self->white_};
       for (auto *o : outs) if (o != nullptr) o->set_level(0.0f);
+      // The update's last write left duty_start pending on blue; ESPHome skips a write until that latches at the end of
+      // the PWM period (about 51 us), so wait one period or the repaint's blue would be dropped.
+      delayMicroseconds(60);
       self->apply_();
     }
     if (got) self->busy_ = false;                      // never release a flag a running tick still owns
@@ -101,7 +104,7 @@ class HatchLightOutput final : public light::LightOutput, public Component {
   // far above flicker frequencies), which gives fractional steps and smooth dimming. It used to run the whole
   // main loop flat out (HighFrequencyLoopRequester); with an effect and animations that took a full core at
   // inherited priority 18-23 and starved audio decoding (docs/ISSUES.md #21). rc.7 moved it to a task on core 1
-  // (#55); that stalled the main loop for up to 3 s at stream starts (#56), so 0.1.0 keeps this timer (core 0).
+  // (#55); stream starts then stalled the main loop for up to 3 s (#56), so 0.1.0 keeps this timer (core 0).
   static void dither_tick_(void *arg) {
     auto *self = static_cast<HatchLightOutput *>(arg);
     if (self->busy_.exchange(true)) return;            // write_state is updating; the next tick catches up
