@@ -23,8 +23,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Upgrading
 - From 0.1.0 or later: nothing to do.
-- From a 0.1.0 release candidate up to rc.6 (testers): turn the light off before updating. With the light dimly lit,
-  rc.6's update feedback can crash the update; the Hatch then restarts on the old firmware, unharmed (#54).
+- From 0.1.0-rc.6 (testers): turn the light off before updating. With the light dimly lit, rc.6's update feedback
+  can crash the update; the Hatch then restarts on rc.6, unharmed (#54). Earlier builds had no update feedback.
 
 ## [0.1.0] - 2026-11-XX
 
