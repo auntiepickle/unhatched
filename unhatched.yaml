@@ -48,7 +48,7 @@ esphome:
   min_version: 2026.7.0          # tested only on 2026.7.4 (components/speaker is a patched copy of that release)
   project:
     name: auntiepickle.unhatched
-    version: "0.1.0-rc.7"
+    version: "0.1.0-rc.8"
   on_boot:
     - priority: -100
       then:
