@@ -17,6 +17,15 @@ All notable changes to this project are documented in this file. The format is b
 - `tests/host/run.sh`: the decoder built on a PC against the firmware's own MP3 and resampler sources, checked for
   pitch, length, offsets, seamless loops and clicks.
 
+### Changed
+- `hatch_rest` refuses a configuration without a `hatch_led` light, with a clear message: updates take over that
+  light's LEDs (#54). Configuration check only; the firmware is unchanged.
+
+### Upgrading
+- From 0.1.0 or later: nothing to do.
+- From a 0.1.0 release candidate up to rc.6 (testers): turn the light off before updating. With the light dimly lit,
+  rc.6's update feedback can crash the update; the Hatch then restarts on the old firmware, unharmed (#54).
+
 ## [0.1.0] - 2026-11-XX
 
 First public release. ESPHome 2026.7.4 (ESP-IDF) on a Hatch Rest 2nd gen (HBREST2). Everything below has been on
