@@ -10,7 +10,8 @@ plays (never 44.1 kHz, which this hardware plays at half speed):
                      the connection never starves. Home Assistant starts and stops the Hatch (see README).
   GET /status        JSON: librespot running, listeners, current track, last player event, control mode, and
                      lag_s: how far the furthest-behind listener trails librespot (its starting backlog plus what is
-                     queued for it), so a controller can let the Hatch finish a story's last seconds before stopping it.
+                     queued for it), so a controller can let the Hatch finish a story's last seconds before stopping it;
+                     session_dead_s: seconds since librespot's connection to Spotify closed (null when it is up).
   POST /event        from spotify_event.py (localhost only): drives the Hatch in direct mode.
 
 Who starts and stops the Hatch:
@@ -54,6 +55,10 @@ lag_base = {}                             # queue -> seconds of backlog it start
 ring = collections.deque()                # recent chunks for a new listener
 ring_bytes = 0
 status = {'librespot': False, 'since': None}
+proc = {'p': None}                        # the running librespot
+# librespot's connection to Spotify: when it has logged "Connection to server closed" and not re-authenticated since.
+session = {'dead_since': None}
+last_listener_change = 0.0
 
 def event_hook():
     """librespot runs --onevent directly, so the hook must be executable: keep an executable copy in the state dir
@@ -138,7 +143,9 @@ def pump():
     os.makedirs(os.path.join(STATE, 'system'), exist_ok=True)
     while True:
         log('starting librespot as', repr(NAME))
-        p = subprocess.Popen(librespot_cmd(), stdout=subprocess.PIPE, bufsize=0)
+        p = subprocess.Popen(librespot_cmd(), stdout=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=0)
+        session['dead_since'] = None; proc['p'] = p
+        threading.Thread(target=watch_log, args=(p,), daemon=True).start()
         fd = p.stdout.fileno(); os.set_blocking(fd, False)
         # Pipe slack: with the volume undone here the pipe stays at its default ~0.2 s, so a slider move and the
         # matching gain change line up; without it, ~6 s of slack for librespot.
@@ -166,6 +173,34 @@ def pump():
             if muted(): out = bytes(len(out))
             broadcast(out); sent += due
         status.update(librespot=False); log('librespot exited with', p.returncode, '- restarting in 3 s'); time.sleep(3)
+
+def watch_log(p):
+    """Pass librespot's log through, and notice when its connection to Spotify closes. librespot 0.8.0 doesn't
+    reconnect then: the session stays dead until a request finds out (the next play, the next track's preload, or its
+    own check minutes to hours later), and a request that finds out fails and stops playback, so a story is skipped or
+    cut short (11-08, 11-17; upstream librespot PRs #1690, #1692, #1716, unreleased). It closed about once a day."""
+    for raw in iter(p.stderr.readline, b''):
+        line = raw.decode('utf-8', 'replace')
+        sys.stderr.write(line); sys.stderr.flush()
+        if 'Connection to server closed' in line:
+            if session['dead_since'] is None: session['dead_since'] = time.time()
+        elif 'Authenticated as' in line:
+            session['dead_since'] = None
+
+def heal():
+    """Restart librespot when its connection closed while nothing plays, so the next play gets a live session instead
+    of the dead one. While a listener is connected it is left alone: a restart would stop what is playing."""
+    while True:
+        time.sleep(5)
+        t, p = session['dead_since'], proc['p']
+        if t is None or p is None or p.poll() is not None or time.time() - t < 5: continue
+        with lock: busy = bool(listeners)
+        pe = read_json('player.json') or {}
+        if busy or time.time() - last_listener_change < 20: continue
+        if pe.get('event') == 'playing' and time.time() - float(pe.get('ts', 0)) < 30: continue   # a play just started
+        log('librespot lost its Spotify connection %.0f s ago and nothing is playing: restarting it' % (time.time() - t))
+        session['dead_since'] = None
+        p.terminate()
 
 def encoder():
     return subprocess.Popen(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-f', 'f32le' if SYNC_VOLUME else 's16le', '-ar', str(RATE), '-ac', str(CH),
@@ -202,13 +237,16 @@ class H(BaseHTTPRequestHandler):
                 lags = [lag_base.get(q, 0.0) + q.qsize() * TICK for q in listeners]
             b = json.dumps({'librespot': status['librespot'], 'listeners': n, 'name': NAME, 'control': CONTROL,
                             'lag_s': round(max(lags), 1) if lags else 0.0,
+                            'session_dead_s': None if session['dead_since'] is None else round(time.time() - session['dead_since']),
                             'track': read_json('track.json'), 'player': read_json('player.json'),
                             'explicit_muted': BLOCK_EXPLICIT and _mute['explicit']}).encode()
             self.send_response(200); self.send_header('Content-Type', 'application/json'); self.send_header('Content-Length', str(len(b)))
             self.end_headers(); self.wfile.write(b); return
         if path != '/spotify.mp3': self.send_error(404); return
         q = queue.Queue(maxsize=int(LISTENER_SLACK_S / TICK))
+        global last_listener_change
         with lock: backlog = list(ring); listeners.add(q); lag_base[q] = sum(map(len, backlog)) / BPS
+        last_listener_change = time.time()
         ff = encoder(); log('listener', self.client_address[0], 'connected')
         def feed():
             try:
@@ -232,6 +270,7 @@ class H(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError, OSError): pass
         finally:
             with lock: listeners.discard(q); lag_base.pop(q, None)
+            last_listener_change = time.time()
             try: q.put_nowait(None)
             except queue.Full: pass
             ff.kill(); ff.wait(); log('listener', self.client_address[0], 'gone')
@@ -245,6 +284,7 @@ class H(BaseHTTPRequestHandler):
 
 if __name__ == '__main__':
     threading.Thread(target=pump, daemon=True).start()
+    threading.Thread(target=heal, daemon=True).start()
     log(f'stream on :{PORT}/spotify.mp3, status on :{PORT}/status, Hatch control: {CONTROL}')
     if CONTROL == 'direct':
         import hatch_direct

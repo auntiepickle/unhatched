@@ -28,6 +28,11 @@ Two ways to run it:
   hardware), 128 kbps MP3, which is light on a weak Wi-Fi link. A new listener gets the last 6 s first, so the
   Hatch starts with a full buffer. Gaps are filled with silence, so the connection never starves. `GET /status`
   reports the track and the player state.
+- **Dead sessions:** librespot 0.8.0 doesn't notice when its connection to Spotify closes (about once a day here)
+  until a request fails, and that request stops playback: the next play is skipped, or a story ends early when the
+  next track preloads. The bridge watches librespot's log, and when the connection has closed while nothing plays it
+  restarts librespot, so the next play starts on a live session. `GET /status` shows `session_dead_s` until then.
+  While something plays it is left alone; Home Assistant can resume a story that ends early (homeassistant/).
 - `spotify_event.py` is librespot's event hook. It records the current track for the bridge and posts every
   player event to a Home Assistant webhook.
 - **Kid-safe:** tracks Spotify marks explicit play as silence (`HATCH_BLOCK_EXPLICIT=1`, the default), and Home
