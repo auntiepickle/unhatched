@@ -13,7 +13,9 @@ plays (never 44.1 kHz, which this hardware plays at half speed):
                      queued for it), so a controller can let the Hatch finish a story's last seconds before stopping it;
                      session_dead_s: seconds since librespot's connection to Spotify closed (null otherwise);
                      session_up_s: seconds since librespot signed in (null while restarting or dead): wait for a few
-                     seconds of it before sending a play.
+                     seconds of it before sending a play; spirc_fault_s: seconds since librespot's Connect task last
+                     shut down unexpectedly (a request hit a dead session); position: the play position, from
+                     librespot's events (position_ms now, extrapolated while playing, frozen when playback ends).
   POST /event        from spotify_event.py (localhost only): drives the Hatch in direct mode.
 
 Who starts and stops the Hatch:
@@ -60,7 +62,10 @@ status = {'librespot': False, 'since': None}
 proc = {'p': None}                        # the running librespot
 # librespot's connection to Spotify: dead_since = when it logged a closed connection or an invalidated session and
 # hasn't signed in again since; up_since = when this librespot signed in (None until it has).
-session = {'dead_since': None, 'up_since': None}
+session = {'dead_since': None, 'up_since': None, 'spirc_fault': None}
+# The play position from librespot's events: state is the last of playing/paused/stopped/end_of_track/
+# session_disconnected/unavailable; position_ms was right at ts.
+position = {'state': None, 'track_id': None, 'position_ms': None, 'ts': None}
 last_listener_change = 0.0
 HEAL_GAP_S = 60                           # after a restart, wait this long before another; doubles while sign-ins keep dying
 heal_state = {'last': 0.0, 'gap': 0}
@@ -195,7 +200,10 @@ def watch_log(p):
             raw = r.readline()
             if not raw: return                                       # librespot exited
             line = raw.decode('utf-8', 'replace')
-            sys.stderr.write(line); sys.stderr.flush()
+            if 'Session strong=' not in line:                      # the debug filter's once-a-minute keep-alive line
+                sys.stderr.write(line); sys.stderr.flush()
+            if 'shut down unexpectedly' in line or 'unexpected shutdown' in line:
+                session['spirc_fault'] = time.time()
             if 'Connection to server closed' in line or 'Invalidating session' in line:
                 if session['dead_since'] is None: session['dead_since'] = time.time()
                 session['up_since'] = None
@@ -205,6 +213,29 @@ def watch_log(p):
             try: log('librespot log reader:', type(e).__name__, e)
             except Exception: pass
             time.sleep(1)
+
+def note_position(info):
+    """Follow the play position through librespot's events (POST /event)."""
+    ev = info.get('event')
+    try: ts = float(info.get('ts') or time.time())
+    except (TypeError, ValueError): ts = time.time()
+    try: ms = int(info['position_ms'])
+    except (KeyError, TypeError, ValueError): ms = None
+    if ev in ('playing', 'paused', 'seeked', 'position_correction') and ms is not None:
+        if ev in ('playing', 'paused'): position['state'] = ev
+        position.update(position_ms=ms, ts=ts, track_id=info.get('track_id') or position['track_id'])
+    elif ev in ('stopped', 'end_of_track', 'session_disconnected', 'unavailable') and position['position_ms'] is not None:
+        if position['state'] == 'playing':                         # freeze where it got to
+            position['position_ms'] += max(0, int((ts - position['ts']) * 1000))
+            position['ts'] = ts
+        position['state'] = ev
+
+def position_now():
+    if position['position_ms'] is None: return None
+    ms = position['position_ms']
+    if position['state'] == 'playing': ms += max(0, int((time.time() - position['ts']) * 1000))
+    return {'state': position['state'], 'track_id': position['track_id'], 'position_ms': ms,
+            'event_age_s': round(time.time() - position['ts'], 1)}
 
 def playing():
     """librespot's last player event, from this process, is 'playing' (however old: a story can run an hour, and the
@@ -273,6 +304,8 @@ class H(BaseHTTPRequestHandler):
                             'lag_s': round(max(lags), 1) if lags else 0.0,
                             'session_dead_s': None if session['dead_since'] is None else round(time.time() - session['dead_since']),
                             'session_up_s': None if session['up_since'] is None else round(time.time() - session['up_since']),
+                            'spirc_fault_s': None if session['spirc_fault'] is None else round(time.time() - session['spirc_fault']),
+                            'position': position_now(),
                             'track': read_json('track.json'), 'player': read_json('player.json'),
                             'explicit_muted': BLOCK_EXPLICIT and _mute['explicit']}).encode()
             self.send_response(200); self.send_header('Content-Type', 'application/json'); self.send_header('Content-Length', str(len(b)))
@@ -310,10 +343,14 @@ class H(BaseHTTPRequestHandler):
             ff.kill(); ff.wait(); log('listener', self.client_address[0], 'gone')
     def do_POST(self):
         if self.path != '/event' or not self.client_address[0].startswith('127.'): self.send_error(404); return
-        try: ev = json.loads(self.rfile.read(min(int(self.headers.get('Content-Length', 0)), 65536))).get('event', '')
-        except (ValueError, AttributeError): ev = ''
+        try: info = json.loads(self.rfile.read(min(int(self.headers.get('Content-Length', 0)), 65536)))
+        except ValueError: info = {}
+        if not isinstance(info, dict): info = {}
+        ev = info.get('event', '')
         self.send_response(204); self.end_headers()
-        if direct and ev: direct.event(ev)
+        try: note_position(info)
+        except Exception as e: log('position:', type(e).__name__, e)
+        if direct and ev and ev not in ('seeked', 'position_correction'): direct.event(ev)
     def log_message(self, fmt, *a): pass
 
 if __name__ == '__main__':

@@ -5,8 +5,9 @@ import json, os, time, urllib.request
 STATE = os.environ.get('SPOTIFY_STATE', '/state')
 E = os.environ
 ev = E.get('PLAYER_EVENT', '')
-if ev in ('preloading', 'preload_next', 'loading', 'position_correction', 'sink', 'seeked'):
+if ev in ('preloading', 'preload_next', 'loading', 'sink'):
     raise SystemExit(0)
+# seeked and position_correction go to the bridge only (it tracks the play position); no files, no webhook.
 info = {'event': ev, 'ts': time.time()}
 for k in ('TRACK_ID', 'URI', 'NAME', 'ARTISTS', 'ALBUM', 'DURATION_MS', 'POSITION_MS', 'IS_EXPLICIT', 'VOLUME',
           'CLIENT_NAME', 'USER_NAME', 'ITEM_TYPE', 'SHOW_NAME'):
