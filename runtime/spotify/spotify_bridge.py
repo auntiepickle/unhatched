@@ -11,7 +11,9 @@ plays (never 44.1 kHz, which this hardware plays at half speed):
   GET /status        JSON: librespot running, listeners, current track, last player event, control mode, and
                      lag_s: how far the furthest-behind listener trails librespot (its starting backlog plus what is
                      queued for it), so a controller can let the Hatch finish a story's last seconds before stopping it;
-                     session_dead_s: seconds since librespot's connection to Spotify closed (null when it is up).
+                     session_dead_s: seconds since librespot's connection to Spotify closed (null otherwise);
+                     session_up_s: seconds since librespot signed in (null while restarting or dead): wait for a few
+                     seconds of it before sending a play.
   POST /event        from spotify_event.py (localhost only): drives the Hatch in direct mode.
 
 Who starts and stops the Hatch:
@@ -25,7 +27,7 @@ software volume, so the slider is applied once, on the Hatch, with no loss of re
 
 Kid-safe: with HATCH_BLOCK_EXPLICIT=1 (default) a track Spotify marks explicit plays as silence.
 librespot keeps its own encrypted audio cache (SPOTIFY_CACHE_LIMIT); this bridge never writes audio to disk."""
-import array, collections, json, os, queue, subprocess, sys, threading, time
+import array, collections, io, json, os, queue, subprocess, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 E = os.environ.get
@@ -56,9 +58,12 @@ ring = collections.deque()                # recent chunks for a new listener
 ring_bytes = 0
 status = {'librespot': False, 'since': None}
 proc = {'p': None}                        # the running librespot
-# librespot's connection to Spotify: when it has logged "Connection to server closed" and not re-authenticated since.
-session = {'dead_since': None}
+# librespot's connection to Spotify: dead_since = when it logged a closed connection or an invalidated session and
+# hasn't signed in again since; up_since = when this librespot signed in (None until it has).
+session = {'dead_since': None, 'up_since': None}
 last_listener_change = 0.0
+HEAL_GAP_S = 60                           # after a restart, wait this long before another; doubles while sign-ins keep dying
+heal_state = {'last': 0.0, 'gap': 0}
 
 def event_hook():
     """librespot runs --onevent directly, so the hook must be executable: keep an executable copy in the state dir
@@ -122,13 +127,14 @@ def unvolume(out):
     return array.array('f', [x * g for x in a]).tobytes()
 
 def broadcast(chunk):
-    global ring_bytes
+    global ring_bytes, last_listener_change
     with lock:
         ring.append(chunk); ring_bytes += len(chunk)
         while ring_bytes > BACKLOG_S * BPS: ring_bytes -= len(ring.popleft())
         for q in list(listeners):
             try: q.put_nowait(chunk)
-            except queue.Full: listeners.discard(q); lag_base.pop(q, None); end_listener(q)   # LISTENER_SLACK_S behind: gone
+            except queue.Full:                                       # LISTENER_SLACK_S behind: gone
+                listeners.discard(q); lag_base.pop(q, None); end_listener(q); last_listener_change = time.time()
 
 def end_listener(q):
     """Tell a listener's feeder to finish, without ever blocking: this runs under `lock`, and a blocking put on a
@@ -143,8 +149,12 @@ def pump():
     os.makedirs(os.path.join(STATE, 'system'), exist_ok=True)
     while True:
         log('starting librespot as', repr(NAME))
-        p = subprocess.Popen(librespot_cmd(), stdout=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=0)
-        session['dead_since'] = None; proc['p'] = p
+        env = dict(os.environ)
+        # librespot's default filter plus the session's debug lines: a keep-alive timeout ends the session with only
+        # "Shutdown: Invalidating session" at debug level.
+        env.setdefault('RUST_LOG', 'libmdns=info,librespot=info,librespot_core::session=debug')
+        p = subprocess.Popen(librespot_cmd(), stdout=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=0, env=env)
+        session.update(dead_since=None, up_since=None); proc['p'] = p
         threading.Thread(target=watch_log, args=(p,), daemon=True).start()
         fd = p.stdout.fileno(); os.set_blocking(fd, False)
         # Pipe slack: with the volume undone here the pipe stays at its default ~0.2 s, so a slider move and the
@@ -179,28 +189,51 @@ def watch_log(p):
     reconnect then: the session stays dead until a request finds out (the next play, the next track's preload, or its
     own check minutes to hours later), and a request that finds out fails and stops playback, so a story is skipped or
     cut short (11-08, 11-17; upstream librespot PRs #1690, #1692, #1716, unreleased). It closed about once a day."""
-    for raw in iter(p.stderr.readline, b''):
-        line = raw.decode('utf-8', 'replace')
-        sys.stderr.write(line); sys.stderr.flush()
-        if 'Connection to server closed' in line:
-            if session['dead_since'] is None: session['dead_since'] = time.time()
-        elif 'Authenticated as' in line:
-            session['dead_since'] = None
+    r = io.BufferedReader(p.stderr)
+    while True:
+        try:
+            raw = r.readline()
+            if not raw: return                                       # librespot exited
+            line = raw.decode('utf-8', 'replace')
+            sys.stderr.write(line); sys.stderr.flush()
+            if 'Connection to server closed' in line or 'Invalidating session' in line:
+                if session['dead_since'] is None: session['dead_since'] = time.time()
+                session['up_since'] = None
+            elif 'Authenticated as' in line:
+                session.update(dead_since=None, up_since=time.time())
+        except Exception as e:                                       # keep reading, or librespot blocks on its log
+            try: log('librespot log reader:', type(e).__name__, e)
+            except Exception: pass
+            time.sleep(1)
+
+def playing():
+    """librespot's last player event, from this process, is 'playing' (however old: a story can run an hour, and the
+    Hatch's stream can drop and come back while it does)."""
+    pe = read_json('player.json')
+    if not isinstance(pe, dict) or pe.get('event') != 'playing': return False
+    try: return float(pe.get('ts', 0)) >= (status['since'] or 0)
+    except (TypeError, ValueError): return False
 
 def heal():
     """Restart librespot when its connection closed while nothing plays, so the next play gets a live session instead
-    of the dead one. While a listener is connected it is left alone: a restart would stop what is playing."""
+    of the dead one. While anything plays it is left alone: a restart would stop it."""
     while True:
         time.sleep(5)
-        t, p = session['dead_since'], proc['p']
-        if t is None or p is None or p.poll() is not None or time.time() - t < 5: continue
-        with lock: busy = bool(listeners)
-        pe = read_json('player.json') or {}
-        if busy or time.time() - last_listener_change < 20: continue
-        if pe.get('event') == 'playing' and time.time() - float(pe.get('ts', 0)) < 30: continue   # a play just started
-        log('librespot lost its Spotify connection %.0f s ago and nothing is playing: restarting it' % (time.time() - t))
-        session['dead_since'] = None
-        p.terminate()
+        try:
+            now = time.time()
+            up = session['up_since']
+            if up is not None and now - up > 600: heal_state['gap'] = 0                   # sign-ins hold again
+            t, p = session['dead_since'], proc['p']
+            if t is None or p is None or p.poll() is not None or now - t < 5: continue
+            with lock: busy = bool(listeners)
+            if busy or now - last_listener_change < 20 or playing(): continue
+            if now - heal_state['last'] < heal_state['gap']: continue
+            log('librespot lost its Spotify connection %.0f s ago and nothing is playing: restarting it' % (now - t))
+            heal_state['last'] = now; heal_state['gap'] = min(heal_state['gap'] * 2, 3600) or HEAL_GAP_S
+            session.update(dead_since=None, up_since=None)
+            p.terminate()
+        except Exception as e:
+            log('heal:', type(e).__name__, e)
 
 def encoder():
     return subprocess.Popen(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-f', 'f32le' if SYNC_VOLUME else 's16le', '-ar', str(RATE), '-ac', str(CH),
@@ -230,6 +263,7 @@ class H(BaseHTTPRequestHandler):
         if self.path.split('?')[0] != '/spotify.mp3': self.send_error(404); return
         self.send_response(200); self.send_header('Content-Type', 'audio/mpeg'); self.send_header('Cache-Control', 'no-cache'); self.end_headers()
     def do_GET(self):
+        global last_listener_change
         path = self.path.split('?')[0]
         if path == '/status':
             with lock:
@@ -238,13 +272,13 @@ class H(BaseHTTPRequestHandler):
             b = json.dumps({'librespot': status['librespot'], 'listeners': n, 'name': NAME, 'control': CONTROL,
                             'lag_s': round(max(lags), 1) if lags else 0.0,
                             'session_dead_s': None if session['dead_since'] is None else round(time.time() - session['dead_since']),
+                            'session_up_s': None if session['up_since'] is None else round(time.time() - session['up_since']),
                             'track': read_json('track.json'), 'player': read_json('player.json'),
                             'explicit_muted': BLOCK_EXPLICIT and _mute['explicit']}).encode()
             self.send_response(200); self.send_header('Content-Type', 'application/json'); self.send_header('Content-Length', str(len(b)))
             self.end_headers(); self.wfile.write(b); return
         if path != '/spotify.mp3': self.send_error(404); return
         q = queue.Queue(maxsize=int(LISTENER_SLACK_S / TICK))
-        global last_listener_change
         with lock: backlog = list(ring); listeners.add(q); lag_base[q] = sum(map(len, backlog)) / BPS
         last_listener_change = time.time()
         ff = encoder(); log('listener', self.client_address[0], 'connected')
