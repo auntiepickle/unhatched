@@ -33,7 +33,10 @@ Two ways to run it:
   next track preloads. The bridge watches librespot's log, and when the connection has closed while nothing plays it
   restarts librespot (at most once a minute, backing off), so the next play starts on a live session. `GET /status`
   shows `session_dead_s` until then, and `session_up_s` once librespot has signed in again.
-  While something plays it is left alone; Home Assistant can resume a story that ends early (homeassistant/).
+  While something plays it is left alone. `GET /status` also reports `spirc_fault_s` (seconds since librespot's
+  Connect task last shut down unexpectedly) and `position` (the play position from librespot's events), so a
+  controller can tell a fault from a parent moving playback elsewhere and resume a story where it stopped (the
+  household's Home Assistant automation does; it is not in this repository's export yet).
 - `spotify_event.py` is librespot's event hook. It records the current track for the bridge and posts every
   player event to a Home Assistant webhook.
 - **Kid-safe:** tracks Spotify marks explicit play as silence (`HATCH_BLOCK_EXPLICIT=1`, the default), and Home
