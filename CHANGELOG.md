@@ -122,6 +122,9 @@ are in [docs/release-notes-0.1.0.md](docs/release-notes-0.1.0.md).
   `spirc_fault_s` and the play `position`, so a controller can retry a start or resume a story after such a fault.
 - Spotify event hook: a failed webhook printed its error into librespot's stdout, which is the audio pipe, and the
   rest of the stream played as noise; the hook now writes nothing there (#58).
+- Playtime show: started while a loop sound (Water) was playing, it quit a few seconds in, taking the loop that was on
+  before for a sound someone chose; and its first item now starts within about 2 s (it waited 1.6 s for the light
+  effect, which now follows while the item plays). Release test P1.
 - Story lists: a podcast episode in a "Hatch…" Spotify playlist keeps its kind (`:episode`), so it is no longer
   asked for as a track that doesn't exist (#59).
 - OOM abort after Card Sync (rc16), "Parent bus is busy" on card start (rc17), task watchdog from UART
