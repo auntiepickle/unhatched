@@ -84,9 +84,10 @@ class Show:
         try: self.card_index = {l.split('\t')[0] for l in open(local('card/index.txt')) if l.strip()}
         except FileNotFoundError: self.card_index = set()
         self.card_ok = False                                # set per round from the device's Card Sync Status
-        # 2026-11-19 (release test P1): when the Sound select last changed value. Only a change after an item was sent
-        # means someone chose a card sound; a loop that was on before (Water, the daytime default) is not a choice
-        # (the device's own Sound = Off for the item arrives a moment after the play, too late for the first check).
+        # 2026-11-19 (release test P1): when the Sound select last changed value. Only a change after the show started
+        # (run()) means someone chose a card sound, whether during an item, between items or while paused; a loop that was
+        # on before (Water, the daytime default) is not a choice (the device's own Sound = Off for the first item arrives
+        # a moment after the play, too late for the first check, and the old test took the leftover Water as a choice).
         self.sound_changed, self._fx_gen = 0.0, 0
         self.history, self._prev_elapsed = (open(HIST).read().split() if os.path.exists(HIST) else []), 0.0                                   # songs heard, for "previous track"
         idx = load_json('learn/index.json', [])
@@ -139,6 +140,7 @@ class Show:
         themed = next((v for k, v in SONG_THEMED.items() if k in p), [])
         self.c.select_command(self.E['Display'].key, random.choice(themed or SONG_DISPLAYS))   # a song's own display whenever it has one
     def look_speech(self, text=None):
+        self._fx_gen += 1; self._pending_fx = None    # a song's delayed effect must not land on top of this
         self.c.number_command(self.E['Reactive Smoothing'].key, 10)
         self.c.light_command(self.E['Light'].key, state=True, effect='Audio Reactive')
         if text: self.c.text_command(self.E['Display Text'].key, text); self.c.select_command(self.E['Display'].key, 'Text')
@@ -299,7 +301,7 @@ class Show:
                 log('stuck past its length; stopping it and moving on')
                 stop_it()
                 await asyncio.sleep(0.8); return 'skip'
-            if self.state('Sound') not in (None, 'Off') and self.sound_changed > t0: log('card sound chosen'); return 'stop'
+            if self.state('Sound') not in (None, 'Off') and self.sound_changed > getattr(self, '_run_t0', t0): log('card sound chosen'); return 'stop'
         if 'Face' in self.E and getattr(self, '_face', 'Talk') != 'Talk': self.c.select_command(self.E['Face'].key, 'Talk'); self._face = 'Talk'
         if time.time() - t0 < dur(p) - offset - 2.5: log('ended early: stopped from outside'); return 'stop'
         await asyncio.sleep(0.3); return 'done'
@@ -349,10 +351,12 @@ class Show:
                     if await say(c[i % len(c)]) == 'stop': return
                 await celebrate('scenes/dressed_done.flac')
         finally:
+            self._fx_gen += 1                         # a song's delayed effect must not land after this
             self.c.select_command(self.E['Display'].key, 'Clock'); self.c.light_command(self.E['Light'].key, effect='None')
             await asyncio.sleep(0.5)
 
     async def run(self):
+        self._run_t0 = time.time()           # a Sound choice after this ends the show (see sound_changed); re-taken on a reconnect
         # What to put back when the show ends: taken once, at the first start. After a reconnect (a reboot mid-show)
         # the device shows the show's own animation, so a fresh snapshot would restore that instead (#51, 11-02).
         if not hasattr(self, '_saved'):
@@ -424,6 +428,7 @@ class Show:
             if saved['Display']: self.c.select_command(self.E['Display'].key, saved['Display'])
             if saved['Reactive Smoothing'] is not None: self.c.number_command(self.E['Reactive Smoothing'].key, saved['Reactive Smoothing'])
             # Always end with no effect: a Beat/Audio Reactive left running would flash with the night sound.
+            self._fx_gen += 1                         # and no song's delayed effect after it
             self.c.light_command(self.E['Light'].key, effect='None')
             try: os.remove(NOW)                   # nothing of the show is current any more (/status reports null)
             except OSError: pass
