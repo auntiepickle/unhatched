@@ -1,11 +1,31 @@
 # Maintainer notes
 
-Short orientation for whoever picks this project up (updated 2026-11-02; this file and the design review stay out
+Short orientation for whoever picks this project up (updated 2026-11-19; this file and the design review stay out
 of the published snapshot, see section C). User-facing documentation is in [README.md](README.md)
 and [docs/](docs/); the history is in [docs/journal.md](docs/journal.md); open work is in
 [docs/ISSUES.md](docs/ISSUES.md).
 
-## Update 2026-11-14 (read this first; the 11-04 section below is the detail)
+## Update 2026-11-19 (read this first)
+
+- **0.1.0 ships as rc.8, not rc.6.** rc.8 = rc.6 plus the #54 fix (an update from rc.6 with the light dimly lit
+  could crash: the driver now lets go of the LEDs during an update; `hold()` in `components/hatch_led/`). rc.7 (#55's
+  dither task) was dropped: it made stream-start stalls of the main loop up to 3 s (#56). Record:
+  [docs/test-runs/0.1.0-rc.8.md](docs/test-runs/0.1.0-rc.8.md): T1-T7 pass (T6 at 24 h: start stalls at most
+  389 ms), soak N1 and N2 pass (a bedtime direct stream with the light dim, stall under 200 ms), B1 (the Spotify
+  bridge image) pass. On the device since 11-17 10:45:47 (`builds/hatch-rest-0.1.0-rc.8-2494d5e.ota.bin`).
+- **Spotify bridge fixes in 0.1.0** (audited, live on the server since 11-18 08:13): #57 (librespot's dead session
+  skipped or cut stories: idle restart, `/status` fields), #58 (the event hook could print into the audio pipe),
+  #59 (a podcast episode in a playlist). Home Assistant's side (retry a start, resume after a fault, episodes from
+  their show, a wrong-item guard) is in the household's HA only, not in the export. Small audit findings: #61 (0.1.1).
+- **Known issues added:** #56 (stream starts pause the clock up to about half a second), #57 (a mid-story fault
+  needs an HA resume), #60 (a short network drop ends a story; HA recovery planned, firmware retry in 0.1.1).
+- **Left before publishing:** BI10 (the maintainer writes how to open the case; blocker); P1 rerun on the show
+  (first item within 3 s; last measured on a poor link); R6/R7 by eye (dim light, update breathing; not blockers);
+  X5 sign-off. X1-X3 rerun on rc8 11-19: pass (one personal name removed from the rc.8 record). Then the release
+  procedure in [docs/development.md](docs/development.md): date, version 0.1.0, snapshot, tag, publish.
+- **0.1.1:** the stock library (`stock-library`, with #56's rework of #55), #60's stream retry, #61.
+
+## Update 2026-11-14 (the 11-04 section below is the detail)
 
 - **K1 on rc.6: pass on stability (recommended).** Uptime 1,012,031 s at 11-14 10:48: no reboot since rc.6 went on
   (11.7 days). Monitor data for 8 nights (11-02 to 11-06, 11-08 to 11-10): no reboots, no main-loop stalls, no
