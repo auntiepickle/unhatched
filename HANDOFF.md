@@ -19,10 +19,12 @@ and [docs/](docs/); the history is in [docs/journal.md](docs/journal.md); open w
   their show, a wrong-item guard) is in the household's HA only, not in the export. Small audit findings: #61 (0.1.1).
 - **Known issues added:** #56 (stream starts pause the clock up to about half a second), #57 (a mid-story fault
   needs an HA resume), #60 (a short network drop ends a story; HA recovery planned, firmware retry in 0.1.1).
-- **Left before publishing:** BI10 (the maintainer writes how to open the case; blocker); P1 rerun on the show
-  (first item within 3 s; last measured on a poor link); R6/R7 by eye (dim light, update breathing; not blockers);
-  X5 sign-off. X1-X3 rerun on rc8 11-19: pass (one personal name removed from the rc.8 record). Then the release
-  procedure in [docs/development.md](docs/development.md): date, version 0.1.0, snapshot, tag, publish.
+- **Left before publishing:** BI10 (the maintainer writes how to open the case; blocker) and X5 sign-off. P1 passes
+  after a show fix (11-19, deployed on the server; first item 1.8-2.3 s from Water). By eye and ear, not blockers: R6/R7
+  (dim light, update breathing), hold-to-pause then a sound, the light with Room Theme on, #33 at a song's start.
+  X1-X3 rerun 11-19: pass. Branch `release-0.1.0` = master + the version string (0.1.0, compiles) + P1 and #60 notes:
+  at the go, set the CHANGELOG date, fast-forward master to it, then the release procedure in
+  [docs/development.md](docs/development.md) (snapshot, tag, publish).
 - **0.1.1:** the stock library (`stock-library`, with #56's rework of #55), #60's stream retry, #61.
 
 ## Update 2026-11-14 (the 11-04 section below is the detail)
