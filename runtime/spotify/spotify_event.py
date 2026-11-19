@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
 """librespot --onevent hook: record the player state for the bridge and tell Home Assistant.
 librespot runs this once per event with PLAYER_EVENT and event details in the environment."""
-import json, os, time, urllib.request
+import json, os, sys, time, urllib.request
+# librespot passes its own stdout to this hook, and with the pipe backend that is the audio: anything printed there
+# would land in the PCM stream and misalign it (noise). Send stdout to stderr (librespot's log) before anything else.
+os.dup2(2, 1); sys.stdout = sys.stderr
 STATE = os.environ.get('SPOTIFY_STATE', '/state')
 E = os.environ
 ev = E.get('PLAYER_EVENT', '')
-if ev in ('preloading', 'preload_next', 'loading', 'position_correction', 'sink', 'seeked'):
+if ev in ('preloading', 'preload_next', 'loading', 'sink'):
     raise SystemExit(0)
+# seeked and position_correction go to the bridge only (it tracks the play position); no files, no webhook.
 info = {'event': ev, 'ts': time.time()}
 for k in ('TRACK_ID', 'URI', 'NAME', 'ARTISTS', 'ALBUM', 'DURATION_MS', 'POSITION_MS', 'IS_EXPLICIT', 'VOLUME',
           'CLIENT_NAME', 'USER_NAME', 'ITEM_TYPE', 'SHOW_NAME'):
