@@ -29,7 +29,7 @@ software volume, so the slider is applied once, on the Hatch, with no loss of re
 
 Kid-safe: with HATCH_BLOCK_EXPLICIT=1 (default) a track Spotify marks explicit plays as silence.
 librespot keeps its own encrypted audio cache (SPOTIFY_CACHE_LIMIT); this bridge never writes audio to disk."""
-import array, collections, io, json, os, queue, subprocess, sys, threading, time
+import array, collections, io, json, math, os, queue, re, subprocess, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 E = os.environ.get
@@ -66,6 +66,10 @@ session = {'dead_since': None, 'up_since': None, 'spirc_fault': None}
 # The play position from librespot's events: state is the last of playing/paused/stopped/end_of_track/
 # session_disconnected/unavailable; position_ms was right at ts.
 position = {'state': None, 'track_id': None, 'position_ms': None, 'ts': None}
+pos_lock = threading.Lock()               # /event writes position from one thread, /status reads it from another
+# After a closed connection or an invalidated session, give librespot this long to sign in again by itself before the
+# heal restarts it: a parent on another account picking the device logs "Invalidating session" before its sign-in (#61).
+HEAL_WAIT_S = 30
 last_listener_change = 0.0
 HEAL_GAP_S = 60                           # after a restart, wait this long before another; doubles while sign-ins keep dying
 heal_state = {'last': 0.0, 'gap': 0}
@@ -187,7 +191,25 @@ def pump():
             if take < due: out += bytes(due - take)               # paused / buffering: silence
             if muted(): out = bytes(len(out))
             broadcast(out); sent += due
-        status.update(librespot=False); log('librespot exited with', p.returncode, '- restarting in 3 s'); time.sleep(3)
+        status.update(librespot=False); log('librespot exited with', p.returncode, '- restarting in 3 s')
+        note_position({'event': 'librespot_exited', 'ts': time.time()})   # its playback ended with it (#61)
+        time.sleep(3)
+
+LOG_LINE = re.compile(r'\[\S+\s+[A-Z]+\s+([\w:]+)\]\s?(.*)')
+def classify(line):
+    """What a librespot log line says about its session: 'dead', 'up', 'spirc_fault', 'keepalive' or None. Only the
+    message part of a line from the module that logs it counts, so a track named "Authenticated as..." in a Loading
+    line can't fake a sign-in (#61)."""
+    m = LOG_LINE.match(line)
+    if not m: return None
+    mod, msg = m.group(1), m.group(2)
+    if mod == 'librespot_core::session':
+        if msg.startswith('Session strong='): return 'keepalive'
+        if msg.startswith('Connection to server closed') or 'Invalidating session' in msg: return 'dead'
+        if msg.startswith('Authenticated as'): return 'up'
+    if (mod == 'librespot' or mod.startswith('librespot_connect')) and ('shut down unexpectedly' in msg or 'unexpected shutdown' in msg):
+        return 'spirc_fault'
+    return None
 
 def watch_log(p):
     """Pass librespot's log through, and notice when its connection to Spotify closes. librespot 0.8.0 doesn't
@@ -200,14 +222,15 @@ def watch_log(p):
             raw = r.readline()
             if not raw: return                                       # librespot exited
             line = raw.decode('utf-8', 'replace')
-            if 'Session strong=' not in line:                      # the debug filter's once-a-minute keep-alive line
+            kind = classify(line)
+            if kind != 'keepalive':                                # the debug filter's once-a-minute keep-alive line
                 sys.stderr.write(line); sys.stderr.flush()
-            if 'shut down unexpectedly' in line or 'unexpected shutdown' in line:
+            if kind == 'spirc_fault':
                 session['spirc_fault'] = time.time()
-            if 'Connection to server closed' in line or 'Invalidating session' in line:
+            elif kind == 'dead':
                 if session['dead_since'] is None: session['dead_since'] = time.time()
                 session['up_since'] = None
-            elif 'Authenticated as' in line:
+            elif kind == 'up':
                 session.update(dead_since=None, up_since=time.time())
         except Exception as e:                                       # keep reading, or librespot blocks on its log
             try: log('librespot log reader:', type(e).__name__, e)
@@ -219,23 +242,27 @@ def note_position(info):
     ev = info.get('event')
     try: ts = float(info.get('ts') or time.time())
     except (TypeError, ValueError): ts = time.time()
+    if not math.isfinite(ts): ts = time.time()                    # JSON allows NaN/Infinity; /status must not break (#61)
     try: ms = int(info['position_ms'])
-    except (KeyError, TypeError, ValueError): ms = None
-    if ev in ('playing', 'paused', 'seeked', 'position_correction') and ms is not None:
-        if ev in ('playing', 'paused'): position['state'] = ev
-        position.update(position_ms=ms, ts=ts, track_id=info.get('track_id') or position['track_id'])
-    elif ev in ('stopped', 'end_of_track', 'session_disconnected', 'unavailable') and position['position_ms'] is not None:
-        if position['state'] == 'playing':                         # freeze where it got to
-            position['position_ms'] += max(0, int((ts - position['ts']) * 1000))
-            position['ts'] = ts
-        position['state'] = ev
+    except (KeyError, TypeError, ValueError, OverflowError): ms = None
+    with pos_lock:
+        if ev in ('playing', 'paused', 'seeked', 'position_correction') and ms is not None:
+            if ev in ('playing', 'paused'): position['state'] = ev
+            position.update(position_ms=ms, ts=ts, track_id=info.get('track_id') or position['track_id'])
+        elif ev in ('stopped', 'end_of_track', 'session_disconnected', 'unavailable', 'librespot_exited') \
+                and position['position_ms'] is not None:
+            if position['state'] == 'playing':                     # freeze where it got to
+                position['position_ms'] += max(0, int((ts - position['ts']) * 1000))
+                position['ts'] = ts
+            position['state'] = ev
 
 def position_now():
-    if position['position_ms'] is None: return None
-    ms = position['position_ms']
-    if position['state'] == 'playing': ms += max(0, int((time.time() - position['ts']) * 1000))
-    return {'state': position['state'], 'track_id': position['track_id'], 'position_ms': ms,
-            'event_age_s': round(time.time() - position['ts'], 1)}
+    with pos_lock:
+        if position['position_ms'] is None: return None
+        ms, ts = position['position_ms'], position['ts']
+        if position['state'] == 'playing': ms += max(0, int((time.time() - ts) * 1000))
+        return {'state': position['state'], 'track_id': position['track_id'], 'position_ms': ms,
+                'event_age_s': round(time.time() - ts, 1)}
 
 def playing():
     """librespot's last player event, from this process, is 'playing' (however old: a story can run an hour, and the
@@ -255,7 +282,7 @@ def heal():
             up = session['up_since']
             if up is not None and now - up > 600: heal_state['gap'] = 0                   # sign-ins hold again
             t, p = session['dead_since'], proc['p']
-            if t is None or p is None or p.poll() is not None or now - t < 5: continue
+            if t is None or p is None or p.poll() is not None or now - t < HEAL_WAIT_S: continue
             with lock: busy = bool(listeners)
             if busy or now - last_listener_change < 20 or playing(): continue
             if now - heal_state['last'] < heal_state['gap']: continue

@@ -31,7 +31,8 @@ Two ways to run it:
 - **Dead sessions:** librespot 0.8.0 doesn't notice when its connection to Spotify closes (about once a day here)
   until a request fails, and that request stops playback: the next play is skipped, or a story ends early when the
   next track preloads. The bridge watches librespot's log, and when the connection has closed while nothing plays it
-  restarts librespot (at most once a minute, backing off), so the next play starts on a live session. `GET /status`
+  restarts librespot (after 30 s, so a sign-in in progress can finish; at most once a minute, backing off), so the next
+  play starts on a live session. `GET /status`
   shows `session_dead_s` until then, and `session_up_s` once librespot has signed in again.
   While something plays it is left alone. `GET /status` also reports `spirc_fault_s` (seconds since librespot's
   Connect task last shut down unexpectedly) and `position` (the play position from librespot's events), so a
@@ -40,6 +41,7 @@ Two ways to run it:
   the event hook's timestamps, so it can run a little ahead: resume a few seconds earlier than it says. The bridge
   sets `RUST_LOG` to librespot's default plus `librespot_core::session=debug`, because a keep-alive timeout is only
   logged at debug level; don't override `RUST_LOG` unless you keep that.
+- Tests: `python3 -m unittest runtime/spotify/test_spotify_bridge.py` (log-line handling, the play position, the hook).
 - `spotify_event.py` is librespot's event hook. It records the current track for the bridge and posts every
   player event to a Home Assistant webhook.
 - **Kid-safe:** tracks Spotify marks explicit play as silence (`HATCH_BLOCK_EXPLICIT=1`, the default), and Home
