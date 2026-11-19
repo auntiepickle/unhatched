@@ -36,7 +36,10 @@ Two ways to run it:
   While something plays it is left alone. `GET /status` also reports `spirc_fault_s` (seconds since librespot's
   Connect task last shut down unexpectedly) and `position` (the play position from librespot's events), so a
   controller can tell a fault from a parent moving playback elsewhere and resume a story where it stopped (the
-  household's Home Assistant automation does; it is not in this repository's export yet).
+  household's Home Assistant automation does; it is not in this repository's export yet). `position` comes from
+  the event hook's timestamps, so it can run a little ahead: resume a few seconds earlier than it says. The bridge
+  sets `RUST_LOG` to librespot's default plus `librespot_core::session=debug`, because a keep-alive timeout is only
+  logged at debug level; don't override `RUST_LOG` unless you keep that.
 - `spotify_event.py` is librespot's event hook. It records the current track for the bridge and posts every
   player event to a Home Assistant webhook.
 - **Kid-safe:** tracks Spotify marks explicit play as silence (`HATCH_BLOCK_EXPLICIT=1`, the default), and Home
@@ -88,6 +91,9 @@ A webhook automation (id from `secrets.env`, `local_only: true`) receives `{"eve
 - **`track_changed`:** update the now-playing text ("Spotify: name, artists"); if `explicit_blocked`, notify.
 - **`paused`, `stopped`, `end_of_track`, `session_disconnected`:** wait 20 s (an automation in `restart` mode, so
   `playing` cancels it), then stop the Hatch's media player and bring back the remembered `Sound` loop.
+  librespot also sends `session_disconnected` when a request hits a dead session (#57); if the bridge's
+  `spirc_fault_s` is a few seconds old at that moment, it was a fault, not a parent moving playback elsewhere, and a
+  story can be resumed from `position` instead of stopped.
 - **Volume:** the Spotify app's slider sets the Hatch's own volume (Home Assistant maps `volume_changed`,
   0..65535, to the Hatch's media player volume). librespot sends float samples and the bridge undoes its software
   volume (`HATCH_SYNC_VOLUME=1`), so the slider acts once, on the Hatch, without losing resolution. The bridge adds

@@ -110,6 +110,10 @@ Numbers refer to [docs/ISSUES.md](ISSUES.md).
 - No sound-level calibration at the pillow has been done (#3). See the safety notes.
 - Spotify: a toot during a Spotify story does nothing (#40); direct mode without Home Assistant has only been
   tested against a simulated device (#41).
+- Spotify: a story can still end early when the receiver's connection to Spotify dies while it plays. The bridge
+  restarts the receiver when that happens between plays and reports it (`spirc_fault_s`, `position` in its
+  `/status`); the automation that resumes a story is in the maintainer's Home Assistant, not in this release (#57).
+- A short network drop ends a stream: a story stops and the sound loop comes back (#60).
 - `Custom` display animations generated with a local language model are hit and miss (#6).
 - The clock is 12-hour only, has a fixed brightness, and the time zone is set in the YAML.
 - After a power cut the loop sound, the light and `Clock Display` come back; a stream, story or song does not.
