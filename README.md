@@ -253,8 +253,14 @@ While any update installs, the light breathes blue and the clock shows a spinner
 - **After a Wi-Fi stall a stream reconnects** and keeps playing as far as the logs show; whether it is always
   audible afterwards is not yet confirmed. The Home Assistant story routines stop a stream that runs well past
   its length.
+- **A short network drop ends a stream:** if the Hatch drops off Wi-Fi for a moment, a story stops and the sound
+  loop comes back (#60).
+- **A stream start can pause the clock, buttons and light** for a fraction of a second (up to about half a second
+  in testing) while the Hatch fills its 6-second buffer; the sound is not affected (#56).
 - **Spotify:** a toot during a Spotify story does nothing, and direct mode (no Home Assistant) is untested on
-  the device.
+  the device. A story can still end early when the receiver's connection to Spotify dies while it plays; the
+  bridge restarts the receiver between plays and reports a fault in its `/status`, but resuming the story is up to
+  your automation ([runtime/spotify](runtime/spotify/README.md), #57).
 - **A `Card Ack` for an item that another `Card Play` or `STOP` replaced could be lost** to the API's 100 ms state
   batch (#42). The fix is in 0.1.0; the release test checks it (rows C1 and C2).
 - The clock is 12-hour only, has a fixed brightness, and the time zone is set in the YAML. The 7-segment
