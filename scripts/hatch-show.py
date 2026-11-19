@@ -84,11 +84,17 @@ class Show:
         try: self.card_index = {l.split('\t')[0] for l in open(local('card/index.txt')) if l.strip()}
         except FileNotFoundError: self.card_index = set()
         self.card_ok = False                                # set per round from the device's Card Sync Status
+        # 2026-11-19 (release test P1): when the Sound select last changed value. Only a change after an item was sent
+        # means someone chose a card sound; a loop that was on before (Water, the daytime default) is not a choice
+        # (the device's own Sound = Off for the item arrives a moment after the play, too late for the first check).
+        self.sound_changed, self._fx_gen = 0.0, 0
         self.history, self._prev_elapsed = (open(HIST).read().split() if os.path.exists(HIST) else []), 0.0                                   # songs heard, for "previous track"
         idx = load_json('learn/index.json', [])
         self.learn = {os.path.basename(str(i.get('file', ''))): i.get('display') for i in (idx if isinstance(idx, list) else idx.get('items', []))}
     def on_state(self, s):
         if s.key == self.E['Gesture'].key and getattr(s, 'event_type', ''): self.gestures.append(s.event_type); log('gesture:', s.event_type)
+        if 'Sound' in self.E and s.key == self.E['Sound'].key and getattr(self.st.get(s.key), 'state', None) != getattr(s, 'state', None):
+            self.sound_changed = time.time()
         self.st[s.key] = s
     def state(self, name): s = self.st.get(self.E[name].key); return getattr(s, 'state', None)
     def refresh_overrides(self):
@@ -157,7 +163,18 @@ class Show:
                 except Exception as e: log(f'conductor stop: {e}')
     async def _play(self, p, offset=0.0):
         if getattr(self, '_pending_fx', None):
-            await asyncio.sleep(1.6); self.c.light_command(self.E['Light'].key, effect=self._pending_fx); self._pending_fx = None
+            # The effect goes on after the colour's 1.5 s fade (the device rejects an effect combined with a transition),
+            # but the item no longer waits for it: it starts now and the effect lands 1.6 s in (release test P1, 11-19:
+            # the wait made the first item 3.3-4.1 s after Playtime on; the row asks for 3 s). A newer look or Playtime
+            # off in the meantime cancels it.
+            fx, self._pending_fx = self._pending_fx, None
+            self._fx_gen += 1; gen = self._fx_gen
+            async def effect_later():
+                await asyncio.sleep(1.6)
+                if gen != self._fx_gen or os.path.exists(STOP) or LOST.is_set(): return
+                try: self.c.light_command(self.E['Light'].key, effect=fx)
+                except Exception as e: log(f'effect: {e}')
+            self._fx_task = asyncio.ensure_future(effect_later())
         """Play p (from offset seconds) -> 'done' | 'skip' | 'stop'"""
         card = self.card_path(p)                      # the SD card copy if the card has the whole library, else stream
         if not card and offset > 0.5: log(f'{p}: not on the card, so it restarts from the beginning'); offset = 0.0
@@ -282,7 +299,7 @@ class Show:
                 log('stuck past its length; stopping it and moving on')
                 stop_it()
                 await asyncio.sleep(0.8); return 'skip'
-            if self.state('Sound') not in (None, 'Off'): log('card sound chosen'); return 'stop'
+            if self.state('Sound') not in (None, 'Off') and self.sound_changed > t0: log('card sound chosen'); return 'stop'
         if 'Face' in self.E and getattr(self, '_face', 'Talk') != 'Talk': self.c.select_command(self.E['Face'].key, 'Talk'); self._face = 'Talk'
         if time.time() - t0 < dur(p) - offset - 2.5: log('ended early: stopped from outside'); return 'stop'
         await asyncio.sleep(0.3); return 'done'
