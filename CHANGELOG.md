@@ -6,6 +6,14 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+- **Story Light** (#62): while a story plays (a stream such as a Spotify story, or a card file under
+  `Playtime/stories/`) and the light is on with no effect, the light swells gently with the voice: it rests below its
+  set level in the quiet and rises to it, never above, when someone speaks. Unlike `Audio Reactive` and `Beat` it
+  also runs at night (clock display off), because it only dims and moves slowly. It scales the LEDs only, so the
+  light's state in Home Assistant never changes; a light that is off stays off, and a real effect wins. New
+  entities: `Story Light` (switch, on by default) and `Story Light Depth` (number, 40 %).
+
 ## [0.1.0] - 2026-11-XX
 
 First public release. ESPHome 2026.7.4 (ESP-IDF) on a Hatch Rest 2nd gen (HBREST2). Everything below has been on

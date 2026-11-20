@@ -40,7 +40,8 @@ second unit. See [Known issues](#known-issues).
 - **Physical controls work on the device itself**: volume up/down, brightness up/down, nightlight button,
   touch ring. Each is also exposed to Home Assistant.
 - **Light effects that follow the sound**: `Audio Reactive` (level) and `Beat` (onsets), with depth and
-  smoothing controls; both hold still at night.
+  smoothing controls; both hold still at night. During a story the `Story Light` swells gently with the voice, at
+  night too.
 - **Display modes**: animations (Bunny, Dance, Equalizer, Fireworks, Waves, ...), a scrolling ticker, 4-character
   text, a talking face with expressions, custom frames; every change shows briefly as an overlay.
 - **Touch gestures**: tap, double tap, triple tap and hold on the ring, plus a toot on the connect button
@@ -93,6 +94,7 @@ Names as defined in [`unhatched.yaml`](unhatched.yaml). More detail and example 
 | Sound | `select` | Loops a track from the microSD card: Off, Water, White Noise, Ocean, Rain, Wind, Crickets, Heartbeat, Dryer, Birds, Brahms, Twinkle, Rock-a-bye. |
 | SD Sound Playing | `binary_sensor` | On while a card track is looping (the media player stays idle then). |
 | Clock Display | `switch` | Off blanks the clock. The state survives reboots. |
+| Story Light | `switch` | On (default): while a story plays (a stream, or a card file under `Playtime/stories/`) and the light is on with no effect, the light rests a little below its set level and rises to it with the voice; never brighter, never on by itself, also at night. The light's state in Home Assistant does not change. `Story Light Depth` sets how far it dips. |
 | Volume Up Button, Volume Down Button | `binary_sensor` | Physical buttons; also change the speaker volume on the device. |
 | Brightness Up Button, Brightness Down Button | `binary_sensor` | Physical buttons; also dim the light on the device. |
 | Nightlight Button | `binary_sensor` | Physical button; toggles a dim warm-white light on the device. |
@@ -102,7 +104,7 @@ Names as defined in [`unhatched.yaml`](unhatched.yaml). More detail and example 
 | Display | `select` | What the 4-digit display shows: `Clock`, animations, `Ticker`, `Text`, `Talk`, `Custom`. |
 | Display Text, Display Message, Display Art | `text` | Ticker/Text content, a message shown briefly, custom animation frames. |
 | Face | `select` | `Talk`, `Surprised`, `Happy`, `Wink`: the talking face's expression. |
-| Reactive Depth, Reactive Smoothing, Beat Sensitivity, Beat Decay, Ticker Speed | `number` | Effect and ticker tuning. |
+| Reactive Depth, Reactive Smoothing, Beat Sensitivity, Beat Decay, Story Light Depth, Ticker Speed | `number` | Effect, Story Light and ticker tuning. |
 | Card Sync, Card Sync Stop | `button` | Fill `/Playtime/` on the card from Home Assistant's `www/hatch/card/`; stop it. |
 | Card Sync Status | `text_sensor` | `idle`, progress, `done: N/N on card`, or `error ...`. |
 | Card Play | `text` | Write `path.wav[@seconds][#tag]` to play one library file once from the card; `STOP[#tag]` stops it. The optional tag comes back on `Card Ack`. |

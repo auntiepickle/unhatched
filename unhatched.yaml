@@ -303,6 +303,11 @@ globals:
     restore_value: no
     initial_value: "false"
   # Beat effect hits (count + time of the last one), read by the display animations.
+  # The Story Light below is scaling the LEDs (so it eases them back to the full level when the story ends).
+  - id: story_mod_on
+    type: bool
+    restore_value: no
+    initial_value: "false"
   - id: beat_hits
     type: uint32_t
     restore_value: no
@@ -412,6 +417,13 @@ switch:
   - platform: template
     id: clock_display
     name: Clock Display
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+  # Story Light: the light follows the voice while a story plays (see the 20 ms interval). On by default.
+  - platform: template
+    id: story_light
+    name: Story Light
+    icon: mdi:book-open-page-variant
     optimistic: true
     restore_mode: RESTORE_DEFAULT_ON
   # Exposed so both enables can be poked from HA during bring-up.
@@ -1053,6 +1065,44 @@ interval:
           if (!hatch_sd::player.playing && id(sd_sound).current_option() != "Off" && !id(sd_takeover).is_running()) {
             id(sd_sound).make_call().set_option("Off").perform();
           }
+  # Story Light (the maintainer, 2026-11-19: "for stories like this the light should be reactive"): while a story
+  # plays and the light is on with no effect, the light swells gently with the voice. It rests below its set level in
+  # the quiet and rises to it (never above) when someone speaks, slowly enough for bedtime, so unlike Audio Reactive
+  # and Beat (night guard, ISSUES #12) it also runs with the clock display off. A story = a stream that is playing
+  # (Spotify, a story file) or a card file under Playtime/stories/. Like Audio Reactive it only scales the LED
+  # outputs: the light's on/off, brightness, colour and effect, and so Home Assistant's state, never change. A light
+  # that is off stays off; a real effect (Audio Reactive, Beat) wins.
+  - interval: 20ms
+    then:
+      - lambda: |-
+          static float env = 1.0f, env2 = 1.0f, gain_ref = 0.025f;
+          const auto &p = hatch_sd::player;
+          const auto ps = id(hatch_player).state;
+          const bool story = p.playing ? (p.once && p.path.rfind("/sdcard/Playtime/stories/", 0) == 0)
+                                       : (ps == media_player::MEDIA_PLAYER_STATE_PLAYING || ps == media_player::MEDIA_PLAYER_STATE_ANNOUNCING);
+          const bool fx = id(hatch_light).get_current_effect_index() != 0;
+          if (id(story_light).state && story && !fx && id(hatch_light).remote_values.is_on()) {
+            if (!id(story_mod_on)) { env = env2 = 1.0f; id(story_mod_on) = true; ESP_LOGI("story_light", "following the voice"); }
+            id(reactive_on) = false;                       // the modulation is ours now (no reset from the 1 s check)
+            float lvl = hatch_level::current();
+            if (lvl > gain_ref) gain_ref += (lvl - gain_ref) * 0.05f; else gain_ref += (0.005f - gain_ref) * 0.0003f;   // slow auto-gain
+            float x = gain_ref > 0.002f ? lvl / gain_ref : 0;
+            if (x > 1.0f) x = 1.0f;
+            // Rise ~0.3 s, fall ~0.6 s, two stages: it swells with the sentences and never flashes on a single word.
+            env += (x - env) * (x > env ? 0.065f : 0.033f);
+            env2 += (env - env2) * (env > env2 ? 0.065f : 0.033f);
+          } else {
+            if (!id(story_mod_on)) return;
+            if (fx) { id(story_mod_on) = false; ESP_LOGI("story_light", "an effect took over"); return; }
+            // Story over, light off or Story Light off: ease back to the full set level (about a second).
+            env += (1.0f - env) * 0.04f; env2 += (env - env2) * 0.04f;
+            if (env2 > 0.995f) {
+              id(story_mod_on) = false; id(hatch_out).set_modulation(1.0f); ESP_LOGI("story_light", "back to the set level"); return;
+            }
+          }
+          float depth = id(story_light_depth).state / 100.0f;
+          float m = 1.0f - depth + depth * env2;
+          id(hatch_out).set_modulation(m * m);          // squared, like Audio Reactive: the output is linear light
   - interval: 50ms
     then:
       - lambda: |-
@@ -1415,6 +1465,18 @@ number:
     max_value: 100
     step: 5
     initial_value: 35
+    optimistic: true
+    restore_value: true
+  # How far the Story Light dips below the set level in the quiet between words (0 = it never moves).
+  - platform: template
+    id: story_light_depth
+    name: Story Light Depth
+    icon: mdi:book-open-page-variant
+    entity_category: config
+    min_value: 0
+    max_value: 100
+    step: 5
+    initial_value: 40
     optimistic: true
     restore_value: true
   # Display Ticker: ms per one-character scroll step.
