@@ -46,7 +46,7 @@ async def once():
     c.subscribe_states(on)
     def lg(m):
         t = re.sub(r'\x1b\[[0-9;]*m', '', m.message.decode(errors='ignore'))
-        if t.startswith(('[W]', '[E]')) or 'hatch_card' in t or 'hatch_sd' in t or 'media_player.pipeline' in t: p('log', t[:220])
+        if t.startswith(('[W]', '[E]')) or 'hatch_card' in t or 'hatch_sd' in t or 'media_player.pipeline' in t or 'story_light' in t: p('log', t[:220])
     c.subscribe_logs(lg, log_level=4)
     while c._connection and c._connection.is_connected: await asyncio.sleep(2)
     raise ConnectionError('dropped')
