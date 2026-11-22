@@ -1,6 +1,6 @@
 # Maintainer notes
 
-Short orientation for whoever picks this project up (updated 2026-11-19; this file and the design review stay out
+Short orientation for whoever picks this project up (updated 2026-11-22; this file and the design review stay out
 of the published snapshot, see section C). User-facing documentation is in [README.md](README.md)
 and [docs/](docs/); the history is in [docs/journal.md](docs/journal.md); open work is in
 [docs/ISSUES.md](docs/ISSUES.md).
@@ -9,7 +9,7 @@ and [docs/](docs/); the history is in [docs/journal.md](docs/journal.md); open w
 
 - **Branch `next-0.1.1`** = `stock-library` + `story-light` (which is `release-0.1.0` + Story Light, #62), version
   0.1.1-dev.4. The light driver is 0.1.0's (rc.8: the `esp_timer` dither and `hold()`); the stock library's core-1
-  dither task (#55's fix) is gone with it, because it caused #56. So **#55 is open again** for the stock library (card
+  dither task (#55's fix) is gone with it, because it is associated with #56 (not proven to cause it). So **#55 is open again** for the stock library (card
   MP3s play slow with the light dim): it needs a fix that keeps core 0 free without #56's stalls.
 - **Stock library:** S1-S9 and U1-U6 passed on dev.3 ([results](docs/test-runs/stock-library-0.1.1-dev.md)) with
   the old dither task; after #55's rework, S4/S5 (MP3 timing, light dim) and the stream starts (S7) again. Left after

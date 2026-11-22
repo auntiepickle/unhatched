@@ -8,7 +8,7 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Added
 - **Story Light** (#62): while a story plays (any stream, such as a Spotify story: the Hatch can't tell a story
-  stream from a song; or a card file under `Playtime/stories/`) and the light is on with no effect, the light swells gently with the voice: it rests below its
+  stream from a song; a card file under `Playtime/stories/`; or a stock-library track played with `Card Play`) and the light is on with no effect, the light swells gently with the voice: it rests below its
   set level in the quiet and rises to it, never above, when someone speaks. Unlike `Audio Reactive` and `Beat` it
   also runs at night (clock display off), because it only dims and moves slowly. It scales the LEDs only, so the
   light's state in Home Assistant never changes; a light that is off stays off (switched off mid-story it fades out
@@ -20,7 +20,8 @@ All notable changes to this project are documented in this file. The format is b
   the card where they are, with no copy and no stream. `Sound` lists the 129 other sleep sounds after the twelve
   Rest sounds (`scripts/stock_sounds.py` generates the list from the card listing); `Card Play` takes paths in the
   stock folders; Home Assistant gets them as story collections (`tools/hatch/stock_library.json`), with toot and
-  resume. Plain WAVs (the Rest sounds, the `/Playtime` library) still play exactly as before.
+  resume. Plain WAVs (the Rest sounds, the `/Playtime` library) still play exactly as before. Known issue: with the
+  light dimly lit, card MP3s and 44.1 kHz files decode slightly slower than real time (#55, open).
 - `tests/host/run.sh`: the decoder built on a PC against the firmware's own MP3 and resampler sources, checked for
   pitch, length, offsets, seamless loops and clicks.
 

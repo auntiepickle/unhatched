@@ -1077,8 +1077,10 @@ interval:
   # plays and the light is on with no effect, the light swells gently with the voice. It rests below its set level in
   # the quiet and rises to it (never above) when someone speaks, slowly enough for bedtime, so unlike Audio Reactive
   # and Beat (night guard, ISSUES #12) it also runs with the clock display off. A story = any stream that is playing
-  # (the Hatch can't tell a Spotify story from a song) or a card file under Playtime/stories/. Like Audio Reactive it only scales the LED
-  # outputs: the light's on/off, brightness, colour and effect, and so Home Assistant's state, never change. A light
+  # (the Hatch can't tell a Spotify story from a song), a card file under Playtime/stories/, or a stock-library track
+  # played once (RestMini_Sounds/, Restore_Sounds/: stories, books and meditations sit there beside the music, so all of
+  # them count, as for streams). Not the Playtime show's themes, jokes or sound effects. Like Audio Reactive it only
+  # scales the LED outputs: the light's on/off, brightness, colour and effect, and so Home Assistant's state, never change. A light
   # that is off stays off; a real effect (Audio Reactive, Beat) wins.
   - interval: 20ms
     then:
@@ -1086,7 +1088,9 @@ interval:
           static float env = 1.0f, env2 = 1.0f, gain_ref = 0.025f;
           const auto &p = hatch_sd::player;
           const auto ps = id(hatch_player).state;
-          const bool story = p.playing ? (p.once && p.path.rfind("/sdcard/Playtime/stories/", 0) == 0)
+          const bool story = p.playing ? (p.once && (p.path.rfind("/sdcard/Playtime/stories/", 0) == 0 ||
+                                                     p.path.rfind("/sdcard/RestMini_Sounds/", 0) == 0 ||
+                                                     p.path.rfind("/sdcard/Restore_Sounds/", 0) == 0))
                                        : (ps == media_player::MEDIA_PLAYER_STATE_PLAYING || ps == media_player::MEDIA_PLAYER_STATE_ANNOUNCING);
           const bool fx = id(hatch_light).get_current_effect_index() != 0;
           const float depth = id(story_light_depth).state / 100.0f;

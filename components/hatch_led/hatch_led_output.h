@@ -104,7 +104,8 @@ class HatchLightOutput final : public light::LightOutput, public Component {
   // far above flicker frequencies), which gives fractional steps and smooth dimming. It used to run the whole
   // main loop flat out (HighFrequencyLoopRequester); with an effect and animations that took a full core at
   // inherited priority 18-23 and starved audio decoding (docs/ISSUES.md #21). rc.7 moved it to a task on core 1
-  // (#55); stream starts then stalled the main loop for up to 3 s (#56), so 0.1.0 keeps this timer (core 0).
+  // (#55); stream starts then stalled the main loop for up to 3 s (#56), so 0.1.0 and the 0.1.1 line keep this
+  // timer (core 0), and #55 is open again for card MP3s.
   static void dither_tick_(void *arg) {
     auto *self = static_cast<HatchLightOutput *>(arg);
     if (self->busy_.exchange(true)) return;            // write_state is updating; the next tick catches up

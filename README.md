@@ -39,7 +39,9 @@ second unit. See [Known issues](#known-issues).
 - **All the audio on the stock card**: the card also carries the sounds of Hatch's other products, about 117 hours.
   Its 129 other sleep sounds are in `Sound` too, and its songs, lullabies, kids' stories, breathing exercises,
   meditations and audiobooks play from the card with `Card Play` (in Home Assistant: story collections). The device
-  decodes the MP3s and converts 44.1 kHz to 48 kHz itself; nothing is copied, nothing is streamed.
+  decodes the MP3s and converts 44.1 kHz to 48 kHz itself; nothing is copied, nothing is streamed. Known issue in
+  this dev line: with the light dimly lit, card MP3s and 44.1 kHz files decode slightly slower than real time, so a
+  long track can run dry and stutter near its end (#55).
 - **Streaming**: the speaker is a Home Assistant media player for music, lullabies and TTS.
 - **Physical controls work on the device itself**: volume up/down, brightness up/down, nightlight button,
   touch ring. Each is also exposed to Home Assistant.
@@ -98,7 +100,7 @@ Names as defined in [`unhatched.yaml`](unhatched.yaml). More detail and example 
 | Sound | `select` | Loops a track from the microSD card: Off, the twelve Rest sounds (Water, White Noise, Ocean, Rain, Wind, Crickets, Heartbeat, Dryer, Birds, Brahms, Twinkle, Rock-a-bye), then the card's 129 other sleep sounds (`/Sleep_Sounds`, `/Downloaded`), A to Z. |
 | SD Sound Playing | `binary_sensor` | On while a card track is looping (the media player stays idle then). |
 | Clock Display | `switch` | Off blanks the clock. The state survives reboots. |
-| Story Light | `switch` | On (default): while a story plays (any stream, since the Hatch can't tell a story from a song, or a card file under `Playtime/stories/`) and the light is on with no effect, the light rests a little below its set level and rises to it with the voice; never brighter, never on by itself, also at night. The light's state in Home Assistant does not change. `Story Light Depth` (up to 60 %) sets how far it dips. |
+| Story Light | `switch` | On (default): while a story plays (any stream, since the Hatch can't tell a story from a song; a card file under `Playtime/stories/`; or a stock-library track from `Card Play`) and the light is on with no effect, the light rests a little below its set level and rises to it with the voice; never brighter, never on by itself, also at night. The light's state in Home Assistant does not change. `Story Light Depth` (up to 60 %) sets how far it dips. |
 | Volume Up Button, Volume Down Button | `binary_sensor` | Physical buttons; also change the speaker volume on the device. |
 | Brightness Up Button, Brightness Down Button | `binary_sensor` | Physical buttons; also dim the light on the device. |
 | Nightlight Button | `binary_sensor` | Physical button; toggles a dim warm-white light on the device. |
