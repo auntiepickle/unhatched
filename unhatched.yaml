@@ -48,7 +48,7 @@ esphome:
   min_version: 2026.7.0          # tested only on 2026.7.4 (components/speaker is a patched copy of that release)
   project:
     name: auntiepickle.unhatched
-    version: "0.1.1-dev.4"
+    version: "0.1.1-dev.5"
   on_boot:
     - priority: -100
       then:
@@ -352,21 +352,25 @@ output:
   - platform: ledc
     id: pwm_red
     pin: GPIO5                   # LEDC ch0 - red   (gpio-map.md)
+    channel: 0                   # hatch_led writes this channel's duty register; hatch_ota.h uses it too
     frequency: 19531Hz           # -> 12-bit resolution, matches stock 19.5 kHz
     max_power: 49.97%            # stock scale: duty = v>>5, max 2047 of 4096. Never raise.
   - platform: ledc
     id: pwm_green
     pin: GPIO18                  # LEDC ch1 - green (gpio-map.md)
+    channel: 1                   # hatch_led writes this channel's duty register; hatch_ota.h uses it too
     frequency: 19531Hz
     max_power: 37.47%            # stock scale: duty = v*3>>7, max 1535 of 4096. Never raise.
   - platform: ledc
     id: pwm_blue
     pin: GPIO19                  # LEDC ch2 - blue  (gpio-map.md)
+    channel: 2                   # hatch_led writes this channel's duty register; hatch_ota.h uses it too
     frequency: 19531Hz
     max_power: 24.97%            # stock scale: duty = v>>6, max 1023 of 4096. Never raise.
   - platform: ledc
     id: pwm_white
     pin: GPIO4                   # LEDC ch3 - warm-white W1-W12 (gpio-map.md)
+    channel: 3                   # hatch_led writes this channel's duty register; hatch_ota.h uses it too
     frequency: 19531Hz
     max_power: 24.97%            # stock scale: duty = v>>6, max 1023 of 4096. Never raise.
 
