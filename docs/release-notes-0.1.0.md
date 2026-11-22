@@ -92,6 +92,8 @@ LEDs and the accelerometer.
 Numbers refer to [docs/ISSUES.md](ISSUES.md).
 
 - Tested on a single unit (HBREST2) in one nursery. No second device, no long-term data beyond that unit.
+- When a stream starts, the clock, buttons and light can pause for a fraction of a second (up to about half a second in testing) while the Hatch fills its 6-second buffer; the sound is not affected (#56).
+- Testers on 0.1.0-rc.6: turn the light off before updating from it. An update from rc.6 can stop partway with the light dimly lit; it fails safe and rc.6 keeps running (#54, fixed in 0.1.0). Earlier builds had no update feedback and are not affected.
 - Needs the patched `speaker` component, so only ESPHome 2026.7.4 builds it (#5).
 - 44.1 kHz audio plays at half speed; 32 kHz and 48 kHz are correct. Prepare audio at 48 kHz with
   `scripts/prep-audio.sh` (#4).
@@ -108,6 +110,10 @@ Numbers refer to [docs/ISSUES.md](ISSUES.md).
 - No sound-level calibration at the pillow has been done (#3). See the safety notes.
 - Spotify: a toot during a Spotify story does nothing (#40); direct mode without Home Assistant has only been
   tested against a simulated device (#41).
+- Spotify: a story can still end early when the receiver's connection to Spotify dies while it plays. The bridge
+  restarts the receiver when that happens between plays and reports it (`spirc_fault_s`, `position` in its
+  `/status`); the automation that resumes a story is in the maintainer's Home Assistant, not in this release (#57).
+- A short network drop ends a stream: a story stops and the sound loop comes back (#60).
 - `Custom` display animations generated with a local language model are hit and miss (#6).
 - The clock is 12-hour only, has a fixed brightness, and the time zone is set in the YAML.
 - After a power cut the loop sound, the light and `Clock Display` come back; a stream, story or song does not.

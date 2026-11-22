@@ -53,6 +53,9 @@ if os.path.exists(STOCK):
 # 2026-10-13 the parent: "I want the current playlist to be an option for bedtime stories and work like the others" -
 # every Spotify playlist whose name starts with "Hatch" becomes a collection "Spotify: <name>", one entry per track.
 # Its "file" is spotify:<playlist id>:<position>:<track id>:<seconds>; PLAY hands those to script.hatch_spotify_story_track.
+# 2026-11-18 (#59): an item that isn't a track (a podcast episode in the playlist) gets its kind as a sixth field,
+# spotify:<playlist id>:<position>:<id>:<seconds>:episode, so the play asks for spotify:episode:<id> (librespot plays an
+# episode from its show, not from the playlist) instead of a track uri that doesn't exist.
 def _spotify_playlists():
     try:
         r = subprocess.run(['docker', 'exec', 'homeassistant', 'python3', '/config/tools/spotify/hatch_playlists.py', '--tracks'],
@@ -73,7 +76,8 @@ for pl in _spotify_playlists():
     NAMES[key] = 'Spotify: ' + pl['name']
     pid = pl['uri'].split(':')[-1]
     for i, t in enumerate(pl.get('items') or []):
-        f = f"spotify:{pid}:{i}:{t['uri'].split(':')[-1]}:{t['duration_s']}"
+        kind = t['uri'].split(':')[1] if t['uri'].count(':') >= 2 else 'track'
+        f = f"spotify:{pid}:{i}:{t['uri'].split(':')[-1]}:{t['duration_s']}" + ('' if kind == 'track' else f':{kind}')
         stories.append((key, i + 1, t['name'], f, t['duration_s']))
         label = f"{i + 1:03d} · {t['name']}" + (f" ({round(t['duration_s'] / 60)} min)" if t['duration_s'] else '')
         cols.setdefault(key, []).append((label, f))

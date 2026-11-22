@@ -1,28 +1,46 @@
 # Maintainer notes
 
-Short orientation for whoever picks this project up (updated 2026-11-02; this file and the design review stay out
+Short orientation for whoever picks this project up (updated 2026-11-19; this file and the design review stay out
 of the published snapshot, see section C). User-facing documentation is in [README.md](README.md)
 and [docs/](docs/); the history is in [docs/journal.md](docs/journal.md); open work is in
 [docs/ISSUES.md](docs/ISSUES.md).
 
-## Update 2026-11-15 (read this first)
+## Update 2026-11-22 (the 0.1.1 line; read this first)
 
-- **On the device: 0.1.0-rc.7** (1a66501, branch `rc7`) since 11-15 17:36, for the release soak. An audit decided
-  0.1.0 ships as rc.7 after at least 3 nights on that exact image (plan and rows: `docs/test-runs/0.1.0-rc.7.md` on
-  `rc7`). The stock library (0.1.1-dev.3, 26875d7) goes back on after the soak, then its Home Assistant deploy (on
-  hold in the HA session until then) and S12. Rollback: rc.6 (update from it only with the light off, #54).
-- **Two rc.6 bugs found while updating it** (docs/ISSUES.md #54, #55):
-  - #54: an update from rc.6 crashes when the light is dimly lit (the update feedback's LEDC hardware fade raced the
-    light driver's dither timer). It fails safe: the old firmware boots again.
-  - #55: that dither timer ran on core 0 and slowed the MP3 decoder below real time with the light dim.
-  - Both are fixed in dev.3 and on branch `rc7` (0.1.0-rc.7 = master + the same two headers; image built).
-  - 0.1.0 ships as rc.7 (audit, 11-15), after its soak.
-- **Stock library on the device:** S1-S9 and U1-U6 pass on dev.3 ([results](docs/test-runs/stock-library-0.1.1-dev.md)).
-  Left: the Home Assistant deploy (the maintainer approves in the HA session), then S12, S10 (by ear), S11 (first
-  night), U3 (needs a release manifest).
-- Driver for the device rows: `scripts/release-test/stocktest.py` (volume 0.05; puts Sound and volume back).
+- **Branch `next-0.1.1`** = `stock-library` + `story-light` (which is `release-0.1.0` + Story Light, #62), version
+  0.1.1-dev.4. The light driver is 0.1.0's (rc.8: the `esp_timer` dither and `hold()`); the stock library's core-1
+  dither task (#55's fix) is gone with it, because it caused #56. So **#55 is open again** for the stock library (card
+  MP3s play slow with the light dim): it needs a fix that keeps core 0 free without #56's stalls.
+- **Stock library:** S1-S9 and U1-U6 passed on dev.3 ([results](docs/test-runs/stock-library-0.1.1-dev.md)) with
+  the old dither task; after #55's rework, S4/S5 (MP3 timing, light dim) and the stream starts (S7) again. Left after
+  that: the Home Assistant deploy (the maintainer approves in the HA session), S12, S10 (by ear), S11 (first night),
+  U3 (needs a release manifest). Driver: `scripts/release-test/stocktest.py` (volume 0.05; puts Sound and volume back).
+- **On the household Hatch: 0.1.1-story.1** (Story Light; branch `story-light`) since 11-20 11:41; the first bedtime
+  night passed (#62). 0.1.0 still ships as rc.8 unchanged.
 
-## Update 2026-11-14 (read this first; the 11-04 section below is the detail)
+## Update 2026-11-19 (read this first)
+
+- **0.1.0 ships as rc.8, not rc.6.** rc.8 = rc.6 plus the #54 fix (an update from rc.6 with the light dimly lit
+  could crash: the driver now lets go of the LEDs during an update; `hold()` in `components/hatch_led/`). rc.7 (#55's
+  dither task) was dropped: it made stream-start stalls of the main loop up to 3 s (#56). Record:
+  [docs/test-runs/0.1.0-rc.8.md](docs/test-runs/0.1.0-rc.8.md): T1-T7 pass (T6 at 24 h: start stalls at most
+  389 ms), soak N1 and N2 pass (a bedtime direct stream with the light dim, stall under 200 ms), B1 (the Spotify
+  bridge image) pass. On the device since 11-17 10:45:47 (`builds/hatch-rest-0.1.0-rc.8-2494d5e.ota.bin`).
+- **Spotify bridge fixes in 0.1.0** (audited, live on the server since 11-18 08:13): #57 (librespot's dead session
+  skipped or cut stories: idle restart, `/status` fields), #58 (the event hook could print into the audio pipe),
+  #59 (a podcast episode in a playlist). Home Assistant's side (retry a start, resume after a fault, episodes from
+  their show, a wrong-item guard) is in the household's HA only, not in the export. Small audit findings: #61 (0.1.1).
+- **Known issues added:** #56 (stream starts pause the clock up to about half a second), #57 (a mid-story fault
+  needs an HA resume), #60 (a short network drop ends a story; HA recovery planned, firmware retry in 0.1.1).
+- **Left before publishing:** BI10 (the maintainer writes how to open the case; blocker) and X5 sign-off. P1 passes
+  after a show fix (11-19, deployed on the server; first item 1.8-2.3 s from Water). By eye and ear, not blockers: R6/R7
+  (dim light, update breathing), hold-to-pause then a sound, the light with Room Theme on, #33 at a song's start.
+  X1-X3 rerun 11-19: pass. Branch `release-0.1.0` = master + the version string (0.1.0, compiles) + P1 and #60 notes:
+  at the go, set the CHANGELOG date, fast-forward master to it, then the release procedure in
+  [docs/development.md](docs/development.md) (snapshot, tag, publish).
+- **0.1.1:** the stock library (`stock-library`, with #56's rework of #55), #60's stream retry, #61.
+
+## Update 2026-11-14 (the 11-04 section below is the detail)
 
 - **K1 on rc.6: pass on stability (recommended).** Uptime 1,012,031 s at 11-14 10:48: no reboot since rc.6 went on
   (11.7 days). Monitor data for 8 nights (11-02 to 11-06, 11-08 to 11-10): no reboots, no main-loop stalls, no
