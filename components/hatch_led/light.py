@@ -4,8 +4,8 @@ import esphome.codegen as cg
 from esphome.components import light, output
 import esphome.config_validation as cv
 from esphome.const import (
-    CONF_BLUE, CONF_CHANNEL, CONF_FREQUENCY, CONF_GREEN, CONF_ID, CONF_INVERTED, CONF_MIN_POWER, CONF_OUTPUT_ID,
-    CONF_PIN, CONF_PLATFORM, CONF_RED, CONF_WHITE,
+    CONF_BLUE, CONF_CHANNEL, CONF_FREQUENCY, CONF_GREEN, CONF_ID, CONF_INVERTED, CONF_MAX_POWER, CONF_MIN_POWER,
+    CONF_OUTPUT_ID, CONF_PIN, CONF_PLATFORM, CONF_POWER_SUPPLY, CONF_RED, CONF_WHITE,
 )
 from esphome.core import CORE
 import esphome.final_validate as fv
@@ -33,6 +33,9 @@ CONFIG_SCHEMA = light.RGB_LIGHT_SCHEMA.extend(
 # (components/hatch_rest/hatch_ota.h) takes over high-speed channels 0-3 in this order. So the four outputs must be
 # `ledc` outputs on exactly those channels, 12-bit, not inverted and without min_power.
 COLOURS = (CONF_RED, CONF_GREEN, CONF_BLUE, CONF_WHITE)
+# The stock firmware's duty ceilings (notes/stock-led-mapping.md): the driver scales by max_power, so it must be set
+# and never above these (a missing max_power would mean full duty, 2-4 times the stock drive).
+STOCK_MAX = {CONF_RED: 0.4997, CONF_GREEN: 0.3747, CONF_BLUE: 0.2497, CONF_WHITE: 0.2497}
 
 
 def _output_conf(full, ref):
@@ -50,8 +53,11 @@ def _check_outputs(config):
             raise cv.Invalid(f"hatch_led: '{key}' must be a ledc output", path=[key])
         if conf.get(CONF_CHANNEL) != want:
             raise cv.Invalid(f"hatch_led: the {key} ledc output needs 'channel: {want}' (the order the update feedback uses)", path=[key])
-        if conf[CONF_PIN].get(CONF_INVERTED, False) or conf.get(CONF_MIN_POWER, 0) != 0:
-            raise cv.Invalid(f"hatch_led: the {key} ledc output can't be inverted or have min_power", path=[key])
+        if conf[CONF_PIN].get(CONF_INVERTED, False) or conf.get(CONF_INVERTED, False) or conf.get(CONF_MIN_POWER, 0) != 0 \
+                or CONF_POWER_SUPPLY in conf:
+            raise cv.Invalid(f"hatch_led: the {key} ledc output can't be inverted or have min_power or a power_supply", path=[key])
+        if CONF_MAX_POWER not in conf or conf[CONF_MAX_POWER] > STOCK_MAX[key] + 1e-6:
+            raise cv.Invalid(f"hatch_led: the {key} ledc output needs max_power at most {STOCK_MAX[key]:.2%} (the stock ceiling)", path=[key])
         freq = float(conf[CONF_FREQUENCY])
         if not 80e6 / 8192 < freq <= 80e6 / 4096:
             raise cv.Invalid(f"hatch_led: the {key} ledc output needs a frequency that gives 12-bit duty (9766-19531 Hz)", path=[key])

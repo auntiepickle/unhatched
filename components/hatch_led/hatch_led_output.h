@@ -126,8 +126,8 @@ class HatchLightOutput final : public light::LightOutput, public Component {
       const float cap = outs[c]->get_max_power();     // the stock scale factor
       float sixteenths = roundf(this->target_[c] * cap * MAX_DUTY * 16.0f);
       const float most = floorf(cap * MAX_DUTY) * 16.0f;
+      if (!(sixteenths >= 0.0f)) sixteenths = 0.0f;   // also NaN: never an undefined cast into the register
       if (sixteenths > most) sixteenths = most;
-      if (sixteenths < 0.0f) sixteenths = 0.0f;
       const auto duty = static_cast<uint32_t>(sixteenths);
       if (duty == this->last_[c]) continue;
       write_duty_(this->chan_[c], duty);
