@@ -1,11 +1,24 @@
 # Maintainer notes
 
-Short orientation for whoever picks this project up (updated 2026-11-22; this file and the design review stay out
+Short orientation for whoever picks this project up (updated 2026-11-23; this file and the design review stay out
 of the published snapshot, see section C). User-facing documentation is in [README.md](README.md)
 and [docs/](docs/); the history is in [docs/journal.md](docs/journal.md); open work is in
 [docs/ISSUES.md](docs/ISSUES.md).
 
-## Update 2026-11-22 (the 0.1.1 line; read this first)
+## Update 2026-11-23 (read this first)
+
+- **#55 fixed in 0.1.1-dev.5** (`stock-library`, from branch `led-hwdither`): the light driver writes the LEDC duty
+  register's fraction bits itself (no dither timer or task at all). Device test 11-23 by day: H1-H6 and H8 pass
+  ([results](docs/test-runs/led-hwdither-0.1.1-dev.5.md)): card MP3 in real time with the light dim, stream starts
+  at most 244 ms, four updates with the light dim. H7 (by eye) is the maintainer's. Test build with the capture
+  button: `hatch-rest.ledcheck.yaml` (`scripts/release-test/ledcheck.py`); stream starts and the Story Light:
+  `scripts/release-test/streamtest.py`.
+- **Household Hatch:** still 0.1.1-story.1 (dev.5 was on it 10:11-10:36 only). Its light has been off since 11-21's
+  Cleaning mode script, so the Story Light had nothing to follow on 11-21 and 11-22; told the HA session (its call).
+- **Next for 0.1.1:** dev.5 overnight on the household Hatch, S5/S7/S10-S12/U3 on dev.5, the Home Assistant deploy
+  of the stock library (the maintainer approves in the HA session), #60, #61.
+
+## Update 2026-11-22 (the 0.1.1 line)
 
 - **Branch `next-0.1.1`** = `stock-library` + `story-light` (which is `release-0.1.0` + Story Light, #62), version
   0.1.1-dev.4. The light driver is 0.1.0's (rc.8: the `esp_timer` dither and `hold()`); the stock library's core-1

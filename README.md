@@ -39,9 +39,7 @@ second unit. See [Known issues](#known-issues).
 - **All the audio on the stock card**: the card also carries the sounds of Hatch's other products, about 117 hours.
   Its 129 other sleep sounds are in `Sound` too, and its songs, lullabies, kids' stories, breathing exercises,
   meditations and audiobooks play from the card with `Card Play` (in Home Assistant: story collections). The device
-  decodes the MP3s and converts 44.1 kHz to 48 kHz itself; nothing is copied, nothing is streamed. Known issue in
-  this dev line: with the light dimly lit, card MP3s and 44.1 kHz files decode slightly slower than real time, so a
-  long track can run dry and stutter near its end (#55).
+  decodes the MP3s and converts 44.1 kHz to 48 kHz itself; nothing is copied, nothing is streamed.
 - **Streaming**: the speaker is a Home Assistant media player for music, lullabies and TTS.
 - **Physical controls work on the device itself**: volume up/down, brightness up/down, nightlight button,
   touch ring. Each is also exposed to Home Assistant.
