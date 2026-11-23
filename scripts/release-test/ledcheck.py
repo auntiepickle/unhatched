@@ -58,11 +58,14 @@ async def main():
             if not m: results.append((b, None, 'no measurement')); continue
             n, k, periods, lo, c0, _, c1, _, c2, wider = map(int, m.groups())
             want = k * periods / 16
-            ok = wider == 0 and c2 == 0 and abs(c1 - want) <= 1.5 and (k > 0 or c1 == 0)
+            # enough periods to see the 16-period cycle, the short periods exactly n steps wide, k/16 of them one longer
+            ok = periods >= 64 and lo == n and wider == 0 and c2 == 0 and abs(c1 - want) <= 1.5 and (k > 0 or c1 == 0)
             results.append((b, f'{n}+{k}/16', f'{c1}/{periods} long (want {want:.1f}), lo {lo}, {"OK" if ok else "MISMATCH"}'))
     finally:
         l = saved
-        if not l['state']: c.light_command(keys['Light'], state=False, transition_length=0)
+        if not l['state']:                         # off, but with the remembered level and colour put back too
+            c.light_command(keys['Light'], state=False, brightness=l['brightness'], color_mode=l['mode'], transition_length=0,
+                            **({'rgb': l['rgb'], 'color_brightness': 1.0} if l['mode'] & 0x20 else {'white': l['white']}))
         elif l['mode'] & 0x20: c.light_command(keys['Light'], state=True, brightness=l['brightness'], rgb=l['rgb'],
                                                color_brightness=1.0, effect=l['effect'] or 'None', transition_length=0.5,
                                                color_mode=l['mode'])
@@ -70,7 +73,8 @@ async def main():
                               transition_length=0.5, color_mode=l['mode'])
         await asyncio.sleep(1.5)
         L = st[keys['Light']]
-        log(f'light restored: state={L.state} brightness={L.brightness:.3f} effect={L.effect}')
+        log(f'light restored: state={L.state} brightness={L.brightness:.3f} rgb=({L.red:.2f},{L.green:.2f},{L.blue:.2f}) '
+            f'white={L.white:.2f} mode={int(L.color_mode)} effect={L.effect}')
         await c.disconnect()
     for r in results: log('RESULT', *r)
     bad = [r for r in results if r[1] is None or 'MISMATCH' in r[2]]

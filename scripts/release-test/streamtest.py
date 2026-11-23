@@ -6,11 +6,13 @@
 
 Plays stories straight from Home Assistant's /local (served by Home Assistant, as in rc.8 T6) at volume 0.05 with the
 light at the household level (25 % teal, effect None) and stops each after cap_s (default 75 s). Per start it reports
-the Loop Time debug sensor's largest value in the first 40 s (the window holding the start; the sensor reports the
-longest loop of each window) and any rebuffer, error or warning lines; for H6 also the story_light lines.
-Puts Sound, volume, Story Light and the light back as found (also after a failure or Ctrl-C).
+the Loop Time debug sensor's largest value in the first 60 s (the windows holding the start, which may stall up to
+~10 s in; the sensor reports the longest loop of each 30 s window) and any rebuffer, error or warning lines; for H6 also the story_light lines.
+Refuses to start while a story or card item plays (a loop sound is fine: it is put back). Puts Sound, volume, Story
+Light and the light (also its remembered level and colour when off) back as found over a fresh connection, after a
+failure, Ctrl-C, SIGTERM or SIGHUP too, and reads them back ("restore OK" / "RESTORE MISMATCH").
 Reads the key from secrets.yaml and never prints it. HATCH_HOST overrides the address."""
-import asyncio, os, re, sys, time
+import asyncio, os, re, signal, sys, time
 from aioesphomeapi import APIClient, LogLevel, MediaPlayerCommand
 
 REPO = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
@@ -67,7 +69,59 @@ async def wait_for(name, pred, timeout):
     return name in state and pred(state[name])
 
 
+def light_kw(Ls):
+    """The saved light as a light_command: off lights keep their remembered level and colour too."""
+    kw = dict(state=bool(Ls['state']), brightness=Ls['brightness'], color_mode=Ls['mode'], transition_length=0)
+    if Ls['mode'] & 0x20: kw.update(rgb=tuple(Ls['rgb']), color_brightness=Ls['color_brightness'])
+    else: kw['white'] = Ls['white']
+    if Ls['state']: kw['effect'] = Ls['effect'] or 'None'
+    return kw
+
+
+async def restore(saved):
+    """Put the saved state back over a new connection (the test's may be gone), each step on its own, then read back."""
+    for _ in range(20):
+        try:
+            c = APIClient(HOST, 6053, None, noise_psk=KEY); await c.connect(login=True); break
+        except Exception as e:
+            log(f'restore: no connection ({e!r}); retrying'); await asyncio.sleep(3)
+    else:
+        log(f'RESTORE FAILED: no connection; put back by hand: {saved}'); return False
+    st, k = {}, {}
+    try:
+        ents, _ = await c.list_entities_services()
+        for e in ents:
+            t = type(e).__name__
+            k['Media' if t == 'MediaPlayerInfo' else 'Light' if t == 'LightInfo' else e.name] = e.key
+        rev = {v: n for n, v in k.items()}
+        c.subscribe_states(lambda x: st.__setitem__(rev.get(x.key), x)); await asyncio.sleep(1.5)
+        steps = [('stop', lambda: c.media_player_command(k['Media'], command=MediaPlayerCommand.STOP)),
+                 ('story', lambda: c.switch_command(k['Story Light'], saved['story'])),
+                 ('light', lambda: c.light_command(k['Light'], **light_kw(saved['light']))),
+                 ('volume', lambda: c.media_player_command(k['Media'], volume=saved['volume'])),
+                 ('sound', lambda: c.select_command(k['Sound'], saved['sound']))]
+        for name, fn in steps:
+            try: fn(); await asyncio.sleep(1)
+            except Exception as e: log(f'restore {name} failed: {e!r}')
+        await asyncio.sleep(3)
+        L, M, want = st['Light'], st['Media'], saved['light']
+        got = dict(sound=st['Sound'].state, volume=round(M.volume, 2), story=st['Story Light'].state, light_state=L.state,
+                   brightness=round(L.brightness, 3), rgb=tuple(round(x, 2) for x in (L.red, L.green, L.blue)),
+                   mode=int(L.color_mode))
+        exp = dict(sound=saved['sound'], volume=round(saved['volume'], 2), story=saved['story'], light_state=want['state'],
+                   brightness=round(want['brightness'], 3), rgb=tuple(round(x, 2) for x in want['rgb']), mode=want['mode'])
+        bad = {n: (got[n], exp[n]) for n in exp if got[n] != exp[n]}
+        log(('restore OK: ' if not bad else f'RESTORE MISMATCH {bad}: ') + str(got))
+        return not bad
+    except Exception as e:
+        log(f'RESTORE FAILED ({e!r}); put back by hand: {saved}'); return False
+    finally:
+        await c.disconnect()
+
+
 async def main():
+    task = asyncio.current_task(); loop = asyncio.get_running_loop()
+    for sig in (signal.SIGTERM, signal.SIGHUP): loop.add_signal_handler(sig, task.cancel)   # runs the finally below
     c = APIClient(HOST, 6053, None, noise_psk=KEY); await c.connect(login=True)
     info = await c.device_info()
     ents, _ = await c.list_entities_services()
@@ -83,6 +137,8 @@ async def main():
                  light=dict(state=L.state, brightness=L.brightness, rgb=(L.red, L.green, L.blue), white=L.white,
                             color_brightness=L.color_brightness, mode=int(L.color_mode), effect=L.effect))
     log(f'{ROW} on {info.project_version}; saved {saved}')
+    if str(state['Now Playing']).startswith(('stream', 'card')):
+        await c.disconnect(); raise SystemExit(f'something is playing ({state["Now Playing"]}): not starting')
     results = []
     try:
         c.select_command(key['Sound'], 'Off'); await wait_for('Now Playing', lambda v: v == 'idle', 8)
@@ -102,8 +158,8 @@ async def main():
             if str(state.get('Now Playing')).startswith('stream'):
                 c.media_player_command(key['Media'], command=MediaPlayerCommand.STOP)
                 await wait_for('Now Playing', lambda v: v == 'idle', 10)
-            await asyncio.sleep(max(0, 41 - (time.monotonic() - t0)))   # the Loop Time window holding the start
-            first = [v for t, v in loops if t0 <= t <= t0 + 41 and v is not None]
+            await asyncio.sleep(max(0, 61 - (time.monotonic() - t0)))   # the Loop Time windows holding the start
+            first = [v for t, v in loops if t0 <= t <= t0 + 61 and v is not None]
             stall = max(first) if first else None
             bad = [l for t, l in logs if t >= t0 and re.search(r'rebuffer|\[E\]|frames skipped', l)]
             story = [l for t, l in logs if t >= t0 and 'story_light' in l]
@@ -115,24 +171,9 @@ async def main():
             log('  ', note)
             await asyncio.sleep(20)
     finally:
-        try:
-            c.media_player_command(key['Media'], command=MediaPlayerCommand.STOP); await asyncio.sleep(1)
-            c.switch_command(key['Story Light'], saved['story'])
-            Ls = saved['light']
-            if Ls['state']:
-                kw = dict(state=True, brightness=Ls['brightness'], color_mode=Ls['mode'], transition_length=0,
-                          effect=Ls['effect'] or 'None')
-                if Ls['mode'] & 0x20: kw.update(rgb=tuple(Ls['rgb']), color_brightness=Ls['color_brightness'])
-                else: kw['white'] = Ls['white']
-                c.light_command(key['Light'], **kw)
-            else:
-                c.light_command(key['Light'], state=False, transition_length=0)
-            c.media_player_command(key['Media'], volume=saved['volume']); await asyncio.sleep(1)
-            c.select_command(key['Sound'], saved['sound']); await asyncio.sleep(3)
-            log(f'restored: Sound={state.get("Sound")} volume={state.get("Media")} story={state.get("Story Light")} '
-                f'light={state.get("Light")}')
-        finally:
-            await c.disconnect()
+        try: await c.disconnect()
+        except Exception: pass
+        await restore(saved)
     worst = max((s for _, s, _ in results if s is not None), default=None)
     ok = all(r[0] for r in results) and len(results) == len(ITEMS)
     log(f'RESULT {ROW}: {"PASS" if ok else "FAIL"}; start-window loop max {worst} ms over {len(results)} starts')

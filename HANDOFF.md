@@ -10,12 +10,13 @@ and [docs/](docs/); the history is in [docs/journal.md](docs/journal.md); open w
 - **#55 fixed in 0.1.1-dev.5** (`stock-library`, from branch `led-hwdither`): the light driver writes the LEDC duty
   register's fraction bits itself (no dither timer or task at all). Device test 11-23 by day: H1-H6 and H8 pass
   ([results](docs/test-runs/led-hwdither-0.1.1-dev.5.md)): card MP3 in real time with the light dim, stream starts
-  at most 244 ms, four updates with the light dim. H7 (by eye) is the maintainer's. Test build with the capture
+  at most 244 ms (at 9-20 min of uptime), three updates with the light dim (four in all). H7 (by eye) is the maintainer's. Test build with the capture
   button: `hatch-rest.ledcheck.yaml` (`scripts/release-test/ledcheck.py`); stream starts and the Story Light:
   `scripts/release-test/streamtest.py`.
 - **Household Hatch:** still 0.1.1-story.1 (dev.5 was on it 10:11-10:36 only). Its light has been off since 11-21's
   Cleaning mode script, so the Story Light had nothing to follow on 11-21 and 11-22; told the HA session (its call).
-- **Next for 0.1.1:** dev.5 overnight on the household Hatch, S5/S7/S10-S12/U3 on dev.5, the Home Assistant deploy
+- **Next for 0.1.1:** dev.5 overnight on the household Hatch, stream starts with the light dim at 24 h of uptime on
+  dev.5 (as rc.8 T6; #56 grows with uptime), S5/S7/S10-S12/U3 on dev.5, the Home Assistant deploy
   of the stock library (the maintainer approves in the HA session), #60, #61.
 
 ## Update 2026-11-22 (the 0.1.1 line)

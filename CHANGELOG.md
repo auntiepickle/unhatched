@@ -20,8 +20,8 @@ All notable changes to this project are documented in this file. The format is b
   the card where they are, with no copy and no stream. `Sound` lists the 129 other sleep sounds after the twelve
   Rest sounds (`scripts/stock_sounds.py` generates the list from the card listing); `Card Play` takes paths in the
   stock folders; Home Assistant gets them as story collections (`tools/hatch/stock_library.json`), with toot and
-  resume. Plain WAVs (the Rest sounds, the `/Playtime` library) still play exactly as before. With the light dimly lit
-  they play in real time too (#55, fixed in 0.1.1-dev.5; see Changed).
+  resume. Plain WAVs (the Rest sounds, the `/Playtime` library) still play exactly as before. Card MP3s and 44.1 kHz
+  files now also play in real time with the light dimly lit (#55, fixed in 0.1.1-dev.5; see Changed).
 - `tests/host/run.sh`: the decoder built on a PC against the firmware's own MP3 and resampler sources, checked for
   pitch, length, offsets, seamless loops and clicks.
 
@@ -32,8 +32,9 @@ All notable changes to this project are documented in this file. The format is b
   runs between light changes any more, so the card decoder keeps its core: with the light dim a 94.12 s card MP3
   plays in 94.3 s (before: 99.0 s, running dry at the end), and stream starts with the light dim stay in 0.1.0's
   range. The brightness levels are the same as before. The configuration check now also requires the four light
-  outputs to be LEDC channels 0-3 in colour order, not inverted, with `max_power` set and at most the stock ceiling
-  (`unhatched.yaml` sets all of this).
+  outputs to be LEDC channels 0-3 in colour order, not inverted, with no `min_power` or `power_supply`, `max_power`
+  set and at most the stock ceiling, and a frequency that gives 12-bit duty (9766-19531 Hz; a configuration with
+  another frequency built before and is now refused). `unhatched.yaml` sets all of this.
 - `hatch_rest` refuses a configuration without a `hatch_led` light, with a clear message: updates take over that
   light's LEDs (#54). Configuration check only; the firmware is unchanged.
 
