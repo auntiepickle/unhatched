@@ -59,14 +59,17 @@ inline void run(int gpio, int channel) {
   mcpwm_del_capture_channel(cp); mcpwm_del_capture_channel(cn); mcpwm_del_capture_timer(t);
 
   // Pair each rising edge with the first falling edge after it, within one PWM period (4096 ticks at 80 MHz).
+  // An edge latched before the capture timer started reads 0 (11-23 H1: one or two 0-width "pulses" per run made the
+  // narrowest width 0 and every real one "wider"): those are skipped.
   uint32_t lo = UINT32_MAX, hi = 0, periods = 0, cnt[8] = {0}, other = 0;
   uint32_t width[N];
   int j = 0;
   for (int i = 0; i < np_; i++) {
-    while (j < nn_ && (int32_t) (neg_[j] - pos_[i]) < 0) j++;
+    if (pos_[i] == 0) continue;
+    while (j < nn_ && (neg_[j] == 0 || (int32_t) (neg_[j] - pos_[i]) < 0)) j++;
     if (j >= nn_) break;
     const uint32_t w = neg_[j] - pos_[i];
-    if (w >= 4096) continue;
+    if (w == 0 || w >= 4096) continue;
     width[periods++] = w;
     if (w < lo) lo = w;
     if (w > hi) hi = w;
