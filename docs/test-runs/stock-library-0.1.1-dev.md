@@ -40,3 +40,13 @@ at 0.05 for the tests unless someone is listening on purpose, the previous volum
 | U4 | An update aborted midway, light dim (dev.3) | **pass** (17:26): client stopped 5 s into the upload; `Remote closed`, error flag set and cleared, no reboot, still dev.3, light state unchanged (that the LEDs came back is by code: `hold(false)` rewrites them; by eye still to confirm) |
 | U5 | dev.3 to 0.1.0-rc.7, light dim (dev.3's update code) | **pass** (17:27): 13.8 s, chime |
 | U6 | rc.7 to dev.3, light dim (rc.7's update code) | **pass** (17:28): 12.8 s, chime; the Hatch stays on dev.3 for the first night |
+
+**0.1.1-dev.5** (11-23, the line with Story Light and #55's fix: the light driver writes the LEDC fraction bits, no
+dither): S3 and S4 again with the light dim, plus stream starts, Story Light and updates, in
+[led-hwdither-0.1.1-dev.5.md](led-hwdither-0.1.1-dev.5.md) (all pass; S4 94.3 s for 94.12 s). **On the household
+Hatch since 11-24 10:21:02** (`builds/hatch-rest-0.1.1-dev.5-e97f59c.ota.bin`, from 0.1.1-story.1; Home Assistant's
+room check at 10:19, upload 86.7 s, reset reason OTA, chime; Water, volume 0.43, Story Light on and the light off put
+back and read back at 10:21:38). Its first night is 11-24. S11 as written wants a stock-library loop overnight; the
+household's bedtime plays Water (a Rest WAV), so the night covers the new light driver and the line as a whole, and S11
+stays open until a bedtime uses a stock loop. Next: stream starts with the light dim at 24 h of uptime (11-25 by day,
+as rc.8 T6; the #56 caveat). Rollback: `builds/hatch-rest-0.1.1-story.1-8ecaaaf.ota.bin`.
