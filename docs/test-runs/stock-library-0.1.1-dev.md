@@ -46,7 +46,17 @@ dither): S3 and S4 again with the light dim, plus stream starts, Story Light and
 [led-hwdither-0.1.1-dev.5.md](led-hwdither-0.1.1-dev.5.md) (all pass; S4 94.3 s for 94.12 s). **On the household
 Hatch since 11-24 10:21:02** (`builds/hatch-rest-0.1.1-dev.5-e97f59c.ota.bin`, from 0.1.1-story.1; Home Assistant's
 room check at 10:19, upload 86.7 s, reset reason OTA, chime; Water, volume 0.43, Story Light on and the light off put
-back and read back at 10:21:38). Its first night is 11-24. S11 as written wants a stock-library loop overnight; the
-household's bedtime plays Water (a Rest WAV), so the night covers the new light driver and the line as a whole, and S11
-stays open until a bedtime uses a stock loop. Next: stream starts with the light dim at 24 h of uptime (11-25 by day,
-as rc.8 T6; the #56 caveat). Rollback: `builds/hatch-rest-0.1.1-story.1-8ecaaaf.ota.bin`.
+back and read back at 10:21:38). **First night (11-24): clean.** No reset (uptime 24.3 h at 10:37 on 11-25, reset
+reason still OTA), no loop stall over 200 ms, no rebuffer, error or reconnect in the monitor log. Home Assistant:
+sleep mode 19:55-07:59; a Spotify story 20:03-20:15 and a morning session 07:13-07:28 played with no drop (its
+`spotify_drop`/`spotify_fault` flags stayed off, the speaker was never unavailable); Water between; the light off all
+night, so the Story Light had nothing to follow. S11 as written wants a stock-library loop overnight; the household's
+bedtime plays Water (a Rest WAV), so the night covers the new light driver and the line as a whole, and S11 stays open
+until a bedtime uses a stock loop. **Stream starts at 24 h of uptime (11-25, as rc.8 T6; the #56 caveat): pass.** H5
+(`scripts/release-test/streamtest.py`, light dim, volume 0.05) at 25.3 h of uptime, room check 11:41: four direct
+FLAC starts, start-window loop max 147, 166, 224 and 149 ms (rc.8 T6 at 24 h: at most 389 ms), playing after 0.2-0.6
+s, no rebuffer or error; Water, volume 0.45, Story Light on and the light off put back and read back at 11:48:37. A
+first attempt at 10:50 was stopped after one start on Home Assistant's STOP (motion in the nursery); that start
+rebuffered 9.5 s from 4 s in (`Stream buffer low (0 bytes)`), the only rebuffer in eleven direct starts on dev.5 (six
+on 11-23, five on 11-25); not repeated, cause not known. dev.5 stays on. Rollback:
+`builds/hatch-rest-0.1.1-story.1-8ecaaaf.ota.bin`.

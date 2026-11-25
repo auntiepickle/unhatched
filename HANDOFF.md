@@ -1,11 +1,21 @@
 # Maintainer notes
 
-Short orientation for whoever picks this project up (updated 2026-11-23; this file and the design review stay out
+Short orientation for whoever picks this project up (updated 2026-11-25; this file and the design review stay out
 of the published snapshot, see section C). User-facing documentation is in [README.md](README.md)
 and [docs/](docs/); the history is in [docs/journal.md](docs/journal.md); open work is in
 [docs/ISSUES.md](docs/ISSUES.md).
 
-## Update 2026-11-23 (read this first)
+## Update 2026-11-25 (read this first)
+
+- **Household Hatch: 0.1.1-dev.5** since 11-24 10:21:02 (rollback image `builds/hatch-rest-0.1.1-story.1-8ecaaaf.ota.bin`).
+  First night (11-24) clean: no reset, no stall, no rebuffer; Home Assistant saw no drop. Stream starts with the light
+  dim at 25 h of uptime (the #56 caveat): at most 224 ms, pass
+  ([record](docs/test-runs/stock-library-0.1.1-dev.md), dev.5 paragraph). Its light is still off (since 11-21), so
+  the Story Light has had nothing to follow at bedtime.
+- **Next for 0.1.1:** S5/S7/S10-S12/U3 on dev.5 (S11 needs a bedtime on a stock loop, the household's call), the Home
+  Assistant deploy of the stock library (the maintainer approves in the HA session), #60, #61.
+
+## Update 2026-11-23
 
 - **#55 fixed in 0.1.1-dev.5** (`stock-library`, from branch `led-hwdither`): the light driver writes the LEDC duty
   register's fraction bits itself (no dither timer or task at all). Device test 11-23 by day: H1-H6 and H8 pass
