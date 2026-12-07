@@ -79,7 +79,7 @@ async def main():
         acks = []
         def on_ack(st):
             if names.get(st.key) == 'Card Ack': acks.append(st.state)
-        c.subscribe_states(on_ack)
+        c.subscribe_states(on_ack); await asyncio.sleep(4); acks.clear()   # the new subscription first repeats every state
         c.text_command(key['Card Play'], 'jokes/call/kk_03.wav#rt-first')
         await wait_for('Card Ack', lambda v: v == 'playing:jokes/call/kk_03.wav#rt-first', 10)
         await asyncio.sleep(1.5)

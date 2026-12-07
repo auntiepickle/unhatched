@@ -60,3 +60,35 @@ first attempt at 10:50 was stopped after one start on Home Assistant's STOP (mot
 rebuffered 9.5 s from 4 s in (`Stream buffer low (0 bytes)`), the only rebuffer in eleven direct starts on dev.5 (six
 on 11-23, five on 11-25); not repeated, cause not known. dev.5 stays on. Rollback:
 `builds/hatch-rest-0.1.1-story.1-8ecaaaf.ota.bin`.
+
+## 0.1.1-dev.5, the rows again (12-06 21:20-22:41, nobody home)
+
+On the household Hatch, over the VPN (round trip 110-340 ms, so start and acknowledgement times read a little long),
+the light dim unless noted, volume 0.05-0.10. Uptime at the start 73.8 h. No crash, no stall over 1 s outside the
+aborted update (U4).
+
+**Since 11-24:** two restarts, both a power-on (11-28 18:52 and 12-03 19:32). The monitor has no data for the nights of
+11-25 to 11-27, 11-29 and 12-05 (the laptop was away or asleep). Refills while streaming: one of 3.0 s on 12-02, six
+on 12-03 (up to 18.2 s, in a story session of over three hours).
+
+| Row | Result on dev.5 |
+|---|---|
+| S2, S3 | **pass**: Water on the plain path, `kk_01.wav` (14.0 s) `done:` after 13.4 s; Rain Roof 284 s, no error, loop time max 65 ms, heap min 159 KB, PSRAM min 3.76 MB |
+| S4, S5 | **pass**: the 94.12 s MP3 `done:` after 94.3 s; `@60` after 34.1 s |
+| S6 | **pass** on the second run. The first failed on a repeated `playing:`: the test opened a second state subscription and sent its command at once, so the device's first state dump repeated the new value (`stocktest.py` and `cardtest.py` now wait) |
+| S7 | **pass**, 5 of 5 (`sweeptest.py handover`, direct FLAC): the stream over a stock MP3 (`stopped:` for the MP3) and the MP3 over the stream; longest main loop 308 ms. Home Assistant's own path (its proxy) was not part of this |
+| S8 | **pass**: loop time max 61 ms during the MP3, heap min 159 KB (largest block 110 KB), PSRAM min 3.74 MB, decoder stack 4,420 bytes never used |
+| S9 | **pass**, as a restart: Rain Roof came back by itself |
+| S11 | running since 22:41:12: Rain Roof, volume 0.45, light dim teal, Story Light on, clock display off |
+| Every `Sound` (`sweeptest.py loops`, new) | **pass**: all 141 start (the twelve Rest sounds, the 129 stock loops). At 8 of the 129 the speaker logged `Parent bus is busy` and cleared it a second later (#43); the run counted those, and Water (already playing), as failures, which the script no longer does |
+| H5 at 73.8 h, twice | **pass**: start-window loop max 183, 619, 462, 238 and 184, 208, 370, 291 ms; no rebuffer |
+| H6 at 73.9 h | **pass**: 257 and 215 ms, the Story Light followed the voice |
+| H5 after the update (uptime 1-16 min), twice | **pass**: 204, 166, 502, 255 and 403, 188, 260, 207 ms; no rebuffer. About the same as at 74 h, so the slow ones are not uptime (#56) |
+| U4 | **pass**: aborted 5 s in; no reboot, light state unchanged; the main loop waits while an update is received (4.8 s here, 5.0 s before) |
+| U2 | **pass**: dev.5 over dev.5, light dim: 42.8 s, chime, reset reason OTA |
+| C1, C2, #42 | **pass** (`cardtest.py`) |
+| D2, D8, #43's Off | **pass** (`devicetest.py`): the Rest sounds, all 20 display modes, Off during a switch |
+| W2 | **pass** (`scheduletest.py`): Bedtime at 22:38, Wake at 22:40, settings put back |
+
+Not run: the MP3 sweep (`sweeptest.py mp3`, 469 files; the laptop's battery), S10 and H7 (the maintainer), S12 (needs
+the Home Assistant deploy), U3 (needs a release manifest).

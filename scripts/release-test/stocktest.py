@@ -6,7 +6,8 @@
 
 `run` sets the volume to 0.05 and puts Sound and volume back afterwards (also after a failure or Ctrl-C);
 HATCH_RESTORE_SOUND=Water restores that sound instead (after an update, when Sound was turned off for it).
-S7 (a Home Assistant stream over a stock MP3) needs HA's stream path and is run with the HA session.
+S7 (a Home Assistant stream over a stock MP3) needs HA's stream path and is run with the HA session; `sweeptest.py
+handover` does the same with a direct stream.
 S9 pulls the plug in software: a restart through the Restart button. A clean restart also flushes the saved sound,
 so this checks what changed (a stock loop's index restored and resolved to its card path at boot), not the
 10-second save itself (unchanged since rc.6, checked by hand on 11-02).
@@ -188,7 +189,7 @@ async def run():
             t0 = time.monotonic(); acks = []
             def on_ack(st):
                 if names.get(st.key) == 'Card Ack': acks.append(st.state)
-            c.subscribe_states(on_ack)
+            c.subscribe_states(on_ack); await asyncio.sleep(4); acks.clear()   # the new subscription first repeats every state
             ok1, _ = await card(MP3_B, 's6a'); await asyncio.sleep(3)
             c.text_command(key['Card Play'], 'STOP#s6b')
             ok2 = await wait_for('Card Ack', lambda v: v == 'stopped:STOP#s6b', 5)
