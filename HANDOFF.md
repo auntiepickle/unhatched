@@ -1,18 +1,18 @@
 # Maintainer notes
 
-Short orientation for whoever picks this project up (updated 2026-12-06; this file and the design review stay out
+Short orientation for whoever picks this project up (updated 2026-12-07; this file and the design review stay out
 of the published snapshot, see section C). User-facing documentation is in [README.md](README.md)
 and [docs/](docs/); the history is in [docs/journal.md](docs/journal.md); open work is in
 [docs/ISSUES.md](docs/ISSUES.md).
 
-## Update 2026-12-06 (read this first)
+## Update 2026-12-07 (read this first)
 
-- **dev.5 tested all evening with nobody home**: S2-S9, every `Sound`, card, display and schedule rows, updates with
+- **dev.5 tested 12-06 to 12-07 with nobody home**: S2-S9, every `Sound`, card, display and schedule rows, updates with
   the light dim: all pass ([results](docs/test-runs/stock-library-0.1.1-dev.md), last section). S11 (a stock loop
-  overnight, light dim) started 12-06 22:41. New driver: `scripts/release-test/sweeptest.py`.
+  overnight, light dim) and all 469 stock MP3s pass too. New driver: `scripts/release-test/sweeptest.py`.
 - **#56:** stream starts up to 619 ms, the same just after a restart as at 74 h: not uptime. **#43:** `Parent bus is
   busy` is back in the log with stock loops, probably harmless.
-- **Next for 0.1.1:** S11's result, the MP3 sweep, S10 and H7 (the maintainer), S12 after the Home Assistant deploy (the
+- **Next for 0.1.1:** S10 and H7 (the maintainer), S12 after the Home Assistant deploy (the
   maintainer approves in the HA session), U3 at release, #60, #61.
 
 ## Update 2026-11-25
