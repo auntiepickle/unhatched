@@ -1,11 +1,34 @@
 # Maintainer notes
 
-Short orientation for whoever picks this project up (updated 2026-12-07; this file and the design review stay out
+Short orientation for whoever picks this project up (updated 2026-12-09; this file and the design review stay out
 of the published snapshot, see section C). User-facing documentation is in [README.md](README.md)
 and [docs/](docs/); the history is in [docs/journal.md](docs/journal.md); open work is in
 [docs/ISSUES.md](docs/ISSUES.md).
 
-## Update 2026-12-07 (read this first)
+## Update 2026-12-09 (read this first)
+
+- **0.1.1-dev.6 on the household Hatch** since 12-09 18:41 (branch `stream-retry`, 1cb4474 and later; image
+  `builds/hatch-rest-0.1.1-dev.6-cb3fd81.ota.bin`; rollback: `builds/hatch-rest-0.1.1-dev.5-e97f59c.ota.bin`).
+  - #60: dropped streams come back. A file stream resumes with a Range request; the Spotify bridge's live MP3 is
+    reopened.
+  - #56: the stream reader runs on core 0, and stream starts no longer hold the main loop.
+  - All device rows pass, from the laptop with nobody home
+    ([results](docs/test-runs/stream-retry-0.1.1-dev.6.md)): the A/B, cuts, router deauthentications, a 45 s Wi-Fi
+    block, and H5 at 75-90 ms. Test build: `hatch-rest.streamtest.yaml`.
+- **Spotify bridge on the server:** #61 (reviewed, with two more fixes), the optional account lock and discovery
+  off, and the `icy-name` header. Live since 12-09; merged into `stream-retry`. Home Assistant's story retry waits
+  50 s for the session.
+- **Stock library:** the Home Assistant side was deployed 12-09, and S12 passes. `homeassistant/` caught up with the
+  live configuration (branch `ha-export-2026-12-09`, merged).
+- **Next for 0.1.1:**
+  - N1: a night on dev.6, then a bedtime with a stream when the household is back.
+  - The maintainer: S10 and H7 at the device.
+  - Merge `stream-retry` into `stock-library`.
+  - U3 at release.
+- **Still the maintainer's for 0.1.0:** BI10 (how to open the case; no public teardown of the Rest 2nd gen exists)
+  and X5.
+
+## Update 2026-12-07
 
 - **dev.5 tested 12-06 to 12-07 with nobody home**: S2-S9, every `Sound`, card, display and schedule rows, updates with
   the light dim: all pass ([results](docs/test-runs/stock-library-0.1.1-dev.md), last section). S11 (a stock loop
