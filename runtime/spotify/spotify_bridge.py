@@ -162,6 +162,7 @@ def pump():
         # librespot's default filter plus the session's debug lines: a keep-alive timeout ends the session with only
         # "Shutdown: Invalidating session" at debug level.
         env.setdefault('RUST_LOG', 'libmdns=info,librespot=info,librespot_core::session=debug')
+        env['NO_COLOR'] = '1'                    # classify() reads env_logger's plain format; colour would hide every line
         p = subprocess.Popen(librespot_cmd(), stdout=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=0, env=env)
         session.update(dead_since=None, up_since=None); proc['p'] = p
         threading.Thread(target=watch_log, args=(p,), daemon=True).start()
@@ -192,7 +193,8 @@ def pump():
             if muted(): out = bytes(len(out))
             broadcast(out); sent += due
         status.update(librespot=False); log('librespot exited with', p.returncode, '- restarting in 3 s')
-        note_position({'event': 'librespot_exited', 'ts': time.time()})   # its playback ended with it (#61)
+        try: note_position({'event': 'librespot_exited', 'ts': time.time()})   # its playback ended with it (#61)
+        except Exception as e: log('position:', type(e).__name__, e)            # never let this thread die
         time.sleep(3)
 
 LOG_LINE = re.compile(r'\[\S+\s+[A-Z]+\s+([\w:]+)\]\s?(.*)')
@@ -242,7 +244,8 @@ def note_position(info):
     ev = info.get('event')
     try: ts = float(info.get('ts') or time.time())
     except (TypeError, ValueError): ts = time.time()
-    if not math.isfinite(ts): ts = time.time()                    # JSON allows NaN/Infinity; /status must not break (#61)
+    # JSON allows NaN/Infinity, and a huge finite ts overflows later; /status and the pump must not break (#61)
+    if not math.isfinite(ts) or abs(ts - time.time()) > 86400: ts = time.time()
     try: ms = int(info['position_ms'])
     except (KeyError, TypeError, ValueError, OverflowError): ms = None
     with pos_lock:

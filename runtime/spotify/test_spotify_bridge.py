@@ -66,10 +66,16 @@ class Position(unittest.TestCase):
         self.assertEqual(now['state'], 'paused'); self.assertEqual(now['position_ms'], 90000); self.assertEqual(now['track_id'], 'abc')
 
     def test_non_finite_ts_is_ignored(self):
-        for bad in (float('nan'), float('inf'), float('-inf'), 'NaN'):
+        for bad in (float('nan'), float('inf'), float('-inf'), 'NaN', 1e308, -1e308):   # 1e308: review of #61
             bridge.note_position({'event': 'playing', 'ts': bad, 'position_ms': 5000, 'track_id': 't'})
             now = bridge.position_now()
             self.assertTrue(math.isfinite(now['event_age_s'])); self.assertGreaterEqual(now['position_ms'], 5000)
+
+    def test_huge_ts_then_librespot_exit(self):
+        # a far-off ts used to overflow on the next freeze, inside the pump thread (review of #61)
+        bridge.note_position({'event': 'playing', 'ts': 1e308, 'position_ms': 5000, 'track_id': 't'})
+        bridge.note_position({'event': 'librespot_exited', 'ts': time.time()})
+        self.assertEqual(bridge.position_now()['state'], 'librespot_exited')
 
     def test_bad_position_is_ignored(self):
         bridge.note_position({'event': 'playing', 'ts': time.time(), 'position_ms': 'soon', 'track_id': 't'})
