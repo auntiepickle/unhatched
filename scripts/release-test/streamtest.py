@@ -115,6 +115,8 @@ async def restore(saved):
                  ('light', lambda: c.light_command(k['Light'], **light_kw(saved['light']))),
                  ('volume', lambda: c.media_player_command(k['Media'], volume=saved['volume'])),
                  ('sound', lambda: c.select_command(k['Sound'], saved['sound']))]
+        if 'Reader On Core 0' in k:                                       # test build: back to the 0.1.1 placement
+            steps.append(('reader', lambda: c.switch_command(k['Reader On Core 0'], True)))
         for name, fn in steps:
             try: fn(); await asyncio.sleep(1)
             except Exception as e: log(f'restore {name} failed: {e!r}')
@@ -264,6 +266,8 @@ async def main():
         await wait_for('Media', lambda v: v[1] == TEST_VOL, 5)
         c.light_command(key['Light'], **DIM); await asyncio.sleep(2)
         c.switch_command(key['Story Light'], ROW == 'H6'); await wait_for('Story Light', lambda v: v == (ROW == 'H6'), 5)
+        if 'Reader On Core 0' in key and ROW != 'AB':                   # test build: the 0.1.1 placement (AB leaves it off)
+            c.switch_command(key['Reader On Core 0'], True); await wait_for('Reader On Core 0', lambda v: v is True, 5)
         await asyncio.sleep(35)                                           # one quiet Loop Time window before the first start
         if ROW in ('D1', 'D2', 'D3'):
             await drop_row(c); return

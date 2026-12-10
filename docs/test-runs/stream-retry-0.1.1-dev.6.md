@@ -28,3 +28,14 @@ switch for an A/B, a `Test Cut Stream` button and a `Stream Comebacks` counter. 
 | N1 | dev.6 | A night on the household Hatch | No restart, no stall over 1 s, no new error |
 
 ## Results
+
+12-09, nobody home (Home Assistant watching the doors, phones and nursery motion), from the laptop over the VPN. The
+test build went on at 17:20 (two earlier uploads timed out on the laptop's lossy away network; the Hatch stayed on
+dev.5 each time, unharmed).
+
+| Row | Result |
+|---|---|
+| AB | **pass**, 17:21-17:34. Reader on core 0: start-window loop max 70, 75, 65, 95 ms, and no `Main loop held` line at all (the loop's normal range). Unpinned (ESPHome's placement): 416, 187, 231, 201 ms, with holds of 390, 181, 160, 165 and 271 ms in which core 1 ran the reader (`ann_read`, 35-68 %) and lwIP's task (`tiT`, 22-45 %), the main loop itself 4-23 %. So the stream reader was what held the main loop at stream starts (#56), and on core 0 it doesn't. No rebuffer or error in any start |
+| D1 | **pass**, 17:35-17:43: cut at 40.5 s, `Stream dropped (cut by a test) at byte 3809280 of 14195553`, `Stream back after 214 ms (try 1), resuming at byte 3809280`; the story played 485.9 s for its 484.3 s (rc.8 T6: 485.8 s), no rebuffer, no error. (The reader ran unpinned here: the AB run had left the switch off; the driver now sets it for every other row. The comeback doesn't depend on it) |
+| D2 | **pass**, 17:45-17:53, reader on core 0: cuts at 3.5 s (during the first fill, at byte 1474560), 40.0, 50.1 (10 s after the previous comeback) and 120.2 s; each `Stream back ... (try 1), resuming at` the byte where it broke off: after 441, 255, about 2,300 (the second drop of a spell waits the 2 s retry gap) and 96 ms. The story played 488.2 s for its 484.3 s, no rebuffer, no error. The log's "back after" for the third counted from the spell's first drop (11,735 ms); it now counts from the latest drop |
+| D3 | **pass**, 17:54-17:55: the Spotify bridge's `/spotify.mp3` (`icy-name` since 12-09; silence, Spotify idle), cut at 40.1 s: `Live stream dropped (cut by a test); reconnecting`, `Live stream back after 151 ms (try 1)`; still playing at 80 s when the driver stopped it; no rebuffer, no error |

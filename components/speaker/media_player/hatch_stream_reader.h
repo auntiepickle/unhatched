@@ -189,6 +189,7 @@ class HatchStreamReader : public audio::AudioReader {
     // The first drop of a spell is tried again at once; a comeback that drops again (within HEALTHY_MS) waits
     // RETRY_GAP_MS first, so a server that answers and closes at once is not hammered for the whole window.
     this->next_try_ms_ = this->in_spell_ ? now + RETRY_GAP_MS : now;
+    this->this_drop_ms_ = now;
     if (!this->in_spell_) {
       this->in_spell_ = true;
       this->drop_ms_ = now;
@@ -236,9 +237,9 @@ class HatchStreamReader : public audio::AudioReader {
     hatch_stream_reconnects = hatch_stream_reconnects + 1;
     if (offset > 0) {
       ESP_LOGI(TAG, "Stream back after %u ms (try %u), resuming at byte %" PRIu64,
-               (unsigned) (this->back_ms_ - this->drop_ms_), (unsigned) this->attempts_, offset);
+               (unsigned) (this->back_ms_ - this->this_drop_ms_), (unsigned) this->attempts_, offset);
     } else {
-      ESP_LOGI(TAG, "Live stream back after %u ms (try %u)", (unsigned) (this->back_ms_ - this->drop_ms_),
+      ESP_LOGI(TAG, "Live stream back after %u ms (try %u)", (unsigned) (this->back_ms_ - this->this_drop_ms_),
                (unsigned) this->attempts_);
     }
     return audio::AudioReaderState::READING;
@@ -405,7 +406,8 @@ class HatchStreamReader : public audio::AudioReader {
   // drops (times are millis(); every comparison is a difference, so the 49-day wrap is harmless)
   bool retrying_{false};
   bool in_spell_{false};     // a drop happened and the stream has not been good for HEALTHY_MS since
-  uint32_t drop_ms_{0};      // the first drop of this spell
+  uint32_t drop_ms_{0};      // the first drop of this spell (the 60 s window counts from it)
+  uint32_t this_drop_ms_{0}; // the latest drop (the log's "back after")
   uint32_t back_ms_{0};      // the last comeback
   uint32_t next_try_ms_{0};
   uint32_t attempts_{0};
