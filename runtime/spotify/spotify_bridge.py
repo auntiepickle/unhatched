@@ -29,7 +29,7 @@ software volume, so the slider is applied once, on the Hatch, with no loss of re
 
 Kid-safe: with HATCH_BLOCK_EXPLICIT=1 (default) a track Spotify marks explicit plays as silence.
 librespot keeps its own encrypted audio cache (SPOTIFY_CACHE_LIMIT); this bridge never writes audio to disk."""
-import array, collections, io, json, math, os, queue, re, subprocess, sys, threading, time
+import array, collections, io, json, math, os, queue, re, shutil, subprocess, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 E = os.environ.get
@@ -83,6 +83,27 @@ def event_hook():
     shutil.copyfile(src, dst); os.chmod(dst, 0o755)
     return dst
 
+def pin_account():
+    """SPOTIFY_LOCK_USER: the only account this bridge may run as. Keeps a pinned copy of that account's stored
+    credentials (credentials.<user>.json) and puts it back whenever credentials.json belongs to anyone else."""
+    user = E('SPOTIFY_LOCK_USER')
+    if not user: return
+    sysdir = os.path.join(STATE, 'system'); cur = os.path.join(sysdir, 'credentials.json'); pin = os.path.join(sysdir, f'credentials.{user}.json')
+    def owner(path):
+        try:
+            with open(path) as f: return json.load(f).get('username')
+        except Exception: return None
+    who = owner(cur)
+    if who == user:
+        if owner(pin) != user:
+            shutil.copyfile(cur, pin); os.chmod(pin, 0o600); log('pinned the stored credentials of', user)
+    elif owner(pin) == user:
+        if who: shutil.copyfile(cur, os.path.join(sysdir, f'credentials.{who}.rejected.json'))
+        shutil.copyfile(pin, cur); log('credentials belonged to', repr(who), '- restored', user)
+    else:
+        log('WARNING: credentials belong to', repr(who), 'and no pinned copy of', user, 'exists')
+
+
 def librespot_cmd():
     c = [LIBRESPOT, '--name', NAME, '--device-type', 'speaker', '--backend', 'pipe', '--format', 'F32' if SYNC_VOLUME else 'S16',
          '--bitrate', E('SPOTIFY_BITRATE', '320'), '--initial-volume', E('SPOTIFY_INITIAL_VOLUME', '100'), '--volume-ctrl', E('SPOTIFY_VOLUME_CTRL', 'linear'),
@@ -93,10 +114,17 @@ def librespot_cmd():
     # Autoplay off: when an album or queue ends, playback ends (Home Assistant ends story time on that), instead of
     # Spotify carrying on with "similar" content. SPOTIFY_AUTOPLAY=client follows the app's own setting.
     if E('SPOTIFY_AUTOPLAY', 'off') in ('on', 'off'): c += ['--autoplay', E('SPOTIFY_AUTOPLAY', 'off')]
-    if E('SPOTIFY_ZEROCONF_PORT'): c += ['--zeroconf-port', E('SPOTIFY_ZEROCONF_PORT')]
-    # Advertise only the LAN address: with host networking, librespot may otherwise announce a Docker bridge
-    # address (e.g. 192.168.16.1) that phones cannot reach.
-    if E('SPOTIFY_ZEROCONF_INTERFACE'): c += ['--zeroconf-interface', E('SPOTIFY_ZEROCONF_INTERFACE')]
+    # 2026-12-03: discovery (zeroconf) lets ANY Spotify app on the Wi-Fi sign the bridge into its own account; another account's
+    # phone did on 2026-12-03 and every bedtime story failed (Home Assistant's API account could no longer see the Hatch,
+    # and that session couldn't decrypt the tracks). SPOTIFY_DISCOVERY=off: librespot signs in with the stored
+    # credentials only; the Hatch still shows in that account's Spotify apps through Spotify's cloud.
+    if E('SPOTIFY_DISCOVERY', 'on') == 'off':
+        c += ['--disable-discovery']
+    else:
+        if E('SPOTIFY_ZEROCONF_PORT'): c += ['--zeroconf-port', E('SPOTIFY_ZEROCONF_PORT')]
+        # Advertise only the LAN address: with host networking, librespot may otherwise announce a Docker bridge
+        # address (e.g. 192.168.16.1) that phones cannot reach.
+        if E('SPOTIFY_ZEROCONF_INTERFACE'): c += ['--zeroconf-interface', E('SPOTIFY_ZEROCONF_INTERFACE')]
     c += E('SPOTIFY_EXTRA_ARGS', '').split()
     return c
 
@@ -157,6 +185,7 @@ def pump():
     """Run librespot forever; consume its PCM at real-time pace, silence when it has nothing."""
     os.makedirs(os.path.join(STATE, 'system'), exist_ok=True)
     while True:
+        pin_account()
         log('starting librespot as', repr(NAME))
         env = dict(os.environ)
         # librespot's default filter plus the session's debug lines: a keep-alive timeout ends the session with only
