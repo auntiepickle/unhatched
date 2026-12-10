@@ -4,7 +4,9 @@ librespot runs this once per event with PLAYER_EVENT and event details in the en
 import json, os, sys, time, urllib.request
 # librespot passes its own stdout to this hook, and with the pipe backend that is the audio: anything printed there
 # would land in the PCM stream and misalign it (noise). Send stdout to stderr (librespot's log) before anything else.
-os.dup2(2, 1); sys.stdout = sys.stderr
+try: os.dup2(2, 1); sys.stdout = sys.stderr
+except OSError:                                    # no stderr (librespot run by hand with it closed): drop the output (#61)
+    os.dup2(os.open(os.devnull, os.O_WRONLY), 1); sys.stdout = open(os.devnull, 'w')
 STATE = os.environ.get('SPOTIFY_STATE', '/state')
 E = os.environ
 ev = E.get('PLAYER_EVENT', '')
