@@ -12,6 +12,8 @@
                                        50 (within 30 s of a comeback) and 120 s
   streamtest.py LOGFILE D3             #60, test build: the Spotify bridge's live MP3 (silence when idle), cut at 40 s;
                                        it must come back live; stopped at 80 s
+  streamtest.py LOGFILE L1             an hour of the bridge's live MP3 with the light dim, no cut (any build);
+                                       reconnects to the Hatch as D4 does
   streamtest.py LOGFILE D4             #60, any build: a long direct FLAC story played to its end while Home Assistant
                                        drops the Hatch's Wi-Fi (by hand); reconnects to the Hatch as needed
 
@@ -182,7 +184,11 @@ async def play_through():
     """D4: a long direct FLAC story played to its end while Home Assistant drops the Hatch's Wi-Fi (asked for by hand
     when this logs "start"). The API connection goes with the Wi-Fi: reconnect, carry on, and check that the story
     kept playing and the Hatch did not restart."""
-    url, length = BASE + LONG[0] + '.flac', LONG[1]
+    if ROW == 'L1':                                                      # an hour of the live stream, then stop it
+        url, length, cap = BRIDGE, None, 3600
+    else:
+        url, length = BASE + LONG[0] + '.flac', LONG[1]
+        cap = length + 150
     stopped = asyncio.Event()
 
     async def on_stop(expected):
@@ -207,10 +213,11 @@ async def play_through():
     await asyncio.sleep(2)
     up0, m0 = state.get('Uptime'), time.monotonic()
     before = state.get('Stream Comebacks')
-    t0 = time.monotonic(); log(f'start {LONG[0]} ({length} s); ask Home Assistant for the Wi-Fi drop now')
+    t0 = time.monotonic()
+    log(f'start {url} for {cap} s' if ROW == 'L1' else f'start {LONG[0]} ({length} s); ask Home Assistant for the Wi-Fi drop now')
     cc.media_player_command(key['Media'], media_url=url)
     ok = await wait_for('Now Playing', lambda v: str(v).startswith('stream'), 10)
-    drops, cap = 0, length + 150
+    drops = 0
     while time.monotonic() - t0 < cap:
         if stopped.is_set():
             drops += 1; log(f'   API connection lost at {time.monotonic() - t0:.1f} s')
@@ -232,11 +239,17 @@ async def play_through():
     comebacks = None if before is None else round((state.get('Stream Comebacks') or 0) - before)
     try: await cc.disconnect()
     except Exception: pass
-    full = not still and abs(ran - (length + 1.5)) < 10
-    verdict = 'NO DROP (not a test)' if drops == 0 else ('PASS' if ok and full and not rebooted else 'FAIL')
-    log(f'RESULT D4: {verdict}; ran {ran:.1f} s for a {length} s file, {drops} API drops, '
+    errors = [l for l in since if '[E]' in l]
+    if ROW == 'L1':
+        full = still and ran >= cap - 1
+        verdict = 'PASS' if ok and full and not rebooted and not errors else 'FAIL'
+    else:
+        full = not still and abs(ran - (length + 1.5)) < 10
+        verdict = 'NO DROP (not a test)' if drops == 0 else ('PASS' if ok and full and not rebooted else 'FAIL')
+    log(f'RESULT {ROW}: {verdict}; ran {ran:.1f} s' + ('' if length is None else f' for a {length} s file') + f', {drops} API drops, '
         f'{"rebooted" if rebooted else "no reboot"}, comebacks {comebacks}, '
-        f'{len([l for l in since if "rebuffering" in l])} rebuffers seen, {len([l for l in since if "[E]" in l])} errors seen')
+        f'{len([l for l in since if "rebuffering" in l])} rebuffers seen, {len(errors)} errors seen, '
+        f'{len([l for l in since if "Main loop held" in l or "took a long time" in l])} long-loop warnings seen')
 
 
 async def main():
@@ -271,7 +284,7 @@ async def main():
         await asyncio.sleep(35)                                           # one quiet Loop Time window before the first start
         if ROW in ('D1', 'D2', 'D3'):
             await drop_row(c); return
-        if ROW == 'D4':
+        if ROW in ('D4', 'L1'):
             await c.disconnect(); await play_through(); return
         for i, item in enumerate(ITEMS):
             url = BASE + item + '.flac'
