@@ -37,6 +37,23 @@ All notable changes to this project are documented in this file. The format is b
   another frequency built before and is now refused). `unhatched.yaml` sets all of this.
 - `hatch_rest` refuses a configuration without a `hatch_led` light, with a clear message: updates take over that
   light's LEDs (#54). Configuration check only; the firmware is unchanged.
+- **The stream reader runs on the first core** (#56, 0.1.1-dev.6), one priority step below the decoder. It was free
+  to run on the main loop's core and, while a stream filled its buffer, could hold the clock, buttons and light for
+  up to about half a second at a stream start.
+- Spotify bridge: optional `SPOTIFY_LOCK_USER` (the only account the bridge may run as; another account's sign-in is
+  undone) and `SPOTIFY_DISCOVERY=off` (no Spotify Connect discovery on the local network: only the stored account can
+  use the Hatch). Both off by default. The audio stream carries an `icy-name` header, which marks it as live.
+
+### Fixed
+- **A short network drop no longer ends a story** (#60, 0.1.1-dev.6): a stream from a file (with a length, such as a
+  story from Home Assistant's `/local`) that drops picks up at the same byte with an HTTP Range request, and a live
+  MP3 stream (the Spotify bridge, internet radio) is opened again. The device tries for a minute; meanwhile the audio
+  pauses and the speaker stays "playing", so Home Assistant doesn't take the drop for the end of the story. Streams
+  through Home Assistant's proxy end as before (opening one again would start it over).
+- Spotify bridge (#61): librespot exiting by itself froze the play position as "playing"; the idle heal could kill a
+  sign-in in progress (it now waits 30 s); the event hook did nothing when started without stderr; a malformed event
+  time could break `/status` or the thread that restarts librespot; a track title could fake a sign-in in the log
+  matching. With `runtime/spotify/test_spotify_bridge.py`.
 
 ### Upgrading
 - From 0.1.0 or later: nothing to do.
