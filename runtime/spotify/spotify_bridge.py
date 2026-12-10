@@ -351,7 +351,8 @@ class H(BaseHTTPRequestHandler):
     protocol_version = 'HTTP/1.0'
     def do_HEAD(self):
         if self.path.split('?')[0] != '/spotify.mp3': self.send_error(404); return
-        self.send_response(200); self.send_header('Content-Type', 'audio/mpeg'); self.send_header('Cache-Control', 'no-cache'); self.end_headers()
+        self.send_response(200); self.send_header('Content-Type', 'audio/mpeg'); self.send_header('Cache-Control', 'no-cache')
+        self.send_header('icy-name', 'Spotify'); self.end_headers()
     def do_GET(self):
         global last_listener_change
         path = self.path.split('?')[0]
@@ -388,6 +389,9 @@ class H(BaseHTTPRequestHandler):
         threading.Thread(target=feed, daemon=True).start()
         try:
             self.send_response(200); self.send_header('Content-Type', 'audio/mpeg'); self.send_header('Cache-Control', 'no-cache')
+            # A live stream, as internet radio marks it: the Hatch (0.1.1) reopens such a stream after a drop instead of
+            # ending the story (#60); a plain MP3 without the header it treats as a file and never replays.
+            self.send_header('icy-name', 'Spotify')
             self.end_headers()
             while True:
                 d = ff.stdout.read(4096)
