@@ -229,7 +229,7 @@ AudioPipelineState AudioPipeline::process_state() {
   // failed and the media player stayed ANNOUNCING for 11 min (the i2s speaker also had its error flag set). If we are
   // still not stopped 10 s after the error, say where we are (once) and, if it is only the speaker that hasn't
   // finished, stop it.
-  if (this->error_ms_ != 0 && millis() - this->error_ms_ > 10000) {
+  if (this->error_ms_ != 0 && (int32_t) (millis() - this->error_ms_) > 10000) {  // signed: error_ms_ may be now + 1
     ESP_LOGW(TAG, "Still not stopped 10 s after an error: tasks %d/%d, finishing %d, speaker running %d, bits 0x%06x",
              (int) this->read_task_.is_created(), (int) this->decode_task_.is_created(), (int) this->is_finishing_,
              (int) this->speaker_->is_running(), (unsigned) event_bits);
@@ -334,8 +334,19 @@ esp_err_t AudioPipeline::start_tasks_() {
   if (!this->read_task_.is_created()) {
     // Reader task uses the AudioReader class which uses esp_http_client. This crashes on IDF 5.4 if the task stack is
     // in PSRAM. As a workaround, always allocate the read task in internal memory.
-    if (!this->read_task_.create(read_task, (this->base_name_ + "_read").c_str(), READ_TASK_STACK_SIZE, (void *) this,
-                                 this->priority_, false)) {
+    // HATCH PATCH (#56): the reader goes on core 0 with Wi-Fi and the decoder, one priority step below the decoder.
+    // Unpinned at priority 5 it ran on the main loop's core (1) whenever core 0 was busy and, while a stream filled its
+    // 2.5 MB buffer at link speed, held the main loop up 150-620 ms at every stream start (clock, buttons, light).
+    // Below the decoder it can't starve the audio either: the decoder blocks on the speaker most of the time.
+    bool ok;
+    if (hatch_reader_on_core0) {
+      ok = this->read_task_.create_pinned(read_task, (this->base_name_ + "_read").c_str(), READ_TASK_STACK_SIZE,
+                                          (void *) this, this->priority_ > 1 ? this->priority_ - 1 : 1, false, 0);
+    } else {
+      ok = this->read_task_.create(read_task, (this->base_name_ + "_read").c_str(), READ_TASK_STACK_SIZE, (void *) this,
+                                   this->priority_, false);
+    }
+    if (!ok) {
       return ESP_ERR_NO_MEM;
     }
   }
@@ -373,13 +384,14 @@ void AudioPipeline::read_task(void *params) {
       event.source = InfoErrorSource::READER;
       esp_err_t err = ESP_OK;
 
-      std::unique_ptr<audio::AudioReader> reader =
-          make_unique<audio::AudioReader>(this_pipeline->transfer_buffer_size_);
+      // HATCH PATCH (#60): a URL stream that drops comes back (hatch_stream_reader.h); files from flash as before.
+      std::unique_ptr<HatchStreamReader> reader = make_unique<HatchStreamReader>(this_pipeline->transfer_buffer_size_);
+      const bool is_url = !(event_bits & EventGroupBits::READER_COMMAND_INIT_FILE);
 
-      if (event_bits & EventGroupBits::READER_COMMAND_INIT_FILE) {
+      if (!is_url) {
         err = reader->start(this_pipeline->current_audio_file_, this_pipeline->current_audio_file_type_);
       } else {
-        err = reader->start(this_pipeline->current_uri_, this_pipeline->current_audio_file_type_);
+        err = reader->start_stream(this_pipeline->current_uri_, this_pipeline->current_audio_file_type_);
       }
 
       if (err == ESP_OK) {
@@ -421,7 +433,7 @@ void AudioPipeline::read_task(void *params) {
           break;
         }
 
-        audio::AudioReaderState reader_state = reader->read();
+        audio::AudioReaderState reader_state = is_url ? reader->read_stream() : reader->read();
 
         if (reader_state == audio::AudioReaderState::FINISHED) {
           break;

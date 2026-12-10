@@ -9,6 +9,8 @@
 #include "esphome/components/speaker/speaker.h"
 
 #include "esphome/core/static_task.h"
+
+#include "hatch_stream_reader.h"  // HATCH PATCH (#60)
 #include "esphome/core/helpers.h"
 
 #include "esp_err.h"
@@ -50,6 +52,10 @@ class HatchPinnedTask : public StaticTask {
     return true;
   }
 };
+
+// HATCH PATCH (#56): where the stream reader runs. true (the default): pinned to core 0, one priority step below the
+// decoder; false: ESPHome's placement (any core, the pipeline's priority). Test builds switch it to compare.
+inline volatile bool hatch_reader_on_core0 = true;
 
 // Internal sink/source buffers for reader and decoder
 static const size_t DEFAULT_TRANSFER_BUFFER_SIZE = 24 * 1024;
@@ -174,7 +180,7 @@ class AudioPipeline final {
 
   // Handles reading the media file from flash or a url
   static void read_task(void *params);
-  StaticTask read_task_;
+  HatchPinnedTask read_task_;  // HATCH PATCH (#56): pinned to core 0, below the decoder
 
   // Decodes the media file into PCM audio
   static void decode_task(void *params);

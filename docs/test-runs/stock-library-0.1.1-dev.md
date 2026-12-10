@@ -93,3 +93,13 @@ on 12-03 (up to 18.2 s, in a story session of over three hours).
 
 Not run: S10 and H7 (the maintainer), S12 (needs the Home Assistant deploy), U3 (needs a release manifest). Afterwards
 the Hatch was put back (Water, volume 0.45, Story Light on, light off, clock display on) and read back.
+
+## S12 on dev.5, after the Home Assistant deploy (12-09, nobody home)
+
+The household's Home Assistant took the stock library's side on 12-09 (the maintainer approved it in that session):
+`tools/hatch/stock_library.json`, the `hatch_stories.py` and `hatch_toot.yaml` hunks of this branch, ported by hand
+into the live configuration; 797 stories in 27 collections after the regeneration, the pickers on both dashboards.
+
+| Row | Result on dev.5 |
+|---|---|
+| S12 | **pass** (16:08-16:11, volume 0.05, run by the Home Assistant session): Hatch Kids: Stories / 001 "Japanese Fairy Tales" from the picker; Water stopped, `now_playing` = `stories/card:RestMini_Sounds/JapaneseFairtales_20210211.mp3\|<start>`, Card Play acknowledged `playing:`. A toot 45.5 s in (`done:sfx/toot_braap.wav`), then the story resumed `@44.5` (expected 44.5), 3.9 s after the press. The Cyrillic-named "Chocolate Сhip Сookies" (Hatch Restore: Sleep Stories) started from the picker too (`playing:Restore_Sounds/Chocolate_Сhip_Сookies_20191231.mp3`). Water back at 0.45. Checked by state and acknowledgement, not by ear |
