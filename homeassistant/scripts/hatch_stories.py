@@ -41,6 +41,7 @@ for c, sec, title, f, dur in sorted(stories, key=lambda x: (x[0], x[1])):
 # stories, breathing; Restore meditations, books, soundscapes), listed in tools/hatch/stock_library.json. Every Hatch
 # Rest 2nd gen card has these files, so they play straight from it: "file" is card:<path on the card> and PLAY sends
 # that path to Card Play (the firmware decodes the MP3s). Never streamed: HA does not have these files.
+# (hatch-rest-hack stock-library 5588ad8, deployed 2026-12-09)
 STOCK = os.path.expanduser('~/server/configs/homeassistant/tools/hatch/stock_library.json')
 if os.path.exists(STOCK):
     for col in json.load(open(STOCK, encoding='utf-8'))['collections']:
@@ -52,10 +53,7 @@ if os.path.exists(STOCK):
             cols.setdefault(col['key'], []).append((f"{i + 1:03d} · {it['title']}{long_}", f))
 # 2026-10-13 the parent: "I want the current playlist to be an option for bedtime stories and work like the others" -
 # every Spotify playlist whose name starts with "Hatch" becomes a collection "Spotify: <name>", one entry per track.
-# Its "file" is spotify:<playlist id>:<position>:<track id>:<seconds>; PLAY hands those to script.hatch_spotify_story_track.
-# 2026-11-18 (#59): an item that isn't a track (a podcast episode in the playlist) gets its kind as a sixth field,
-# spotify:<playlist id>:<position>:<id>:<seconds>:episode, so the play asks for spotify:episode:<id> (librespot plays an
-# episode from its show, not from the playlist) instead of a track uri that doesn't exist.
+# Its "file" is spotify:<playlist id>:<position>:<track id>:<seconds>[:<kind, when not a track, e.g. episode>]; PLAY hands those to script.hatch_spotify_story_track.
 def _spotify_playlists():
     try:
         r = subprocess.run(['docker', 'exec', 'homeassistant', 'python3', '/config/tools/spotify/hatch_playlists.py', '--tracks'],
@@ -71,11 +69,29 @@ def _spotify_playlists():
         # drop the pickers and break Next/Bedtime mid-chain); hatch_spotify_sync.py retries on its next run
         sys.exit(f'spotify playlists unavailable ({type(ex).__name__}: {str(ex)[:120]}); nothing written')
 import subprocess
+# 2026-11-10 the parent: "I want it filtered by story type ... I don't want peppa playing in this shuffle" (the other parent added 52
+# Peppa Pig stories to "Hatch - Bedtime"): within a playlist, every artist/series with 3+ entries becomes its own
+# collection "Spotify: <series>" (own picker, own shuffle pool); the rest stays in "Spotify: <playlist>". Labels keep
+# the playlist position, so "last played" survives the split. Episodes have no artist and stay in the playlist's one.
+from collections import Counter
+SERIES_MIN = 3
+_series = lambda t: (t.get('artists') or '').split(',')[0].strip()
+_slug = lambda x: re.sub(r'[^a-z0-9]+', '-', x.lower()).strip('-')
 for pl in _spotify_playlists():
-    key = 'spotify-' + re.sub(r'[^a-z0-9]+', '-', pl['name'].lower()).strip('-')
-    NAMES[key] = 'Spotify: ' + pl['name']
+    base = 'spotify-' + _slug(pl['name'])
+    NAMES[base] = 'Spotify: ' + pl['name']
     pid = pl['uri'].split(':')[-1]
-    for i, t in enumerate(pl.get('items') or []):
+    items = pl.get('items') or []
+    big = {s for s, n in Counter(_series(t) for t in items if _series(t)).items() if n >= SERIES_MIN}
+    for i, t in enumerate(items):
+        s = _series(t)
+        key = ('spotify-' + _slug(s)) if s in big else base
+        if key != base:
+            NAMES[key] = 'Spotify: ' + s
+        # 2026-11-18 (#59): a playlist item that is not a track (a podcast episode: spotify:episode:<id>) gets its kind
+        # as a sixth field. The script built spotify:track:<id> for everything, librespot could not find that in the
+        # playlist and played the playlist's FIRST item ("Guess How Much I Love You" played The Little Mermaid, 11-11).
+        # Tracks keep their five fields, so no existing entry changes.
         kind = t['uri'].split(':')[1] if t['uri'].count(':') >= 2 else 'track'
         f = f"spotify:{pid}:{i}:{t['uri'].split(':')[-1]}:{t['duration_s']}" + ('' if kind == 'track' else f':{kind}')
         stories.append((key, i + 1, t['name'], f, t['duration_s']))
@@ -174,6 +190,9 @@ PLAY = ("""- variables:
         message: >-
           Story "{{ collection }} / {{ label }}" did not start from the SD card{{ '' if card_ok else ' (not on the card)' }}.
           Not streaming: {{ 'only on the card' if file[:5] == 'card:' else 'night' if night else 'Hatch state not fresh' }}.
+        data:
+          url: /dashboard-wip/nursery
+          clickAction: /dashboard-wip/nursery
     - stop: "Story did not start from the card; no stream (night or stale Hatch state)"
 - if: "{{ not via_card }}"
   then:
