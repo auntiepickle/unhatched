@@ -125,6 +125,20 @@ class HatchStreamReader : public audio::AudioReader {
     }
 
     if (esp_http_client_is_complete_data_received(this->client_)) {
+      // The client may still hold bytes that came in with the headers (a short answer: the end of a file after a
+      // resume, or a small file); it counts them as received already. Take them first, then judge the end.
+      if (this->output_transfer_buffer_->free() > 0) {
+        int n = esp_http_client_read(this->client_, (char *) this->output_transfer_buffer_->get_buffer_end(),
+                                     this->output_transfer_buffer_->free());
+        if (n > 0) {
+          this->output_transfer_buffer_->increase_buffer_length(n);
+          this->received_ += (uint64_t) n;
+          this->last_data_read_ms_ = millis();
+          return audio::AudioReaderState::READING;
+        }
+      } else {
+        return audio::AudioReaderState::READING;  // room first
+      }
       if (this->live_mp3_)
         return this->dropped_("closed by the server");
       if (this->length_ > 0 && this->received_ < (uint64_t) this->length_)
@@ -186,6 +200,8 @@ class HatchStreamReader : public audio::AudioReader {
   audio::AudioReaderState dropped_(const char *why) {
     this->cleanup_connection_();
     uint32_t now = millis();
+    if (this->in_spell_ && now - this->back_ms_ > HEALTHY_MS)
+      this->in_spell_ = false;  // long enough since the last comeback (e.g. a pause since then): a new spell
     // The first drop of a spell is tried again at once; a comeback that drops again (within HEALTHY_MS) waits
     // RETRY_GAP_MS first, so a server that answers and closes at once is not hammered for the whole window.
     this->next_try_ms_ = this->in_spell_ ? now + RETRY_GAP_MS : now;
