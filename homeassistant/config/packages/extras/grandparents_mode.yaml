@@ -80,6 +80,9 @@ grandparents_mode:
                     title: Nursery Hatch
                     message: "Grandparents Mode: Water did not start from the SD card (sound {{ states('select.nursery_hatch_sound') }}, SD playing {{ states('binary_sensor.nursery_hatch_sd_sound_playing') }}). Not streaming; check the Hatch."
         # 16:30: clock / display / light AFTER the card has started, so the select isn't sent in the same burst
+                    data:
+                      url: /dashboard-wip/nursery
+                      clickAction: /dashboard-wip/nursery
         - action: switch.turn_off
           continue_on_error: true
           target:

@@ -73,7 +73,7 @@ hatch_toot:
             np: "{{ states('input_text.nursery_hatch_now_playing') }}"
             np_file: "{{ np.split('|')[0] if '|' in np else '' }}"
             np_start: "{{ (np.split('|')[1] | float(0)) if '|' in np else 0 }}"
-            # stories/card:<path> = the stock card's own audio (2026-11-14), resumed by its path on the card
+            # stories/card:<path> = the stock card's own audio (2026-12-09 stock-library deploy), resumed by its path on the card
             item_ok: >-
               {{ np_start > 0 and '..' not in np_file and (np_file is match('^(stories|themes)/[a-z0-9_./-]+\\.flac$')
                  or np_file is match('^stories/card:[A-Za-z_]+/[\\w. -]+\\.(mp3|wav)$')) }}

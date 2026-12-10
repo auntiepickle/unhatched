@@ -376,10 +376,263 @@ views:
         conditions:
         - condition: state
           entity: input_select.nursery_hatch_collection
+          state: 'Hatch Kids: Space Explorers'
+        card:
+          type: custom:mushroom-select-card
+          entity: input_select.nursery_hatch_story_hatch_kids_space
+          name: Pick a story
+          icon: mdi:book-open-page-variant
+          fill_container: true
+      - type: conditional
+        conditions:
+        - condition: state
+          entity: input_select.nursery_hatch_collection
+          state: 'Hatch Kids: Dinosaur Explorers'
+        card:
+          type: custom:mushroom-select-card
+          entity: input_select.nursery_hatch_story_hatch_kids_dinosaurs
+          name: Pick a story
+          icon: mdi:book-open-page-variant
+          fill_container: true
+      - type: conditional
+        conditions:
+        - condition: state
+          entity: input_select.nursery_hatch_collection
+          state: 'Hatch Kids: Magical Places'
+        card:
+          type: custom:mushroom-select-card
+          entity: input_select.nursery_hatch_story_hatch_kids_magical_places
+          name: Pick a story
+          icon: mdi:book-open-page-variant
+          fill_container: true
+      - type: conditional
+        conditions:
+        - condition: state
+          entity: input_select.nursery_hatch_collection
+          state: 'Hatch Kids: Feelings'
+        card:
+          type: custom:mushroom-select-card
+          entity: input_select.nursery_hatch_story_hatch_kids_feelings
+          name: Pick a story
+          icon: mdi:book-open-page-variant
+          fill_container: true
+      - type: conditional
+        conditions:
+        - condition: state
+          entity: input_select.nursery_hatch_collection
+          state: 'Hatch Kids: Stories'
+        card:
+          type: custom:mushroom-select-card
+          entity: input_select.nursery_hatch_story_hatch_kids_stories
+          name: Pick a story
+          icon: mdi:book-open-page-variant
+          fill_container: true
+      - type: conditional
+        conditions:
+        - condition: state
+          entity: input_select.nursery_hatch_collection
+          state: 'Hatch Kids: Breathing & Calm'
+        card:
+          type: custom:mushroom-select-card
+          entity: input_select.nursery_hatch_story_hatch_kids_breathing
+          name: Pick a story
+          icon: mdi:book-open-page-variant
+          fill_container: true
+      - type: conditional
+        conditions:
+        - condition: state
+          entity: input_select.nursery_hatch_collection
+          state: 'Hatch Kids: Baby Words & Numbers'
+        card:
+          type: custom:mushroom-select-card
+          entity: input_select.nursery_hatch_story_hatch_kids_baby_words
+          name: Pick a story
+          icon: mdi:book-open-page-variant
+          fill_container: true
+      - type: conditional
+        conditions:
+        - condition: state
+          entity: input_select.nursery_hatch_collection
+          state: 'Hatch Kids: Songs & Lullabies'
+        card:
+          type: custom:mushroom-select-card
+          entity: input_select.nursery_hatch_story_hatch_kids_songs
+          name: Pick a story
+          icon: mdi:book-open-page-variant
+          fill_container: true
+      - type: conditional
+        conditions:
+        - condition: state
+          entity: input_select.nursery_hatch_collection
+          state: 'Hatch Kids: Music'
+        card:
+          type: custom:mushroom-select-card
+          entity: input_select.nursery_hatch_story_hatch_kids_music
+          name: Pick a story
+          icon: mdi:book-open-page-variant
+          fill_container: true
+      - type: conditional
+        conditions:
+        - condition: state
+          entity: input_select.nursery_hatch_collection
+          state: 'Hatch Kids: Soundscapes'
+        card:
+          type: custom:mushroom-select-card
+          entity: input_select.nursery_hatch_story_hatch_kids_soundscapes
+          name: Pick a story
+          icon: mdi:book-open-page-variant
+          fill_container: true
+      - type: conditional
+        conditions:
+        - condition: state
+          entity: input_select.nursery_hatch_collection
+          state: 'Hatch Restore: Sleep Stories'
+        card:
+          type: custom:mushroom-select-card
+          entity: input_select.nursery_hatch_story_hatch_restore_sleep_stories
+          name: Pick a story
+          icon: mdi:book-open-page-variant
+          fill_container: true
+      - type: conditional
+        conditions:
+        - condition: state
+          entity: input_select.nursery_hatch_collection
+          state: 'Hatch Restore: Classic Books'
+        card:
+          type: custom:mushroom-select-card
+          entity: input_select.nursery_hatch_story_hatch_restore_classic_books
+          name: Pick a story
+          icon: mdi:book-open-page-variant
+          fill_container: true
+      - type: conditional
+        conditions:
+        - condition: state
+          entity: input_select.nursery_hatch_collection
+          state: 'Hatch Restore: Sleep Meditations'
+        card:
+          type: custom:mushroom-select-card
+          entity: input_select.nursery_hatch_story_hatch_restore_sleep_meditations
+          name: Pick a story
+          icon: mdi:book-open-page-variant
+          fill_container: true
+      - type: conditional
+        conditions:
+        - condition: state
+          entity: input_select.nursery_hatch_collection
+          state: 'Hatch Restore: Meditations'
+        card:
+          type: custom:mushroom-select-card
+          entity: input_select.nursery_hatch_story_hatch_restore_meditations
+          name: Pick a story
+          icon: mdi:book-open-page-variant
+          fill_container: true
+      - type: conditional
+        conditions:
+        - condition: state
+          entity: input_select.nursery_hatch_collection
+          state: 'Hatch Restore: Gratitude & Kindness'
+        card:
+          type: custom:mushroom-select-card
+          entity: input_select.nursery_hatch_story_hatch_restore_gratitude
+          name: Pick a story
+          icon: mdi:book-open-page-variant
+          fill_container: true
+      - type: conditional
+        conditions:
+        - condition: state
+          entity: input_select.nursery_hatch_collection
+          state: 'Hatch Restore: Breathwork'
+        card:
+          type: custom:mushroom-select-card
+          entity: input_select.nursery_hatch_story_hatch_restore_breathwork
+          name: Pick a story
+          icon: mdi:book-open-page-variant
+          fill_container: true
+      - type: conditional
+        conditions:
+        - condition: state
+          entity: input_select.nursery_hatch_collection
+          state: 'Hatch Restore: Yoga & Movement'
+        card:
+          type: custom:mushroom-select-card
+          entity: input_select.nursery_hatch_story_hatch_restore_yoga
+          name: Pick a story
+          icon: mdi:book-open-page-variant
+          fill_container: true
+      - type: conditional
+        conditions:
+        - condition: state
+          entity: input_select.nursery_hatch_collection
+          state: 'Hatch Restore: Soundscapes'
+        card:
+          type: custom:mushroom-select-card
+          entity: input_select.nursery_hatch_story_hatch_restore_soundscapes
+          name: Pick a story
+          icon: mdi:book-open-page-variant
+          fill_container: true
+      - type: conditional
+        conditions:
+        - condition: state
+          entity: input_select.nursery_hatch_collection
+          state: 'Hatch Restore: Music'
+        card:
+          type: custom:mushroom-select-card
+          entity: input_select.nursery_hatch_story_hatch_restore_music
+          name: Pick a story
+          icon: mdi:book-open-page-variant
+          fill_container: true
+      - type: conditional
+        conditions:
+        - condition: state
+          entity: input_select.nursery_hatch_collection
+          state: 'Hatch Restore: Sound Baths & Bowls'
+        card:
+          type: custom:mushroom-select-card
+          entity: input_select.nursery_hatch_story_hatch_restore_sound_baths
+          name: Pick a story
+          icon: mdi:book-open-page-variant
+          fill_container: true
+      - type: conditional
+        conditions:
+        - condition: state
+          entity: input_select.nursery_hatch_collection
+          state: 'Hatch Restore: More'
+        card:
+          type: custom:mushroom-select-card
+          entity: input_select.nursery_hatch_story_hatch_restore_more
+          name: Pick a story
+          icon: mdi:book-open-page-variant
+          fill_container: true
+      - type: conditional
+        conditions:
+        - condition: state
+          entity: input_select.nursery_hatch_collection
+          state: 'Spotify: Roy Dotrice'
+        card:
+          type: custom:mushroom-select-card
+          entity: input_select.nursery_hatch_story_spotify_roy_dotrice
+          name: Pick a story
+          icon: mdi:spotify
+          fill_container: true
+      - type: conditional
+        conditions:
+        - condition: state
+          entity: input_select.nursery_hatch_collection
           state: 'Spotify: Hatch - Bedtime'
         card:
           type: custom:mushroom-select-card
           entity: input_select.nursery_hatch_story_spotify_hatch_bedtime
+          name: Pick a story
+          icon: mdi:spotify
+          fill_container: true
+      - type: conditional
+        conditions:
+        - condition: state
+          entity: input_select.nursery_hatch_collection
+          state: 'Spotify: Peppa Pig Stories'
+        card:
+          type: custom:mushroom-select-card
+          entity: input_select.nursery_hatch_story_spotify_peppa_pig_stories
           name: Pick a story
           icon: mdi:spotify
           fill_container: true
@@ -600,10 +853,6 @@ views:
         - type: custom:mushroom-entity-card
           entity: binary_sensor.ZIGBEE_SENSOR_occupancy
           name: Sensor 1
-          layout: vertical
-        - type: custom:mushroom-entity-card
-          entity: binary_sensor.nursery_motion_sensor_2_occupancy
-          name: Sensor 2
           layout: vertical
         - type: custom:mushroom-entity-card
           entity: sensor.nursery_vibration_sensor_action
@@ -869,6 +1118,270 @@ views:
         entity: input_select.nursery_hatch_story_misc
         name: Pick a story
         icon: mdi:book-open-page-variant
+        fill_container: true
+    - type: conditional
+      conditions:
+      - condition: state
+        entity: input_select.nursery_hatch_collection
+        state: 'Hatch Kids: Space Explorers'
+      card:
+        type: custom:mushroom-select-card
+        entity: input_select.nursery_hatch_story_hatch_kids_space
+        name: Pick a story
+        icon: mdi:book-open-page-variant
+        fill_container: true
+    - type: conditional
+      conditions:
+      - condition: state
+        entity: input_select.nursery_hatch_collection
+        state: 'Hatch Kids: Dinosaur Explorers'
+      card:
+        type: custom:mushroom-select-card
+        entity: input_select.nursery_hatch_story_hatch_kids_dinosaurs
+        name: Pick a story
+        icon: mdi:book-open-page-variant
+        fill_container: true
+    - type: conditional
+      conditions:
+      - condition: state
+        entity: input_select.nursery_hatch_collection
+        state: 'Hatch Kids: Magical Places'
+      card:
+        type: custom:mushroom-select-card
+        entity: input_select.nursery_hatch_story_hatch_kids_magical_places
+        name: Pick a story
+        icon: mdi:book-open-page-variant
+        fill_container: true
+    - type: conditional
+      conditions:
+      - condition: state
+        entity: input_select.nursery_hatch_collection
+        state: 'Hatch Kids: Feelings'
+      card:
+        type: custom:mushroom-select-card
+        entity: input_select.nursery_hatch_story_hatch_kids_feelings
+        name: Pick a story
+        icon: mdi:book-open-page-variant
+        fill_container: true
+    - type: conditional
+      conditions:
+      - condition: state
+        entity: input_select.nursery_hatch_collection
+        state: 'Hatch Kids: Stories'
+      card:
+        type: custom:mushroom-select-card
+        entity: input_select.nursery_hatch_story_hatch_kids_stories
+        name: Pick a story
+        icon: mdi:book-open-page-variant
+        fill_container: true
+    - type: conditional
+      conditions:
+      - condition: state
+        entity: input_select.nursery_hatch_collection
+        state: 'Hatch Kids: Breathing & Calm'
+      card:
+        type: custom:mushroom-select-card
+        entity: input_select.nursery_hatch_story_hatch_kids_breathing
+        name: Pick a story
+        icon: mdi:book-open-page-variant
+        fill_container: true
+    - type: conditional
+      conditions:
+      - condition: state
+        entity: input_select.nursery_hatch_collection
+        state: 'Hatch Kids: Baby Words & Numbers'
+      card:
+        type: custom:mushroom-select-card
+        entity: input_select.nursery_hatch_story_hatch_kids_baby_words
+        name: Pick a story
+        icon: mdi:book-open-page-variant
+        fill_container: true
+    - type: conditional
+      conditions:
+      - condition: state
+        entity: input_select.nursery_hatch_collection
+        state: 'Hatch Kids: Songs & Lullabies'
+      card:
+        type: custom:mushroom-select-card
+        entity: input_select.nursery_hatch_story_hatch_kids_songs
+        name: Pick a story
+        icon: mdi:book-open-page-variant
+        fill_container: true
+    - type: conditional
+      conditions:
+      - condition: state
+        entity: input_select.nursery_hatch_collection
+        state: 'Hatch Kids: Music'
+      card:
+        type: custom:mushroom-select-card
+        entity: input_select.nursery_hatch_story_hatch_kids_music
+        name: Pick a story
+        icon: mdi:book-open-page-variant
+        fill_container: true
+    - type: conditional
+      conditions:
+      - condition: state
+        entity: input_select.nursery_hatch_collection
+        state: 'Hatch Kids: Soundscapes'
+      card:
+        type: custom:mushroom-select-card
+        entity: input_select.nursery_hatch_story_hatch_kids_soundscapes
+        name: Pick a story
+        icon: mdi:book-open-page-variant
+        fill_container: true
+    - type: conditional
+      conditions:
+      - condition: state
+        entity: input_select.nursery_hatch_collection
+        state: 'Hatch Restore: Sleep Stories'
+      card:
+        type: custom:mushroom-select-card
+        entity: input_select.nursery_hatch_story_hatch_restore_sleep_stories
+        name: Pick a story
+        icon: mdi:book-open-page-variant
+        fill_container: true
+    - type: conditional
+      conditions:
+      - condition: state
+        entity: input_select.nursery_hatch_collection
+        state: 'Hatch Restore: Classic Books'
+      card:
+        type: custom:mushroom-select-card
+        entity: input_select.nursery_hatch_story_hatch_restore_classic_books
+        name: Pick a story
+        icon: mdi:book-open-page-variant
+        fill_container: true
+    - type: conditional
+      conditions:
+      - condition: state
+        entity: input_select.nursery_hatch_collection
+        state: 'Hatch Restore: Sleep Meditations'
+      card:
+        type: custom:mushroom-select-card
+        entity: input_select.nursery_hatch_story_hatch_restore_sleep_meditations
+        name: Pick a story
+        icon: mdi:book-open-page-variant
+        fill_container: true
+    - type: conditional
+      conditions:
+      - condition: state
+        entity: input_select.nursery_hatch_collection
+        state: 'Hatch Restore: Meditations'
+      card:
+        type: custom:mushroom-select-card
+        entity: input_select.nursery_hatch_story_hatch_restore_meditations
+        name: Pick a story
+        icon: mdi:book-open-page-variant
+        fill_container: true
+    - type: conditional
+      conditions:
+      - condition: state
+        entity: input_select.nursery_hatch_collection
+        state: 'Hatch Restore: Gratitude & Kindness'
+      card:
+        type: custom:mushroom-select-card
+        entity: input_select.nursery_hatch_story_hatch_restore_gratitude
+        name: Pick a story
+        icon: mdi:book-open-page-variant
+        fill_container: true
+    - type: conditional
+      conditions:
+      - condition: state
+        entity: input_select.nursery_hatch_collection
+        state: 'Hatch Restore: Breathwork'
+      card:
+        type: custom:mushroom-select-card
+        entity: input_select.nursery_hatch_story_hatch_restore_breathwork
+        name: Pick a story
+        icon: mdi:book-open-page-variant
+        fill_container: true
+    - type: conditional
+      conditions:
+      - condition: state
+        entity: input_select.nursery_hatch_collection
+        state: 'Hatch Restore: Yoga & Movement'
+      card:
+        type: custom:mushroom-select-card
+        entity: input_select.nursery_hatch_story_hatch_restore_yoga
+        name: Pick a story
+        icon: mdi:book-open-page-variant
+        fill_container: true
+    - type: conditional
+      conditions:
+      - condition: state
+        entity: input_select.nursery_hatch_collection
+        state: 'Hatch Restore: Soundscapes'
+      card:
+        type: custom:mushroom-select-card
+        entity: input_select.nursery_hatch_story_hatch_restore_soundscapes
+        name: Pick a story
+        icon: mdi:book-open-page-variant
+        fill_container: true
+    - type: conditional
+      conditions:
+      - condition: state
+        entity: input_select.nursery_hatch_collection
+        state: 'Hatch Restore: Music'
+      card:
+        type: custom:mushroom-select-card
+        entity: input_select.nursery_hatch_story_hatch_restore_music
+        name: Pick a story
+        icon: mdi:book-open-page-variant
+        fill_container: true
+    - type: conditional
+      conditions:
+      - condition: state
+        entity: input_select.nursery_hatch_collection
+        state: 'Hatch Restore: Sound Baths & Bowls'
+      card:
+        type: custom:mushroom-select-card
+        entity: input_select.nursery_hatch_story_hatch_restore_sound_baths
+        name: Pick a story
+        icon: mdi:book-open-page-variant
+        fill_container: true
+    - type: conditional
+      conditions:
+      - condition: state
+        entity: input_select.nursery_hatch_collection
+        state: 'Hatch Restore: More'
+      card:
+        type: custom:mushroom-select-card
+        entity: input_select.nursery_hatch_story_hatch_restore_more
+        name: Pick a story
+        icon: mdi:book-open-page-variant
+        fill_container: true
+    - type: conditional
+      conditions:
+      - condition: state
+        entity: input_select.nursery_hatch_collection
+        state: 'Spotify: Roy Dotrice'
+      card:
+        type: custom:mushroom-select-card
+        entity: input_select.nursery_hatch_story_spotify_roy_dotrice
+        name: Pick a story
+        icon: mdi:spotify
+        fill_container: true
+    - type: conditional
+      conditions:
+      - condition: state
+        entity: input_select.nursery_hatch_collection
+        state: 'Spotify: Hatch - Bedtime'
+      card:
+        type: custom:mushroom-select-card
+        entity: input_select.nursery_hatch_story_spotify_hatch_bedtime
+        name: Pick a story
+        icon: mdi:spotify
+        fill_container: true
+    - type: conditional
+      conditions:
+      - condition: state
+        entity: input_select.nursery_hatch_collection
+        state: 'Spotify: Peppa Pig Stories'
+      card:
+        type: custom:mushroom-select-card
+        entity: input_select.nursery_hatch_story_spotify_peppa_pig_stories
+        name: Pick a story
+        icon: mdi:spotify
         fill_container: true
     - type: horizontal-stack
       cards:
