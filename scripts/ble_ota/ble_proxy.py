@@ -98,12 +98,17 @@ class ProxyHatchDevice:
             if i + 1 >= len(data):
                 break
             length = data[i]
-            if length == 0 or i + length >= len(data):
+            if length == 0:
+                i += 1
+                continue
+            if i + length >= len(data):
                 break
             ad_type = data[i + 1]
             ad_data = data[i + 2:i + 1 + length]
 
-            if ad_type in (0x08, 0x09):
+            if ad_type == 0x09:
+                name = ad_data.decode("utf-8", errors="replace")
+            elif ad_type == 0x08 and not name:
                 name = ad_data.decode("utf-8", errors="replace")
             elif ad_type == 0xFF and len(ad_data) >= 2:
                 company_id = int.from_bytes(ad_data[:2], "little")
