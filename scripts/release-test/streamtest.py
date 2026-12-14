@@ -12,6 +12,7 @@
                                        50 (within 30 s of a comeback) and 120 s
   streamtest.py LOGFILE D3             #60, test build: the Spotify bridge's live MP3 (silence when idle), cut at 40 s;
                                        it must come back live; stopped at 80 s
+  streamtest.py LOGFILE F1             a long direct FLAC story played to its normal end (any build)
   streamtest.py LOGFILE L1             an hour of the bridge's live MP3 with the light dim, no cut (any build);
                                        reconnects to the Hatch as D4 does
   streamtest.py LOGFILE D4             #60, any build: a long direct FLAC story played to its end while Home Assistant
@@ -214,7 +215,8 @@ async def play_through():
     up0, m0 = state.get('Uptime'), time.monotonic()
     before = state.get('Stream Comebacks')
     t0 = time.monotonic()
-    log(f'start {url} for {cap} s' if ROW == 'L1' else f'start {LONG[0]} ({length} s); ask Home Assistant for the Wi-Fi drop now')
+    log(f'start {url} for {cap} s' if ROW == 'L1' else f'start {LONG[0]} ({length} s)'
+        + ('; ask Home Assistant for the Wi-Fi drop now' if ROW == 'D4' else ', played to its end'))
     cc.media_player_command(key['Media'], media_url=url)
     ok = await wait_for('Now Playing', lambda v: str(v).startswith('stream'), 10)
     drops = 0
@@ -245,7 +247,10 @@ async def play_through():
         verdict = 'PASS' if ok and full and not rebooted and not errors else 'FAIL'
     else:
         full = not still and abs(ran - (length + 1.5)) < 10
-        verdict = 'NO DROP (not a test)' if drops == 0 else ('PASS' if ok and full and not rebooted else 'FAIL')
+        if ROW == 'F1':                                                  # a normal end, nothing dropped on purpose
+            verdict = 'PASS' if ok and full and not rebooted and not errors else 'FAIL'
+        else:
+            verdict = 'NO DROP (not a test)' if drops == 0 else ('PASS' if ok and full and not rebooted else 'FAIL')
     log(f'RESULT {ROW}: {verdict}; ran {ran:.1f} s' + ('' if length is None else f' for a {length} s file') + f', {drops} API drops, '
         f'{"rebooted" if rebooted else "no reboot"}, comebacks {comebacks}, '
         f'{len([l for l in since if "rebuffering" in l])} rebuffers seen, {len(errors)} errors seen, '
@@ -284,7 +289,7 @@ async def main():
         await asyncio.sleep(35)                                           # one quiet Loop Time window before the first start
         if ROW in ('D1', 'D2', 'D3'):
             await drop_row(c); return
-        if ROW in ('D4', 'L1'):
+        if ROW in ('D4', 'L1', 'F1'):
             await c.disconnect(); await play_through(); return
         for i, item in enumerate(ITEMS):
             url = BASE + item + '.flac'
