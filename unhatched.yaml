@@ -48,7 +48,7 @@ esphome:
   min_version: 2026.7.0          # tested only on 2026.7.4 (components/speaker is a patched copy of that release)
   project:
     name: auntiepickle.unhatched
-    version: "0.1.1-dev.7"
+    version: "0.1.1-dev.8"
   on_boot:
     - priority: -100
       then:
@@ -160,6 +160,14 @@ wifi:
     ssid: "Hatch-Rest Fallback"
 
 captive_portal:
+
+# BLE: the ESP32's Bluetooth stack, used by Improv for first-run WiFi provisioning and as a safe
+# intermediate step before the stock BLE OTA path. Adds ~200-400 KB to the image (7.75 MB OTA slot,
+# current ~1.6 MB: plenty of room). Memory impact is monitored by the existing debug sensors.
+esp32_ble:
+
+esp32_improv:
+  authorizer: btn_connect
 
 # Control without Home Assistant: the device's own web page (http://<device-ip>/) shows every control (Sound, light,
 # Display, volume, Card Play, ...) and has a REST API. No password by default, like the ESPHome API without a key: set

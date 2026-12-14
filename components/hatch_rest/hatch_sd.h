@@ -12,6 +12,7 @@
 #include "esphome/core/log.h"
 #include <cmath>
 #include "hatch_sd_producer.h"   // MP3 and 44.1 kHz WAV from the stock folders (decoder task + resampler)
+#include "stock_sounds.h"        // stock_sound_path(): file paths for the card's other loops
 
 
 // ---- Audio level tap (for the audio-reactive light effects and the Talk face) ------------------
