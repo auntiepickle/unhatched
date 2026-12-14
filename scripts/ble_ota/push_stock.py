@@ -90,11 +90,15 @@ def main():
     args = p.parse_args()
 
     if args.revert:
-        print("To revert from stock to ESPHome:")
+        print("To attempt revert from stock to ESPHome:")
         print("  1. Unplug the Hatch for 5 seconds, plug back in")
-        print("  2. The bootloader sees stock didn't mark valid -> reverts to ESPHome")
+        print("  2. IF stock didn't mark valid: bootloader reverts to ESPHome")
         print("  3. ESPHome comes up on WiFi within ~30s")
         print(f"  4. Check: ping {args.host}")
+        print()
+        print("  WARNING: If stock marked itself valid, power-cycle won't revert.")
+        print("  WARNING: If you flashed ESPHome back via BLE OTA (step 3 of the")
+        print("  test), the other OTA slot now has ESPHome, not the original backup.")
         return
 
     print("=" * 60)

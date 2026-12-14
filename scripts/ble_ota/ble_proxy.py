@@ -87,42 +87,58 @@ class ProxyHatchDevice:
             await self._api.disconnect()
             self._api = None
 
+    @staticmethod
+    def _parse_ad_structures(data: bytes) -> dict:
+        """Parse BLE AD structures from raw advertisement data."""
+        name = ""
+        mfr_data = {}
+        svc_uuids = []
+        i = 0
+        while i < len(data):
+            if i + 1 >= len(data):
+                break
+            length = data[i]
+            if length == 0 or i + length >= len(data):
+                break
+            ad_type = data[i + 1]
+            ad_data = data[i + 2:i + 1 + length]
+
+            if ad_type in (0x08, 0x09):
+                name = ad_data.decode("utf-8", errors="replace")
+            elif ad_type == 0xFF and len(ad_data) >= 2:
+                company_id = int.from_bytes(ad_data[:2], "little")
+                mfr_data[company_id] = bytes(ad_data[2:])
+            elif ad_type in (0x02, 0x03) and len(ad_data) >= 2:
+                for j in range(0, len(ad_data) - 1, 2):
+                    uuid = f"0000{ad_data[j+1]:02x}{ad_data[j]:02x}-0000-1000-8000-00805f9b34fb"
+                    svc_uuids.append(uuid)
+            elif ad_type in (0x06, 0x07) and len(ad_data) >= 16:
+                for j in range(0, len(ad_data) - 15, 16):
+                    b = ad_data[j:j+16]
+                    uuid = (f"{b[15]:02x}{b[14]:02x}{b[13]:02x}{b[12]:02x}-"
+                            f"{b[11]:02x}{b[10]:02x}-{b[9]:02x}{b[8]:02x}-"
+                            f"{b[7]:02x}{b[6]:02x}-"
+                            f"{b[5]:02x}{b[4]:02x}{b[3]:02x}{b[2]:02x}{b[1]:02x}{b[0]:02x}")
+                    svc_uuids.append(uuid)
+            i += 1 + length
+
+        return {"name": name, "manufacturer_data": mfr_data, "service_uuids": svc_uuids}
+
     def _parse_raw_adverts(self, raw_response):
         """Parse raw advertisement response into individual adverts."""
         results = []
         for adv in raw_response.advertisements:
-            addr = adv.address
-            addr_type = adv.address_type
-            name = adv.name if hasattr(adv, 'name') else ""
-            rssi = adv.rssi if hasattr(adv, 'rssi') else 0
-
-            mfr_data = {}
-            if hasattr(adv, 'manufacturer_data') and adv.manufacturer_data:
-                for md in adv.manufacturer_data:
-                    if hasattr(md, 'data') and md.data:
-                        mfr_data[int(md.uuid, 16)] = bytes(md.data)
-                    elif hasattr(md, 'legacy_data'):
-                        mfr_data[int(md.uuid, 16)] = bytes(md.legacy_data)
-
-            svc_uuids = []
-            if hasattr(adv, 'service_uuids'):
-                svc_uuids = list(adv.service_uuids)
-
-            svc_data = {}
-            if hasattr(adv, 'service_data') and adv.service_data:
-                for sd in adv.service_data:
-                    if hasattr(sd, 'data') and sd.data:
-                        svc_data[sd.uuid] = bytes(sd.data)
-
+            ad = self._parse_ad_structures(bytes(adv.data)) if adv.data else {
+                "name": "", "manufacturer_data": {}, "service_uuids": []
+            }
             results.append({
-                "address_int": addr,
-                "address": int_to_mac(addr),
-                "address_type": addr_type,
-                "name": name,
-                "rssi": rssi,
-                "manufacturer_data": mfr_data,
-                "service_uuids": svc_uuids,
-                "service_data": svc_data,
+                "address_int": adv.address,
+                "address": int_to_mac(adv.address),
+                "address_type": adv.address_type,
+                "name": ad["name"],
+                "rssi": adv.rssi,
+                "manufacturer_data": ad["manufacturer_data"],
+                "service_uuids": ad["service_uuids"],
             })
         return results
 
@@ -377,7 +393,7 @@ async def cmd_scan(args):
     else:
         print(f"\nFound {len(results)} Hatch device(s):")
         for d in results:
-            print(f"  {d['address']}  {d.get('name', '?')}  rssi={d.get('rssi')}")
+            print(f"  {d['address']}  {d.get('name', '?')}  rssi={d.get('rssi')}  addr_type={d.get('address_type', '?')}")
             if d.get('service_uuids'):
                 print(f"    services: {d['service_uuids']}")
             if d.get('manufacturer_data'):
@@ -435,6 +451,10 @@ async def cmd_flash(args):
                 result = str(p)
             wifi_ok = result in ("true", True)
             print(f"  WiFi: {'connected' if wifi_ok else result}")
+
+        if not wifi_ok and not args.ssid:
+            print("\nWARNING: Device may not be on WiFi. OTA requires WiFi to download.")
+            print("Use --ssid/--wifi-password to configure WiFi first.")
 
         if not wifi_ok and args.ssid and args.wifi_password:
             print(f"\nSetting WiFi: {args.ssid}")
