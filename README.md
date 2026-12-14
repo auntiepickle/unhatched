@@ -125,7 +125,7 @@ Names as defined in [`unhatched.yaml`](unhatched.yaml). More detail and example 
 
 ## Quick start
 
-The full procedure, with wiring table, commands and troubleshooting, is in **[docs/flashing.md](docs/flashing.md)**.
+The full procedure, with wiring table, commands and troubleshooting, is in **[docs/flashing.md](docs/flashing.md)**. Alpha testers: start with [docs/alpha-testing.md](docs/alpha-testing.md).
 Read it completely before you pick up the soldering iron.
 
 **Prerequisites**

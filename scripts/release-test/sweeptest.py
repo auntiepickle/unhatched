@@ -20,7 +20,9 @@ MODE, LOG = sys.argv[1], open(sys.argv[2], 'a')
 N = int(sys.argv[3]) if len(sys.argv) > 3 else None
 TEST_VOL = 0.05
 MP3_A, MP3_B = 'RestMini_Sounds/KindnessForAllEvenYou_20210324.mp3', 'Restore_Sounds/GreetYourselfintheMorning_20201201.mp3'
-STREAM = 'http://192.168.1.41:8123/local/hatch/stories/jacobs-english/006_mr_vinegar.flac'   # as streamtest.py
+HA_URL = (os.environ.get('HATCH_HA_URL')                                  # as streamtest.py
+          or re.search(r'^ha_url:\s*"?([^"\n]+)"?', open(f'{REPO}/secrets.yaml').read(), re.M).group(1)).rstrip('/')
+STREAM = HA_URL + '/local/hatch/stories/jacobs-english/006_mr_vinegar.flac'
 BAD = r'card decode failed|did not stop|read error|frames skipped|\[E\](?!\[(i2s_audio\.speaker|component))'
 LATE = r'Parent bus is busy'                                        # #43: the speaker starts a second late; counted, not a failure
 QUIET = ('Heap Free', 'Heap Max Block', 'PSRAM Free', 'Loop Time', 'Uptime')

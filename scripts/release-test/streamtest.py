@@ -36,11 +36,15 @@ LOG = open(sys.argv[1], 'a')
 ROW = sys.argv[2]
 CAP = float(sys.argv[3]) if len(sys.argv) > 3 else 75.0
 TEST_VOL = 0.05
-BASE = 'http://192.168.1.41:8123/local/hatch/stories/'
+# Home Assistant's address: HATCH_HA_URL, else secrets.yaml's ha_url (as the firmware build). The Spotify bridge runs
+# on the same host, port 8097, unless HATCH_BRIDGE_URL says otherwise.
+HA_URL = os.environ.get('HATCH_HA_URL') or re.search(r'^ha_url:\s*"?([^"\n]+)"?', open(f'{REPO}/secrets.yaml').read(), re.M).group(1)
+HA_URL = HA_URL.rstrip('/')
+BASE = HA_URL + '/local/hatch/stories/'
 H5 = ['jacobs-english/018_the_story_of_the_three_bears', 'jacobs-english/006_mr_vinegar',
       'grimm-hunt/058_the_dog_and_the_sparrow', 'grimm-hunt/001_the_frog_king_or_iron_henry']
 LONG = ('jacobs-english/006_mr_vinegar', 484.3)            # rc.8 T6: played 485.8 s
-BRIDGE = 'http://192.168.1.41:8097/spotify.mp3'
+BRIDGE = os.environ.get('HATCH_BRIDGE_URL') or re.sub(r':\d+$', '', HA_URL) + ':8097/spotify.mp3'
 ITEMS = {'H5': H5, 'H6': ['jacobs-english/006_mr_vinegar', 'grimm-hunt/058_the_dog_and_the_sparrow'],
          'AB': H5 + H5}.get(ROW, [])
 DIM = dict(state=True, brightness=0.2509804, color_mode=35, rgb=(0.2235294, 1.0, 0.6666667), color_brightness=1.0,
