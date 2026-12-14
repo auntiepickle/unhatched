@@ -144,19 +144,27 @@ def main():
         file_map = dict(MULTI_FILES)
 
     print("Files:")
+    invalid = []
     for url_path, file_path in file_map.items():
         if os.path.exists(file_path):
             info = validate_firmware(file_path)
             project = info.get("project_name", "?")
             version = info.get("app_version", "?")
+            valid = "OK" if info.get("valid") else f"INVALID: {info.get('error', '?')}"
             print(f"  {url_path:15s} → {os.path.basename(file_path)}")
-            print(f"                   {info['size']:,} B, {project} {version}")
+            print(f"                   {info['size']:,} B, {project} {version}, {valid}")
+            if not info.get("valid"):
+                print(f"  WARNING: {file_path} failed validation — will NOT be served")
+                invalid.append(url_path)
         else:
             print(f"  {url_path:15s} → MISSING: {file_path}")
+    for k in invalid:
+        del file_map[k]
 
     MultiHandler.file_map = file_map
 
     server = http.server.HTTPServer((args.bind, args.port), MultiHandler)
+    server.timeout = 30
     print(f"\nServing on http://{args.bind}:{args.port}/")
     print(f"  Info: http://0.0.0.0:{args.port}/info")
     for url_path in file_map:

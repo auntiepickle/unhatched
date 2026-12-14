@@ -107,17 +107,20 @@ class HatchDevice:
                 self._rx = c.uuid
 
         if not self._tx:
-            # Fall back to ordered characteristics
             chars = sorted(uart.characteristics, key=lambda c: c.uuid)
             if len(chars) >= 2:
                 self._tx = chars[0].uuid
                 self._rx = chars[1].uuid
 
+        if not self._tx:
+            raise RuntimeError("No writable characteristic found on UART service")
+        if not self._rx:
+            raise RuntimeError("No notify characteristic found on UART service")
+
         log.info("TX: %s", self._tx)
         log.info("RX: %s", self._rx)
 
-        if self._rx:
-            await self.client.start_notify(self._rx, self._on_rx)
+        await self.client.start_notify(self._rx, self._on_rx)
 
         # Print all services for debugging
         for s in svcs:
@@ -127,7 +130,6 @@ class HatchDevice:
 
     def _on_rx(self, _sender, data: bytearray):
         try:
-            # May be chunked — accumulate until valid JSON
             self._raw_buf.extend(data)
             text = self._raw_buf.decode("utf-8", errors="replace")
             msg = json.loads(text)
@@ -137,10 +139,12 @@ class HatchDevice:
             if rid is not None:
                 self._responses.setdefault(rid, []).append(msg)
         except json.JSONDecodeError:
-            # Partial packet, keep buffering
-            pass
+            if len(self._raw_buf) > 4096:
+                log.warning("RX buffer overflow (%d bytes), clearing", len(self._raw_buf))
+                self._raw_buf.clear()
         except Exception as e:
-            log.debug("RX parse error: %s", e)
+            log.debug("RX parse error: %s, clearing buffer", e)
+            self._raw_buf.clear()
 
     async def command(self, cmd, payload=None, timeout=5.0):
         """Send a command, wait for response."""
@@ -339,7 +343,10 @@ async def cmd_flash(args):
         wifi_ok = False
         if resp:
             p = resp[0].get("payload", resp[0])
-            result = p.get("result", "")
+            if isinstance(p, dict):
+                result = p.get("result", "")
+            else:
+                result = str(p)
             wifi_ok = result in ("true", True)
             print(f"  WiFi: {'connected' if wifi_ok else result}")
 
@@ -355,7 +362,7 @@ async def cmd_flash(args):
                     resp = await dev.command("is_connected_to_wifi")
                     if resp:
                         p = resp[0].get("payload", resp[0])
-                        r = p.get("result", "")
+                        r = p.get("result", "") if isinstance(p, dict) else str(p)
                         if r in ("true", True):
                             print("  Connected!")
                             wifi_ok = True
@@ -382,7 +389,6 @@ async def cmd_flash(args):
 
         # Send OTA command
         print("\nTriggering OTA update...")
-        # Try different payload formats
         resp = await dev.command(
             "ota_update_primary_from_url",
             {"url": firmware_url},
@@ -391,38 +397,33 @@ async def cmd_flash(args):
 
         if resp:
             for r in resp:
-                print(f"  Response: {json.dumps(r.get('payload', r))}")
+                payload = r.get("payload", r)
+                print(f"  Response: {json.dumps(payload)}")
+                if isinstance(payload, dict) and payload.get("error"):
+                    print(f"\nERROR: Device rejected OTA: {payload['error']}")
+                    return False
         else:
-            # Try without payload wrapper
-            resp = await dev.command(
-                "ota_update_primary_from_url",
-                firmware_url,  # bare string payload
-                timeout=15.0,
-            )
-            if resp:
-                for r in resp:
-                    print(f"  Response: {json.dumps(r.get('payload', r))}")
-            else:
-                print("  (no response — device may be downloading)")
+            print("  (no response within 15s — device may be downloading)")
 
-        print("\nOTA triggered. Watch the device:")
+        print("\nOTA command sent. Watch the device:")
         print("  - LED may change during download/flash")
         print("  - Device reboots when done (~30-120s)")
         print("  - After reboot, look for 'Hatch-Rest Fallback' WiFi AP")
         print("  - Connect to that AP to configure the new firmware")
         print("\nDO NOT unplug during update.")
 
-        # Monitor
-        print("\nWaiting 60s for status updates...")
-        for i in range(60):
+        # Monitor — wait long enough for download + flash (up to 180s)
+        print("\nWaiting up to 180s for device to download and reboot...")
+        for i in range(180):
             await asyncio.sleep(1)
             if not dev.client.is_connected:
                 print(f"\n  Device disconnected at {i+1}s — likely rebooting!")
-                break
-            if (i + 1) % 15 == 0:
-                print(f"  ... {i+1}s")
+                return True
+            if (i + 1) % 30 == 0:
+                print(f"  ... {i+1}s, still connected")
 
-        return True
+        print("\n  Device stayed connected for 180s — OTA may not have started.")
+        return False
 
     finally:
         await dev.disconnect()

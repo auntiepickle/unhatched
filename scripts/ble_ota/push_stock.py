@@ -31,6 +31,8 @@ OTA_PORT = 3232
 
 def validate_firmware(path):
     data = path.read_bytes()
+    if len(data) < 32:
+        return None, f"File too small: {len(data)} bytes"
     if data[0] != 0xE9:
         return None, f"Bad magic: 0x{data[0]:02x}"
     if data[23] == 1:
@@ -57,7 +59,7 @@ def load_ota_password():
         print(f"ERROR: {SECRETS} not found")
         sys.exit(1)
     with open(SECRETS) as f:
-        secrets = yaml.safe_load(f)
+        secrets = yaml.safe_load(f) or {}
     pw = secrets.get("ota_password")
     if not pw:
         print("ERROR: ota_password not in secrets.yaml")
@@ -89,7 +91,7 @@ def main():
         print("  1. Unplug the Hatch for 5 seconds, plug back in")
         print("  2. The bootloader sees stock didn't mark valid -> reverts to ESPHome")
         print("  3. ESPHome comes up on WiFi within ~30s")
-        print(f"  4. Check: ping {DEVICE_HOST}")
+        print(f"  4. Check: ping {args.host}")
         return
 
     print("=" * 60)
@@ -169,8 +171,9 @@ def main():
             print("  3. If Hatch appears in BLE scan: test the BLE OTA path")
             print("  4. To revert: unplug + replug (bootloader reverts to ESPHome)")
         else:
-            print(f"\nOTA failed: exit={exit_code} error={error_msg}")
+            print(f"\nOTA failed: exit={exit_code}")
             print("Device should still be on ESPHome.")
+            sys.exit(1)
     except Exception as e:
         print(f"\nOTA error: {e}")
         print("Device should still be on ESPHome (OTA not completed).")
