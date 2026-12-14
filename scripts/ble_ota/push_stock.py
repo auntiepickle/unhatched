@@ -2,13 +2,16 @@
 """Push stock firmware onto the Hatch via ESPHome OTA.
 
 This pushes the stock Hatch firmware through ESPHome's native OTA protocol.
-The device will reboot into stock firmware. ESP-IDF rollback protection means:
-  - If stock firmware fails to mark itself as valid, the NEXT reboot reverts
-    to ESPHome automatically.
-  - Power-cycling the device reverts it.
+The device will reboot into stock firmware.
 
-The purpose is to get a stock Hatch running (even partially) so we can test
-the BLE OTA first-flash path: stock -> ESPHome via BLE command.
+ROLLBACK EXPECTATION (not guaranteed):
+  ESP-IDF rollback is enabled. Stock firmware runs app_validity_check which
+  looks for a "factory" partition. On ESPHome's partition table that partition
+  doesn't exist, so stock should fail the check and never call
+  esp_ota_mark_app_valid_cancel_rollback. If that holds, any reboot reverts
+  to ESPHome. BUT this is based on string analysis of the binary, not
+  decompiled code — if stock has an alternate path to mark_valid that doesn't
+  check factory, the revert won't work and you need physical serial access.
 
 Usage:
   python3 push_stock.py              # dry-run (validate everything, don't flash)
@@ -133,13 +136,18 @@ def main():
     print(f"\n{'='*60}")
     print("SAFETY:")
     print("  - Rollback: ENABLED (CONFIG_APP_ROLLBACK_ENABLE=y)")
-    print("  - If stock fails to mark valid: auto-reverts on next boot")
-    print("  - To force revert: unplug + replug the Hatch")
+    print("  - EXPECTED: stock fails factory partition check -> never marks valid")
+    print("  - If that holds: any reboot/power-cycle reverts to ESPHome")
+    print("  - NOT GUARANTEED: based on string analysis, not decompiled code")
+    print("  - If stock marks valid through another path: serial flash required")
     print("  - ESPHome stays in the other OTA slot (not erased)")
     print(f"{'='*60}")
 
     if not args.go:
-        print("\nDRY RUN — everything checks out.")
+        if ip:
+            print("\nDRY RUN — firmware valid, device reachable, password loaded.")
+        else:
+            print("\nDRY RUN — firmware valid, password loaded. Device NOT reachable.")
         print("Run with --go to actually push the firmware.")
         return
 
@@ -167,16 +175,20 @@ def main():
             print("\nOTA push complete! Device is rebooting into stock firmware.")
             print("\nNext steps:")
             print("  1. Wait 30s for stock firmware to boot")
-            print("  2. Run: python3 first_flash.py scan")
+            print("  2. Run: python3 ble_proxy.py scan --proxy <proxy_ip>")
             print("  3. If Hatch appears in BLE scan: test the BLE OTA path")
-            print("  4. To revert: unplug + replug (bootloader reverts to ESPHome)")
+            print("  4. To revert: power-cycle (IF stock didn't mark valid)")
         else:
-            print(f"\nOTA failed: exit={exit_code}")
-            print("Device should still be on ESPHome.")
+            print(f"\nOTA returned exit={exit_code}")
+            print("WARNING: The device may have rebooted into stock even on a")
+            print("non-zero exit. The OTA protocol writes firmware before acking.")
+            print("Check if the device is reachable on ESPHome. If not, it may")
+            print("be running stock.")
             sys.exit(1)
     except Exception as e:
         print(f"\nOTA error: {e}")
-        print("Device should still be on ESPHome (OTA not completed).")
+        print("WARNING: If the upload completed before the error, the device")
+        print("may have rebooted into stock. Check ESPHome reachability.")
         sys.exit(1)
 
 

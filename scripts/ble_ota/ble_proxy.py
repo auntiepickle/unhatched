@@ -1,27 +1,19 @@
 #!/usr/bin/env python3
 """BLE operations through an ESPHome bluetooth_proxy.
 
-Provides the same interface as HatchDevice in first_flash.py but routes
-all BLE traffic through an ESPHome device running bluetooth_proxy, using
-aioesphomeapi. This lets a machine with no Bluetooth adapter (like precious)
-drive BLE connections to the Hatch through a nearby ESP32.
+Routes all BLE traffic through an ESPHome device running bluetooth_proxy,
+using aioesphomeapi. This lets a machine with no Bluetooth adapter (like
+precious) drive BLE connections to the Hatch through a nearby ESP32.
 
 Requirements:
   - aioesphomeapi (pip install aioesphomeapi)
   - An ESPHome device with bluetooth_proxy: active: true
 
 Usage:
-  # Scan for Hatch devices through the proxy
   python3 ble_proxy.py scan --proxy 192.168.1.140
-
-  # Probe a device (read-only)
-  python3 ble_proxy.py probe --proxy 192.168.1.140 --address 34:94:54:4F:22:28
-
-  # Flash firmware via BLE OTA command
+  python3 ble_proxy.py probe --proxy 192.168.1.140 --address AA:BB:CC:DD:EE:FF
   python3 ble_proxy.py flash --proxy 192.168.1.140 --address AA:BB:CC:DD:EE:FF --url http://host/fw.bin
-
-  # Push stock firmware back via ESPHome native OTA (no BLE needed)
-  python3 ble_proxy.py push-stock --host 192.168.1.4
+  python3 ble_proxy.py reboot --proxy 192.168.1.140 --address AA:BB:CC:DD:EE:FF
 """
 
 import argparse
@@ -36,11 +28,12 @@ log = logging.getLogger("ble_proxy")
 SERVICE_UUID = "02340000-5efd-47eb-9c1a-de53f7a2b232"
 MANUFACTURER_ID = 1076
 
-# BLE GATT characteristic properties
 PROP_WRITE = 0x08
 PROP_WRITE_NO_RESPONSE = 0x04
 PROP_NOTIFY = 0x10
 PROP_INDICATE = 0x20
+
+CCCD_UUID = "00002902"
 
 
 def mac_to_int(mac: str) -> int:
@@ -54,68 +47,112 @@ def int_to_mac(addr: int) -> str:
 class ProxyHatchDevice:
     """BLE connection to a Hatch through an ESPHome bluetooth_proxy."""
 
-    def __init__(self, proxy_host: str, proxy_port: int = 6053, proxy_password: str = ""):
+    def __init__(self, proxy_host: str, proxy_port: int = 6053,
+                 proxy_password: str = "", noise_psk: str = ""):
         self._proxy_host = proxy_host
         self._proxy_port = proxy_port
         self._proxy_password = proxy_password
+        self._noise_psk = noise_psk
         self._api = None
+        self._device_info = None
         self._address = 0
         self._address_type = None
         self._tx_handle = None
+        self._tx_props = 0
         self._rx_handle = None
+        self._rx_props = 0
         self._rid = 0
         self._responses: dict[int, list[dict]] = {}
         self._raw_buf = bytearray()
         self._unsub_connection = None
         self._unsub_notify = None
+        self._unsub_adverts = None
         self._connected = False
-        self._mtu = 20
+        self._mtu = 23
 
     async def _connect_proxy(self):
         from aioesphomeapi import APIClient
-        self._api = APIClient(self._proxy_host, self._proxy_port, self._proxy_password)
+        self._api = APIClient(
+            self._proxy_host, self._proxy_port, self._proxy_password,
+            noise_psk=self._noise_psk or None,
+        )
         await self._api.connect(login=True)
-        info = await self._api.device_info()
-        log.info("Proxy: %s (ESPHome %s)", info.friendly_name or info.name, info.esphome_version)
+        self._device_info = await self._api.device_info()
+        log.info("Proxy: %s (ESPHome %s)",
+                 self._device_info.friendly_name or self._device_info.name,
+                 self._device_info.esphome_version)
 
     async def _disconnect_proxy(self):
         if self._api:
             await self._api.disconnect()
             self._api = None
 
+    def _parse_raw_adverts(self, raw_response):
+        """Parse raw advertisement response into individual adverts."""
+        results = []
+        for adv in raw_response.advertisements:
+            addr = adv.address
+            addr_type = adv.address_type
+            name = adv.name if hasattr(adv, 'name') else ""
+            rssi = adv.rssi if hasattr(adv, 'rssi') else 0
+
+            mfr_data = {}
+            if hasattr(adv, 'manufacturer_data') and adv.manufacturer_data:
+                for md in adv.manufacturer_data:
+                    if hasattr(md, 'data') and md.data:
+                        mfr_data[int(md.uuid, 16)] = bytes(md.data)
+                    elif hasattr(md, 'legacy_data'):
+                        mfr_data[int(md.uuid, 16)] = bytes(md.legacy_data)
+
+            svc_uuids = []
+            if hasattr(adv, 'service_uuids'):
+                svc_uuids = list(adv.service_uuids)
+
+            svc_data = {}
+            if hasattr(adv, 'service_data') and adv.service_data:
+                for sd in adv.service_data:
+                    if hasattr(sd, 'data') and sd.data:
+                        svc_data[sd.uuid] = bytes(sd.data)
+
+            results.append({
+                "address_int": addr,
+                "address": int_to_mac(addr),
+                "address_type": addr_type,
+                "name": name,
+                "rssi": rssi,
+                "manufacturer_data": mfr_data,
+                "service_uuids": svc_uuids,
+                "service_data": svc_data,
+            })
+        return results
+
     async def scan(self, timeout: float = 15.0) -> list[dict]:
         await self._connect_proxy()
         try:
-            results = []
-            adverts: dict[int, dict] = {}
+            hatch_devices: dict[int, dict] = {}
 
-            def on_advert(adv):
-                hit = False
-                if adv.name and "hatch" in adv.name.lower():
-                    hit = True
-                if MANUFACTURER_ID in adv.manufacturer_data:
-                    hit = True
-                for uuid in adv.service_uuids:
-                    if "0234" in uuid.lower():
+            def on_raw_adverts(raw_response):
+                for adv in self._parse_raw_adverts(raw_response):
+                    hit = False
+                    if adv["name"] and "hatch" in adv["name"].lower():
                         hit = True
-                if hit:
-                    adverts[adv.address] = {
-                        "address": int_to_mac(adv.address),
-                        "address_int": adv.address,
-                        "address_type": adv.address_type,
-                        "name": adv.name,
-                        "rssi": adv.rssi,
-                        "service_uuids": adv.service_uuids,
-                        "manufacturer_data": {k: v.hex() for k, v in adv.manufacturer_data.items()},
-                    }
+                    if MANUFACTURER_ID in adv["manufacturer_data"]:
+                        hit = True
+                    for uuid in adv["service_uuids"]:
+                        if "0234" in uuid.lower():
+                            hit = True
+                    if hit:
+                        hatch_devices[adv["address_int"]] = adv
 
-            unsub = self._api.subscribe_bluetooth_le_advertisements(on_advert)
+            unsub = self._api.subscribe_bluetooth_le_raw_advertisements(on_raw_adverts)
             try:
                 await asyncio.sleep(timeout)
             finally:
                 unsub()
 
-            for info in adverts.values():
+            results = []
+            for info in hatch_devices.values():
+                info["manufacturer_data"] = {k: v.hex() for k, v in info["manufacturer_data"].items()}
                 results.append(info)
             return results
         finally:
@@ -125,24 +162,23 @@ class ProxyHatchDevice:
         """Scan all BLE devices (not just Hatch)."""
         await self._connect_proxy()
         try:
-            adverts: dict[int, dict] = {}
+            all_devices: dict[int, dict] = {}
 
-            def on_advert(adv):
-                adverts[adv.address] = {
-                    "address": int_to_mac(adv.address),
-                    "name": adv.name,
-                    "rssi": adv.rssi,
-                    "service_uuids": adv.service_uuids,
-                    "manufacturer_data": {k: v.hex() for k, v in adv.manufacturer_data.items()},
-                }
+            def on_raw_adverts(raw_response):
+                for adv in self._parse_raw_adverts(raw_response):
+                    all_devices[adv["address_int"]] = adv
 
-            unsub = self._api.subscribe_bluetooth_le_advertisements(on_advert)
+            unsub = self._api.subscribe_bluetooth_le_raw_advertisements(on_raw_adverts)
             try:
                 await asyncio.sleep(timeout)
             finally:
                 unsub()
 
-            return sorted(adverts.values(), key=lambda x: x.get("name") or "zzz")
+            results = []
+            for info in sorted(all_devices.values(), key=lambda x: x.get("name") or "zzz"):
+                info["manufacturer_data"] = {k: v.hex() for k, v in info["manufacturer_data"].items()}
+                results.append(info)
+            return results
         finally:
             await self._disconnect_proxy()
 
@@ -152,6 +188,17 @@ class ProxyHatchDevice:
 
         self._address = mac_to_int(address)
         self._address_type = address_type
+
+        # Subscribe to raw adverts — required for the proxy to maintain the connection
+        self._unsub_adverts = self._api.subscribe_bluetooth_le_raw_advertisements(
+            lambda _: None
+        )
+
+        # Get proxy feature flags for the connect call
+        feature_flags = self._device_info.bluetooth_proxy_feature_flags_compat(
+            self._api.api_version
+        )
+        log.info("Proxy feature flags: 0x%04x", feature_flags)
 
         connect_event = asyncio.Event()
         connect_error = [None]
@@ -173,6 +220,7 @@ class ProxyHatchDevice:
             self._address,
             on_state,
             timeout=15.0,
+            feature_flags=feature_flags,
             address_type=self._address_type,
         )
 
@@ -197,10 +245,19 @@ class ProxyHatchDevice:
             props = char.properties
             if (props & (PROP_WRITE | PROP_WRITE_NO_RESPONSE)) and not self._tx_handle:
                 self._tx_handle = char.handle
+                self._tx_props = props
                 log.info("TX: %s (handle %d, props 0x%02x)", char.uuid, char.handle, props)
             if (props & (PROP_NOTIFY | PROP_INDICATE)) and not self._rx_handle:
                 self._rx_handle = char.handle
-                log.info("RX: %s (handle %d, props 0x%02x)", char.uuid, char.handle, props)
+                self._rx_props = props
+                # Find the CCCD descriptor for this characteristic
+                self._rx_cccd_handle = None
+                for desc in char.descriptors:
+                    if CCCD_UUID in desc.uuid.lower():
+                        self._rx_cccd_handle = desc.handle
+                        break
+                log.info("RX: %s (handle %d, props 0x%02x, cccd=%s)",
+                         char.uuid, char.handle, props, self._rx_cccd_handle)
 
         if not self._tx_handle:
             handles = [(c.uuid, c.handle, c.properties) for c in uart.characteristics]
@@ -208,6 +265,17 @@ class ProxyHatchDevice:
         if not self._rx_handle:
             handles = [(c.uuid, c.handle, c.properties) for c in uart.characteristics]
             raise RuntimeError(f"No notify characteristic. Chars: {handles}")
+
+        # Enable notifications via CCCD write
+        if self._rx_cccd_handle:
+            if self._rx_props & PROP_INDICATE:
+                cccd_value = b"\x02\x00"
+            else:
+                cccd_value = b"\x01\x00"
+            log.info("Writing CCCD handle %d with %s", self._rx_cccd_handle, cccd_value.hex())
+            await self._api.bluetooth_gatt_write_descriptor(
+                self._address, self._rx_cccd_handle, cccd_value
+            )
 
         def on_notify(_handle: int, data: bytearray):
             self._on_rx(data)
@@ -248,7 +316,7 @@ class ProxyHatchDevice:
         self._responses[rid] = []
 
         chunk_size = max(self._mtu - 3, 20)
-        use_response = True
+        use_response = bool(self._tx_props & PROP_WRITE)
 
         for i in range(0, len(raw), chunk_size):
             chunk = raw[i:i + chunk_size]
@@ -275,20 +343,26 @@ class ProxyHatchDevice:
                 pass
             self._unsub_notify = None
 
+        if self._address and self._api and self._connected:
+            try:
+                await self._api.bluetooth_device_disconnect(self._address)
+            except Exception as e:
+                log.debug("BLE disconnect error: %s", e)
+
         if self._unsub_connection:
             self._unsub_connection()
             self._unsub_connection = None
 
+        if self._unsub_adverts:
+            self._unsub_adverts()
+            self._unsub_adverts = None
+
         self._connected = False
         await self._disconnect_proxy()
 
-    def get_services_info(self) -> list[dict]:
-        """Return discovered services (call after connect)."""
-        return []
-
 
 async def cmd_scan(args):
-    dev = ProxyHatchDevice(args.proxy, args.proxy_port)
+    dev = ProxyHatchDevice(args.proxy, args.proxy_port, noise_psk=args.noise_psk or "")
     print(f"Scanning through {args.proxy}:{args.proxy_port} ({args.timeout}s)...")
 
     results = await dev.scan(timeout=args.timeout)
@@ -312,7 +386,7 @@ async def cmd_scan(args):
 
 
 async def cmd_probe(args):
-    dev = ProxyHatchDevice(args.proxy, args.proxy_port)
+    dev = ProxyHatchDevice(args.proxy, args.proxy_port, noise_psk=args.noise_psk or "")
     try:
         print(f"Connecting to {args.address} through {args.proxy}...")
         await dev.connect(args.address, address_type=args.address_type)
@@ -338,10 +412,10 @@ async def cmd_flash(args):
         return False
 
     if not args.url.startswith("http"):
-        print(f"ERROR: URL must start with http:// or https://")
+        print("ERROR: URL must start with http:// or https://")
         return False
 
-    dev = ProxyHatchDevice(args.proxy, args.proxy_port)
+    dev = ProxyHatchDevice(args.proxy, args.proxy_port, noise_psk=args.noise_psk or "")
     try:
         print(f"Connecting to {args.address} through {args.proxy}...")
         await dev.connect(args.address, address_type=args.address_type)
@@ -385,11 +459,14 @@ async def cmd_flash(args):
 
         print(f"\n{'='*60}")
         print(f"FIRMWARE URL: {args.url}")
-        print(f"This replaces the stock firmware. The device will reboot.")
+        print("This replaces the stock firmware. The device will reboot.")
         print(f"{'='*60}")
 
         if not args.yes:
-            confirm = input("\nFlash? [y/N] ").strip().lower()
+            loop = asyncio.get_event_loop()
+            confirm = await loop.run_in_executor(
+                None, lambda: input("\nFlash? [y/N] ").strip().lower()
+            )
             if confirm != "y":
                 print("Aborted.")
                 return False
@@ -435,7 +512,7 @@ async def cmd_flash(args):
 
 async def cmd_reboot(args):
     """Send a reboot command over BLE (used to trigger rollback)."""
-    dev = ProxyHatchDevice(args.proxy, args.proxy_port)
+    dev = ProxyHatchDevice(args.proxy, args.proxy_port, noise_psk=args.noise_psk or "")
     try:
         print(f"Connecting to {args.address} through {args.proxy}...")
         await dev.connect(args.address, address_type=args.address_type)
@@ -447,7 +524,7 @@ async def cmd_reboot(args):
             for r in resp:
                 print(f"  {json.dumps(r.get('payload', r))}")
         else:
-            print(f"  (no response — device may already be rebooting)")
+            print("  (no response — device may already be rebooting)")
 
         await asyncio.sleep(2)
         if not dev._connected:
@@ -466,6 +543,7 @@ def main():
     p.add_argument("-v", "--verbose", action="store_true")
     p.add_argument("--proxy", required=True, help="ESPHome proxy host (e.g. 192.168.1.140)")
     p.add_argument("--proxy-port", type=int, default=6053)
+    p.add_argument("--noise-psk", help="Noise PSK for encrypted proxy API")
     sub = p.add_subparsers(dest="cmd")
 
     s = sub.add_parser("scan", help="Find Hatch devices via proxy")
