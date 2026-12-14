@@ -24,6 +24,12 @@ All notable changes to this project are documented in this file. The format is b
   files now also play in real time with the light dimly lit (#55, fixed in 0.1.1-dev.5; see Changed).
 - `tests/host/run.sh`: the decoder built on a PC against the firmware's own MP3 and resampler sources, checked for
   pitch, length, offsets, seamless loops and clicks.
+- **`Volume`** (0.1.1-dev.7): the speaker's volume as a number entity. The device's own web page shows no media
+  player, so without Home Assistant the volume could only be set with the buttons; now the page has a slider and the
+  REST API takes `POST /number/Volume/set?value=45`. It follows the speaker whoever changes the volume.
+- **A first-run page** (`static/index.html`, the browser installer): five steps from an open Hatch to a working one
+  with no Home Assistant, the install button in its place, the version it installs, and a plain statement when no
+  release is published yet. `scripts/preview-install-page.sh` serves it locally with a locally built image.
 
 ### Changed
 - **The light's fine dimming steps come from the LED hardware** (#55, 0.1.1-dev.5): the light driver writes the

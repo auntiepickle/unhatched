@@ -1,6 +1,7 @@
 <!doctype html>
 <!--
-  Unhatched browser installer (GitHub Pages, deployed by .github/workflows/pages.yml).
+  Unhatched first-run page and browser installer (GitHub Pages, deployed by .github/workflows/pages.yml).
+  Preview it locally with scripts/preview-install-page.sh.
 
   Manifest location. ESP Web Tools fetches the manifest and the firmware parts with CORS, so they must be served
   from this page's origin or with Access-Control-Allow-Origin. GitHub release downloads
@@ -10,72 +11,241 @@
   files next to this page at deploy time, and the button points at the local copy. The manifest's part paths are
   relative, so the same file serves both places. Devices fetch the release copy for updates (no CORS there).
   The site goes stale only if a release is published without pages.yml running; "Run workflow" fixes that.
+  "Latest" means a published release that is neither a draft nor a pre-release: until one exists the page says so
+  instead of offering the button.
 -->
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Unhatched</title>
+  <title>Unhatched: install</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Mono:wght@400;600&family=Atkinson+Hyperlegible+Next:wght@400;600;800&display=swap" rel="stylesheet">
   <style>
-    :root { color-scheme: light dark; }
-    body { font-family: system-ui, sans-serif; line-height: 1.5; max-width: 40rem; margin: 2rem auto; padding: 0 1rem; }
-    .warning { border: 2px solid #c0392b; border-radius: 6px; padding: 0.75rem 1rem; margin: 1.5rem 0; }
-    .warning p:first-child { margin-top: 0; }
-    .warning ul { margin-bottom: 0; }
-    .install { margin: 2rem 0; }
-    footer { margin-top: 3rem; font-size: 0.9rem; opacity: 0.8; border-top: 1px solid currentColor; padding-top: 1rem; }
+    :root {
+      color-scheme: light dark;
+      --paper: #f3f1f7;      /* dusk lavender */
+      --ink: #23213a;        /* deep indigo */
+      --soft: #5b587a;       /* secondary text */
+      --glow: #f2a7c3;       /* the night light's pink */
+      --plum: #a3306a;       /* links, numerals, cautions */
+      --teal: #1f7f78;       /* done, safe */
+      --line: #d9d5e6;
+      --raised: #ffffff;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --paper: #17162a; --ink: #eceaf6; --soft: #a9a6c6; --glow: #f2a7c3; --plum: #f2a7c3;
+        --teal: #6fd3c7; --line: #34325a; --raised: #201f3a;
+      }
+    }
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      margin: 0; background: var(--paper); color: var(--ink);
+      font-family: "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", system-ui, sans-serif;
+      font-size: 1.0625rem; line-height: 1.55;
+    }
+    main { max-width: 46rem; margin: 0 auto; padding: 3rem 1.25rem 4rem; }
+    a { color: var(--plum); text-underline-offset: 0.15em; }
+    a:focus-visible, button:focus-visible { outline: 3px solid var(--teal); outline-offset: 3px; border-radius: 4px; }
+    code, .pads span { font-family: "Atkinson Hyperlegible Mono", ui-monospace, monospace; font-size: 0.94em; }
+    code { background: var(--raised); border: 1px solid var(--line); border-radius: 4px; padding: 0.05em 0.35em; }
+
+    /* The night light: the one loud thing on the page. It wakes once. */
+    .hero { display: grid; grid-template-columns: 8.5rem 1fr; gap: 1.75rem; align-items: center; margin-bottom: 2.75rem; }
+    .lamp { position: relative; width: 8.5rem; height: 8.5rem; }
+    .lamp .halo {
+      position: absolute; inset: -1.5rem; border-radius: 50%;
+      background: radial-gradient(closest-side, color-mix(in srgb, var(--glow) 70%, transparent), transparent 72%);
+      animation: wake 2.4s ease-out both;
+    }
+    .lamp .dome {
+      position: absolute; left: 1.35rem; right: 1.35rem; top: 1.1rem; bottom: 1.7rem;
+      border-radius: 50% 50% 44% 44% / 64% 64% 36% 36%;
+      background: radial-gradient(120% 90% at 50% 78%, #fff 0%, var(--glow) 46%, #d77aa3 100%);
+      box-shadow: inset 0 -0.5rem 0.9rem rgba(120, 30, 80, 0.18);
+    }
+    .lamp .base {
+      position: absolute; left: 1.9rem; right: 1.9rem; bottom: 1.05rem; height: 0.95rem;
+      border-radius: 0 0 1.4rem 1.4rem / 0 0 0.95rem 0.95rem; background: var(--ink); opacity: 0.88;
+    }
+    @keyframes wake { from { opacity: 0; transform: scale(0.82); } to { opacity: 1; transform: scale(1); } }
+    @media (prefers-reduced-motion: reduce) { .lamp .halo { animation: none; } }
+    h1 { font-size: 2.9rem; line-height: 1.05; font-weight: 800; letter-spacing: -0.02em; margin: 0 0 0.6rem; }
+    .hero p { margin: 0; font-size: 1.2rem; line-height: 1.45; max-width: 30rem; }
+
+    .before { border-left: 4px solid var(--plum); padding: 0.15rem 0 0.15rem 1.25rem; margin: 0 0 3rem; max-width: 40rem; }
+    .before h2 { font-size: 1.15rem; margin: 0 0 0.5rem; }
+    .before ul { margin: 0; padding-left: 1.15rem; }
+    .before li { margin: 0.3rem 0; }
+
+    ol.steps { list-style: none; margin: 0; padding: 0; counter-reset: step; }
+    ol.steps > li {
+      counter-increment: step; display: grid; grid-template-columns: 4.25rem 1fr; column-gap: 1rem;
+      padding: 1.75rem 0; border-top: 1px solid var(--line);
+    }
+    ol.steps > li::before {
+      content: counter(step); font-weight: 800; font-size: 3.4rem; line-height: 0.95; color: var(--plum);
+    }
+    ol.steps h2 { font-size: 1.45rem; line-height: 1.2; margin: 0.2rem 0 0.5rem; }
+    ol.steps p, ol.steps ul { margin: 0.5rem 0; max-width: 36rem; }
+    ol.steps ul { padding-left: 1.15rem; }
+    ol.steps ul.pads { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.75rem 0; padding: 0; list-style: none; }
+    .pads span { display: inline-block; border: 1.5px solid var(--ink); border-radius: 999px; padding: 0.1rem 0.7rem; font-weight: 600; }
+    .aside { color: var(--soft); font-size: 0.97rem; }
+
+    .install { margin: 1.1rem 0 0.6rem; }
+    .install button {
+      font: inherit; font-weight: 800; font-size: 1.2rem; color: var(--paper); background: var(--ink);
+      border: 0; border-radius: 0.6rem; padding: 0.85rem 1.6rem; cursor: pointer;
+      box-shadow: 0 0 0 0.45rem color-mix(in srgb, var(--glow) 45%, transparent);
+    }
+    .install button:hover { box-shadow: 0 0 0 0.6rem color-mix(in srgb, var(--glow) 60%, transparent); }
+    #release { font-weight: 600; color: var(--teal); }
+    #norelease { border: 1.5px solid var(--plum); border-radius: 0.6rem; padding: 0.85rem 1rem; max-width: 36rem; }
+    #norelease p { margin: 0.25rem 0; }
+
+    footer { margin-top: 2.5rem; padding-top: 1.25rem; border-top: 1px solid var(--line); color: var(--soft); font-size: 0.92rem; max-width: 40rem; }
+    footer p { margin: 0.4rem 0; }
+
+    @media (max-width: 34rem) {
+      .hero { grid-template-columns: 1fr; gap: 0.75rem; }
+      .lamp { width: 6.5rem; height: 6.5rem; }
+      .lamp .dome { left: 1rem; right: 1rem; top: 0.85rem; bottom: 1.3rem; }
+      .lamp .base { left: 1.45rem; right: 1.45rem; bottom: 0.8rem; height: 0.75rem; }
+      h1 { font-size: 2.3rem; }
+      ol.steps > li { grid-template-columns: 1fr; }
+      ol.steps > li::before { font-size: 2.6rem; margin-bottom: 0.2rem; }
+    }
   </style>
   <script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
 </head>
 <body>
-  <h1>Unhatched</h1>
+<main>
+  <header class="hero">
+    <div class="lamp" aria-hidden="true"><div class="halo"></div><div class="dome"></div><div class="base"></div></div>
+    <div>
+      <h1>Unhatched</h1>
+      <p>Put your Hatch Rest (2nd gen) on its own software. It keeps its sounds, light and clock, and works
+        with no account, no cloud and no app.</p>
+    </div>
+  </header>
 
-  <p>
-    Unhatched is <a href="https://esphome.io/">ESPHome</a> firmware for the Hatch Rest 2nd gen nursery sound
-    machine. It replaces the stock firmware so the device keeps playing the sounds on its own microSD card
-    without a cloud account, and its light, sounds, clock, buttons and touch ring become ordinary Home Assistant
-    entities on your local network. Source, documentation and releases are on
-    <a href="https://github.com/auntiepickle/unhatched">GitHub</a>.
-  </p>
-
-  <div class="warning">
-    <p><strong>Read before installing.</strong></p>
+  <section class="before" aria-labelledby="before-h">
+    <h2 id="before-h">Before you start</h2>
     <ul>
-      <li><strong>Back up the stock flash first.</strong> Installing erases the stock firmware and the device's cloud
-        identity; the only way back is a full 16 MB flash backup taken beforehand. The procedure, with the wiring
-        table and the backup script, is in
-        <a href="https://github.com/auntiepickle/unhatched/blob/main/docs/flashing.md">docs/flashing.md</a>.</li>
-      <li><strong>Soldered UART wires are needed.</strong> The device has no USB port: four wires (TX, RX, GND and
-        IO0) go from the board to a USB serial adapter, as described in the flashing guide.</li>
-      <li><strong>Chrome or Edge is required</strong> (Web Serial). Other browsers cannot talk to the serial adapter.</li>
-      <li>This image has no Wi-Fi credentials, API key or OTA password baked in. Until it is adopted in ESPHome
-        Builder, anyone on your network can talk to it.</li>
+      <li><strong>This replaces the Hatch's own software.</strong> The Hatch app stops working with it. You can only
+        go back with the copy you save in step 2.</li>
+      <li><strong>You solder four thin wires inside the Hatch.</strong> It has no USB socket for this, so the first
+        install goes through its circuit board. The solder points are small: if you have never soldered, do this
+        with someone who has.</li>
+      <li><strong>You need</strong> a USB serial adapter set to 3.3 V, a soldering iron, the Hatch's own power
+        supply, and a computer with Chrome or Edge.</li>
+      <li>For the Hatch Rest 2nd gen only (model HBREST2). Plan for about two hours the first time.</li>
     </ul>
-  </div>
+  </section>
 
-  <div class="install">
-    <esp-web-install-button manifest="unhatched.manifest.json">
-      <span slot="unsupported">This browser cannot use Web Serial. Open this page in Chrome or Edge on a computer.</span>
-      <span slot="not-allowed">Web Serial needs a secure (https) page.</span>
-    </esp-web-install-button>
-  </div>
-
-  <h2>After installing</h2>
-  <p>
-    The device starts a Wi-Fi hotspot named <strong>Hatch-Rest Fallback</strong>. Join it from a phone or laptop and
-    the captive portal asks for your network; this is the only way to set the Wi-Fi on this release (the installer
-    does not offer Wi-Fi setup over the serial wires). Once the device is on your network, Home Assistant discovers
-    it and offers to add it. The installed version is the
-    <a href="https://github.com/auntiepickle/unhatched/releases/latest">latest release</a>; later releases appear
-    on the device as an update entity in Home Assistant.
-  </p>
+  <ol class="steps">
+    <li>
+      <div>
+        <h2>Open the Hatch and attach four wires</h2>
+        <p>Unplug the Hatch and open its case. Solder one wire to each of these four points on the board and connect
+          them to the adapter:</p>
+        <ul class="pads"><li><span>TX</span></li><li><span>RX</span></li><li><span>GND</span></li><li><span>IO0</span></li></ul>
+        <p>The <a href="https://github.com/auntiepickle/unhatched/blob/main/docs/flashing.md#2-wiring">wiring guide</a>
+          shows where each point is and which adapter pin it goes to. Leave the microSD card where it is: it holds
+          the sounds, and the new software plays them from there.</p>
+        <p class="aside">The steps for opening the case are not written up yet. If you are an alpha tester, the
+          maintainer walks you through it.</p>
+      </div>
+    </li>
+    <li>
+      <div>
+        <h2>Save a copy of the original software</h2>
+        <p>Installing erases what the Hatch shipped with. A full copy is the only way to ever return to the Hatch
+          app, so do not skip this.</p>
+        <p>This step runs in a terminal. One script checks that the chip can be rewritten, reads everything on it
+          twice, and compares the two readings:
+          <a href="https://github.com/auntiepickle/unhatched/blob/main/docs/flashing.md#4-backup-and-efuse-gate">how to make the backup</a>.
+          Keep the file in two places.</p>
+      </div>
+    </li>
+    <li>
+      <div>
+        <h2>Install</h2>
+        <p>Put the Hatch in download mode (hold IO0 to GND while you plug in its power:
+          <a href="https://github.com/auntiepickle/unhatched/blob/main/docs/flashing.md#3-enter-download-mode">details</a>)
+          and plug the adapter into this computer. Then:</p>
+        <div id="install">
+          <div class="install">
+            <esp-web-install-button manifest="unhatched.manifest.json">
+              <button slot="activate">Install Unhatched</button>
+              <span slot="unsupported">This browser cannot reach the adapter. Open this page in Chrome or Edge on a computer.</span>
+              <span slot="not-allowed">The installer needs a secure (https) page.</span>
+            </esp-web-install-button>
+          </div>
+          <p id="release" aria-live="polite"></p>
+          <p>Choose the adapter's serial port, confirm, and watch the progress bar. It takes a few minutes. When
+            it says the installation is complete, let go of IO0, then unplug the Hatch's power and plug it back in.</p>
+        </div>
+        <div id="norelease" hidden>
+          <p><strong>There is nothing to install from this page yet.</strong></p>
+          <p>No release has been published. Until one is, you can build the software yourself:
+            <a href="https://github.com/auntiepickle/unhatched/blob/main/docs/flashing.md">the full guide</a>.</p>
+        </div>
+      </div>
+    </li>
+    <li>
+      <div>
+        <h2>Put it on your Wi-Fi</h2>
+        <p>The Hatch now makes its own Wi-Fi network called <strong>Hatch-Rest Fallback</strong>. Join it with your
+          phone. A setup page opens by itself; if it does not, go to <code>http://192.168.4.1</code>.</p>
+        <p>Pick your home network, type its password and save. The Hatch joins your network and its own network
+          disappears. It needs a 2.4 GHz network: it cannot see 5 GHz ones.</p>
+      </div>
+    </li>
+    <li>
+      <div>
+        <h2>Use it</h2>
+        <p>The Hatch serves its own control page. On a phone or computer on the same network, open
+          <code>http://hatch-rest-xxxxxx.local</code>, where <code>xxxxxx</code> is the last six characters of the
+          Hatch's MAC address (step 2 printed it, and your router's device list shows the name).</p>
+        <p>That page has everything: the sounds, the light, the volume, the clock, and a bedtime and wake
+          schedule. Start by picking <strong>Water</strong> under Sound. Nothing else is needed: no server,
+          no account.</p>
+        <ul>
+          <li>The buttons and the touch ring on the Hatch work as well.</li>
+          <li>The page has no password: anyone on your home network can open it.</li>
+          <li>New versions install over Wi-Fi from that same page (Firmware, then Install). The wires are only
+            for this first time.</li>
+          <li>Home Assistant is optional. If you run it, it finds the Hatch by itself.</li>
+        </ul>
+      </div>
+    </li>
+  </ol>
 
   <footer>
+    <p>Going back to the Hatch app means writing the copy from step 2 back to the chip:
+      <a href="https://github.com/auntiepickle/unhatched/blob/main/docs/flashing.md#rollback-to-stock">how to restore it</a>.
+      Source, guides and releases are on <a href="https://github.com/auntiepickle/unhatched">GitHub</a>.</p>
     <p>"Hatch" and "Hatch Rest" are trademarks of Hatch Baby, Inc. This project is not affiliated with or endorsed
       by Hatch. Use it at your own risk.</p>
     <p>Unhatched is free software under the
       <a href="https://github.com/auntiepickle/unhatched/blob/main/LICENSE">GNU General Public License,
-      version 3 or later</a> (GPL-3.0-or-later). It comes with no warranty.</p>
+      version 3 or later</a>. It comes with no warranty.</p>
   </footer>
+</main>
+<script>
+  // Say which version the button installs, or that there is nothing to install yet.
+  fetch('unhatched.manifest.json', { cache: 'no-store' })
+    .then(function (r) { if (!r.ok) throw new Error('no manifest'); return r.json(); })
+    .then(function (m) { document.getElementById('release').textContent = 'This installs version ' + m.version + '.'; })
+    .catch(function () {
+      document.getElementById('install').hidden = true;
+      document.getElementById('norelease').hidden = false;
+    });
+</script>
 </body>
 </html>

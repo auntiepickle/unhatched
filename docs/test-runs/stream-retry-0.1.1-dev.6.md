@@ -30,8 +30,8 @@ switch for an A/B, a `Test Cut Stream` button and a `Stream Comebacks` counter. 
 
 ## Results
 
-12-09, nobody home (Home Assistant watching the doors, phones and nursery motion), from the laptop over the VPN. The
-test build went on at 17:20 (two earlier uploads timed out on the laptop's lossy away network; the Hatch stayed on
+12-09, with the nursery empty, driven remotely. The
+test build went on at 17:20 (two earlier uploads timed out on a lossy link; the Hatch stayed on
 dev.5 each time, unharmed).
 
 | Row | Result |
@@ -40,20 +40,20 @@ dev.5 each time, unharmed).
 | D1 | **pass**, 17:35-17:43: cut at 40.5 s, `Stream dropped (cut by a test) at byte 3809280 of 14195553`, `Stream back after 214 ms (try 1), resuming at byte 3809280`; the story played 485.9 s for its 484.3 s (rc.8 T6: 485.8 s), no rebuffer, no error. (The reader ran unpinned here: the AB run had left the switch off; the driver now sets it for every other row. The comeback doesn't depend on it) |
 | D2 | **pass**, 17:45-17:53, reader on core 0: cuts at 3.5 s (during the first fill, at byte 1474560), 40.0, 50.1 (10 s after the previous comeback) and 120.2 s; each `Stream back ... (try 1), resuming at` the byte where it broke off: after 441, 255, about 2,300 (the second drop of a spell waits the 2 s retry gap) and 96 ms. The story played 488.2 s for its 484.3 s, no rebuffer, no error. The log's "back after" for the third counted from the spell's first drop (11,735 ms); it now counts from the latest drop |
 | D3 | **pass**, 17:54-17:55: the Spotify bridge's `/spotify.mp3` (`icy-name` since 12-09; silence, Spotify idle), cut at 40.1 s: `Live stream dropped (cut by a test); reconnecting`, `Live stream back after 151 ms (try 1)`; still playing at 80 s when the driver stopped it; no rebuffer, no error |
-| D4a | **pass**, 17:57-18:05: Home Assistant deauthenticated the Hatch at the router once a second from 17:57:34 to 17:57:54. That gave eight drops of about 3 s each (the Hatch rejoined each time and the next kick landed within a second), roughly 20 s of on-and-off. The stream broke once and came back (`Stream Comebacks` 6 → 7 at 17:58:00, with the API). The story played 486.5 s for its 484.3 s; no restart, no rebuffer or error seen; Home Assistant's speaker stayed "playing" throughout. (The laptop's away link then lost the API for 18:00:46-18:04:56; the story ended on time) |
+| D4a | **pass**, 17:57-18:05: Home Assistant deauthenticated the Hatch at the router once a second from 17:57:34 to 17:57:54. That gave eight drops of about 3 s each (the Hatch rejoined each time and the next kick landed within a second), roughly 20 s of on-and-off. The stream broke once and came back (`Stream Comebacks` 6 → 7 at 17:58:00, with the API). The story played 486.5 s for its 484.3 s; no restart, no rebuffer or error seen; Home Assistant's speaker stayed "playing" throughout. (The test computer's link then lost the API for 18:00:46-18:04:56; the story ended on time) |
 | D4b | **pass**, 18:07-18:15: one clean outage. Home Assistant put the Hatch's MAC on the router's deny list and deauthenticated it at 18:07:45, and the router removed it at 18:08:30 (timed on the router itself). The Hatch rejoined at 18:08:30, the API was back at 18:08:32, and the device logged `Stream back after 46574 ms (try 24), resuming at byte 3038078`. About 90 s of the story was buffered, so it played on through the outage: 485.8 s for its 484.3 s, no rebuffer, no error, no restart (uptime 2824 → 2884 across the gap) |
 | H5 | **pass** on the production dev.6 (cb3fd81, flashed 18:41 after the link settled; 61.7 s upload): start-window loop max 90, 75, 78, 89 ms; no rebuffer or error (dev.5: 166-619 ms over 16 starts on 12-06) |
-| L1 | **partial**, 18:50:12-19:26:20: the bridge stream played for 36 min and was stopped by the driver's restore; the laptop's away link was down 19:04-19:26 (and again 19:32-20:24), so the driver lost the device for that time and no device log covers it. The Hatch did not restart (uptime continuous since the 18:40 update). Home Assistant's record: the Hatch available throughout, `media_player` playing 18:50:13-19:26:19, the bridge logged only the listener connecting and leaving. 36 minutes without a fault, short of the hour; repeated on 12-14 |
+| L1 | **partial**, 18:50:12-19:26:20: the bridge stream played for 36 min and was stopped by the driver's restore; the test computer's link was down 19:04-19:26 (and again 19:32-20:24), so the driver lost the device for that time and no device log covers it. The Hatch did not restart (uptime continuous since the 18:40 update). Home Assistant's record: the Hatch available throughout, `media_player` playing 18:50:13-19:26:19, the bridge logged only the listener connecting and leaving. 36 minutes without a fault, short of the hour; repeated on 12-14 |
 
 After the tests the Hatch was put back for the night (Water, volume 0.45, light off, Story Light on, clock display on; read back 20:26). A review of the fixes found two rare cases, fixed in 0f0643b (not yet on the device): an answer short enough to arrive with its headers (the last bytes of a file after a resume) was taken for an early end and retried for a minute; a drop long after a comeback (a pause in between) counted against the old window. Next: 0f0643b by day, a full story (a normal end) and H5 on it, L1 again.
 
-## Nights on dev.6 (cb3fd81), 12-09 to 12-14, nobody home
+## Nights on dev.6 (cb3fd81), 12-09 to 12-14
 
 | Row | Result |
 |---|---|
-| N1 | **pass**: no restart from the 12-09 18:40 update to 12-14 10:20 (uptime 401,823 s, 4 d 15.6 h), Water at 0.45 throughout, heap 170 KB at the end. The laptop was away or offline for much of it, so the monitor's log has gaps; it shows no restart, no main-loop stall and no error line in what it has |
+| N1 | **pass**: no restart from the 12-09 18:40 update to 12-14 10:20 (uptime 401,823 s, 4 d 15.6 h), Water at 0.45 throughout, heap 170 KB at the end. The monitoring computer was offline for much of it, so the monitor's log has gaps; it shows no restart, no main-loop stall and no error line in what it has |
 
-## The final dev.6 (0f0643b), 12-14, nobody home
+## The final dev.6 (0f0643b), 12-14, with the nursery empty
 
 Flashed 10:20 over the VPN (56.7 s) after Home Assistant's room check; this is 0.1.1-dev.6 with the second review's
 two fixes (bytes that come with the headers are read before an end is judged; a drop long after a comeback starts a
@@ -62,6 +62,6 @@ new window).
 | Row | Result |
 |---|---|
 | F1 | **pass**, 10:22-10:30: `006_mr_vinegar` played to its normal end, 486.3 s for its 484.3 s; no rebuffer, error or restart |
-| H5, L1 | **not run** on 0f0643b: the laptop's link to the house dropped at 10:35, one start into H5, and stayed down for most of an hour. H5 passed on cb3fd81 (the two builds differ only in the reader's end-of-answer and retry-window handling); the hour of the live stream is still owed |
+| H5, L1 | **not run** on 0f0643b: the test computer's link dropped at 10:35, one start into H5, and stayed down for most of an hour. H5 passed on cb3fd81 (the two builds differ only in the reader's end-of-answer and retry-window handling); the hour of the live stream is still owed |
 
 Afterwards the Hatch was put back (Water, volume 0.45, light off, Story Light on, clock display on; read back 11:27 and confirmed by Home Assistant).

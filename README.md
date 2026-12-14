@@ -58,8 +58,9 @@ second unit. See [Known issues](#known-issues).
   [portal/](portal/README.md), [homeassistant/](homeassistant/README.md) and the [HACS plan](docs/hacs-plan.md).
 - **Install from the browser**: a ready-made image with no credentials inside, flashed from Chrome or Edge at
   <https://auntiepickle.github.io/unhatched/> over the same four soldered wires; Wi-Fi is entered through the
-  `Hatch-Rest Fallback` hotspot, then Home Assistant discovers the device. Or build your own with your credentials
-  compiled in.
+  `Hatch-Rest Fallback` hotspot, and the device is then used from its own web page (Home Assistant, if you run it,
+  discovers it). The page installs the latest published release: before the first one it says so. Or build your
+  own with your credentials compiled in.
 - **Updates from the device**: a `Firmware` update entity checks the latest GitHub release once a day and installs it
   over the air from Home Assistant (release image only; see [Updates](#updates)).
 - **Works without Home Assistant**: the device has its own web page with every control, and an on-device schedule
@@ -212,7 +213,7 @@ The device does not need Home Assistant to be useful.
 - **No network at all.** The buttons, the touch gestures, the card sounds and the clock (once it has had the time
   from the network at least once since power-up) work on the device itself.
 - **The device's own web page.** Open `http://<device-ip>/` on your home network. It is ESPHome's web server with
-  every control: `Sound`, the light, `Display`, volume, `Card Play` (plays one library or stock file by its path), the
+  every control: `Sound`, the light, `Display`, `Volume`, `Card Play` (plays one library or stock file by its path), the
   schedule below, and the health sensors. A REST API sits behind it for scripts; it addresses entities by their
   display name, URL-encoded, for example `GET http://<device-ip>/select/Sound` to read the sound and
   `POST http://<device-ip>/select/Sound/set?option=Water` to pick one (`GET /text_sensor/Now%20Playing`,

@@ -48,11 +48,12 @@ esphome:
   min_version: 2026.7.0          # tested only on 2026.7.4 (components/speaker is a patched copy of that release)
   project:
     name: auntiepickle.unhatched
-    version: "0.1.1-dev.6"
+    version: "0.1.1-dev.7"
   on_boot:
     - priority: -100
       then:
         - lambda: 'hatch_level::attach(id(i2s_speaker));'   # light sync follows the DAC (hatch_sd.h)
+        - lambda: 'id(volume_pct).publish_state(roundf(id(hatch_player).volume * 100.0f));'   # the Volume slider's start value
         # After a power cut, bring back the loop sound that was playing (the maintainer, 11-02: a toddler pulls the
         # plug at night). Only loop sounds: a stream or a card item set Sound to Off, so nothing resumes after those.
         # After an update: a short chime by day (clock display on), then the sound restore below.
@@ -617,6 +618,8 @@ media_player:
           static float last_v = -1;
           float v = id(hatch_player).volume;
           if (last_v >= 0 && fabsf(v - last_v) > 0.004f) hatch_osd::show(hatch_osd::pct('U', v));
+          // The Volume number (the web page's slider) follows the speaker, whoever changed it.
+          if (last_v < 0 || fabsf(v - last_v) > 0.004f) id(volume_pct).publish_state(roundf(v * 100.0f));
           last_v = v;
     # --- Amp enable sequencing (audio-init.md sec.4): OUT2 high before
     #     rendering, low ~3 s after playback stops (stock one-shot timer).
@@ -1477,6 +1480,22 @@ text:
 
 # Tuning for the Audio Reactive light effect (adjustable live from Home Assistant, kept across reboots).
 number:
+  # The speaker's volume as a plain number. ESPHome's web page shows no media player, so without Home Assistant
+  # this slider (and the two volume buttons on the device) is how the volume is set; the REST API gets it too
+  # (POST /number/Volume/set?value=45). It follows the speaker: see the media player's on_state.
+  - platform: template
+    id: volume_pct
+    name: Volume
+    icon: mdi:volume-high
+    unit_of_measurement: "%"
+    min_value: 0
+    max_value: 100
+    step: 1
+    mode: slider
+    set_action:
+      - media_player.volume_set:
+          id: hatch_player
+          volume: !lambda 'return x / 100.0f;'
   - platform: template
     id: reactive_smoothing
     name: Reactive Smoothing

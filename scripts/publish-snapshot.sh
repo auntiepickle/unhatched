@@ -7,7 +7,7 @@ set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 msg=${1:?commit message}; src=${2:-master}
 # Files that stay in master only: the working handoff between sessions and internal reviews.
-EXCLUDE=(HANDOFF.md docs/design-review-2026-10-10.md)
+EXCLUDE=(HANDOFF.md docs/design-review-2026-10-10.md docs/alpha-review.md)
 export GIT_INDEX_FILE; GIT_INDEX_FILE=$(mktemp); trap 'rm -f "$GIT_INDEX_FILE"' EXIT
 git read-tree "$src^{tree}"
 git rm -q --cached --ignore-unmatch "${EXCLUDE[@]}"

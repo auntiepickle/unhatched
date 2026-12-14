@@ -9,7 +9,7 @@ packages:
 esphome:
   project:
     name: auntiepickle.unhatched
-    version: "0.1.1-dev.6-streamtest"
+    version: "0.1.1-dev.7-streamtest"
   includes:
     - tests/device/streamdiag.h
 
