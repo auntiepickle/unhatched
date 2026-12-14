@@ -5,7 +5,32 @@ of the published snapshot, see section C). User-facing documentation is in [READ
 and [docs/](docs/); the history is in [docs/journal.md](docs/journal.md); open work is in
 [docs/ISSUES.md](docs/ISSUES.md).
 
-## Update 2026-12-09 (read this first)
+## Update 2026-12-14 (read this first)
+
+- **Wireless OTA first-flash (new):** tools and analysis for flashing a stock Hatch Rest 2nd Gen to ESPHome
+  over the air, with no soldering or serial connection. The stock firmware has an unauthenticated BLE command
+  `ota_update_primary_from_url` that accepts any URL and downloads+installs firmware. Tools:
+  - `scripts/ble_ota/first_flash.py` — all-in-one CLI: scan, probe, flash, reset-owner
+  - `scripts/ble_ota/hatch_ble.py` — BLE protocol handler (HatchBLE class, JSON UART)
+  - `scripts/ble_ota/ota_flash.py` — flash workflow with subcommands
+  - `scripts/ble_ota/serve_firmware.py` — local firmware server + image validator
+  - `scripts/ble_ota/setup_ha_server.py` — copy firmware to HA's www/ for serving
+  - `analysis/wireless-ota-analysis.md` — full technical writeup
+- **BLE OTA status:** tools written, NOT tested against a stock device. The household Hatch is on ESPHome
+  (no stock BLE GATT service), so we cannot test the stock BLE OTA command on it. Live testing requires a
+  stock Hatch. The alpha tester has one.
+- **Unknowns that need live testing:**
+  1. TX/RX characteristic mapping (which of chars 0001-0004 is write vs notify)
+  2. Whether the OTA handler accepts plain HTTP URLs (or only HTTPS)
+  3. Large packet framing (commands >20 bytes may need chunking)
+  4. Post-flash state (does the device enter ESPHome fallback AP?)
+- **Firmware serving:** asked HA session on precious to set up `/config/www/unhatched/` to serve the
+  .ota.bin at `http://precious.lan:8123/local/unhatched/firmware.ota.bin`. The ESPHome .ota.bin is not
+  credentialed (no WiFi creds or cloud certs — those are NVS-only).
+- **Alpha tester first-flash path:** tester runs `first_flash.py` on their server with a Bluetooth adapter.
+  Script scans for Hatch, connects via BLE, sends OTA command with firmware URL. No HA required on their end.
+
+## Update 2026-12-09
 
 - **0.1.1-dev.6 on the household Hatch**: cb3fd81 from 12-09 18:41 (no restart in 4 d 15 h), the final 0f0643b
   since 12-14 10:20 (image `builds/hatch-rest-0.1.1-dev.6-0f0643b.ota.bin`; rollback:
@@ -359,6 +384,8 @@ Issue numbers refer to [docs/ISSUES.md](docs/ISSUES.md).
 | Flash and upgrade procedures | `docs/flashing.md`, `docs/development.md` |
 | Chronological log (append new entries) | `docs/journal.md` |
 | Issue list | `docs/ISSUES.md`, details in `docs/issues/` |
+| BLE OTA first-flash tools | `scripts/ble_ota/` (first_flash.py is the entry point) |
+| Wireless OTA analysis | `analysis/wireless-ota-analysis.md` |
 | Reverse-engineering notes | `notes/` (index: `notes/README.md`) |
 | Playtime show, content build, conductor | `scripts/hatch-show.py`, `scripts/show/`, `scripts/conductor/` |
 | Show runtime container | `runtime/` |
