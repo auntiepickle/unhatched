@@ -7,8 +7,13 @@ and [docs/](docs/); the history is in [docs/journal.md](docs/journal.md); open w
 
 ## Update 2026-12-09 (read this first)
 
-- **0.1.1-dev.6 on the household Hatch** since 12-09 18:41 (branch `stream-retry`, 1cb4474 and later; image
-  `builds/hatch-rest-0.1.1-dev.6-cb3fd81.ota.bin`; rollback: `builds/hatch-rest-0.1.1-dev.5-e97f59c.ota.bin`).
+- **0.1.1-dev.6 on the household Hatch**: cb3fd81 from 12-09 18:41 (no restart in 4 d 15 h), the final 0f0643b
+  since 12-14 10:20 (image `builds/hatch-rest-0.1.1-dev.6-0f0643b.ota.bin`; rollback:
+  `builds/hatch-rest-0.1.1-dev.5-e97f59c.ota.bin`). `stock-library` = `stream-retry` since 12-14.
+- **First alpha tester (12-14):** [docs/alpha-testing.md](docs/alpha-testing.md). The `publish` snapshot is built
+  from `stream-retry` (`scripts/publish-snapshot.sh "<message>" stream-retry`); the maintainer pushes it to the
+  private GitHub repository and invites the tester. Owed on 0f0643b: H5 and an hour of the bridge's live stream
+  (`streamtest.py` rows H5, L1), from a steady link.
   - #60: dropped streams come back. A file stream resumes with a Range request; the Spotify bridge's live MP3 is
     reopened.
   - #56: the stream reader runs on core 0, and stream starts no longer hold the main loop.

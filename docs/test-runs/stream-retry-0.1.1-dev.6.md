@@ -62,3 +62,6 @@ new window).
 | Row | Result |
 |---|---|
 | F1 | **pass**, 10:22-10:30: `006_mr_vinegar` played to its normal end, 486.3 s for its 484.3 s; no rebuffer, error or restart |
+| H5, L1 | **not run** on 0f0643b: the laptop's link to the house dropped at 10:35, one start into H5, and stayed down for most of an hour. H5 passed on cb3fd81 (the two builds differ only in the reader's end-of-answer and retry-window handling); the hour of the live stream is still owed |
+
+Afterwards the Hatch was put back (Water, volume 0.45, light off, Story Light on, clock display on; read back 11:27 and confirmed by Home Assistant).
