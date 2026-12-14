@@ -1,5 +1,11 @@
 # Alpha first-run review
 
+**On hold (Chris, 12-14): the alpha is paused until a wireless first-flash exists — a remote tester soldering a
+nursery device is not acceptable. Nothing is public. The go-live steps below are parked; the wireless-convert
+scope is in `analysis/wireless-convert-scope.md`. The install page, the guide and the Volume slider stay in the
+repo, ready for when a convert (or a pre-flashed unit) makes onboarding realistic.**
+
+
 Working document for the maintainer. It stays out of the public snapshot (`scripts/publish-snapshot.sh` excludes it).
 Walk through it as the tester would: someone with no Home Assistant who wants the Hatch to just work.
 Write your feedback under each step.
