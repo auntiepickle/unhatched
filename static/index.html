@@ -588,38 +588,52 @@
     var ssid = document.getElementById('wifi-ssid').value.trim();
     var pass = document.getElementById('wifi-pass').value;
 
-    if (!ssid) { document.getElementById('wifi-ssid').focus(); return; }
-
     flashBtn.disabled = true;
     progressEl.hidden = false;
     setBar(0);
 
     try {
-      // Step 1: Set WiFi
-      setStatus('Setting WiFi network…');
-      setBar(10);
-      var r1 = await sendCommand('set_ssid', { ssid: ssid });
-      if (!r1 || r1.result === 'E01') throw new Error('Failed to set WiFi network name');
-
-      setStatus('Setting WiFi password…');
-      setBar(20);
-      var r2 = await sendCommand('set_wifi_password', { password: pass });
-      if (!r2 || r2.result === 'E01') throw new Error('Failed to set WiFi password');
-
-      // Step 2: Wait for WiFi connection
-      setStatus('Waiting for WiFi connection…');
-      setBar(30);
       var connected = false;
-      for (var attempt = 0; attempt < 30; attempt++) {
-        await new Promise(function (r) { setTimeout(r, 2000); });
-        var r3 = await sendCommand('is_connected_to_wifi');
-        if (r3 && r3.payload && r3.payload.is_connected) {
-          connected = true;
-          break;
+
+      if (!ssid) {
+        // No network entered — a set-up unit is usually already online. Check
+        // before asking for Wi-Fi, so a connected unit skips straight to the flash.
+        setStatus('Checking Wi-Fi…');
+        setBar(10);
+        var rc = await sendCommand('is_connected_to_wifi');
+        connected = !!(rc && rc.payload && rc.payload.is_connected);
+        if (!connected) {
+          setStatus('Enter your Wi-Fi network and password so the Hatch can download the update.', 'error');
+          flashBtn.disabled = false;
+          document.getElementById('wifi-ssid').focus();
+          return;
         }
-        setBar(30 + attempt);
+      } else {
+        // Step 1: Set WiFi
+        setStatus('Setting WiFi network…');
+        setBar(10);
+        var r1 = await sendCommand('set_ssid', { ssid: ssid });
+        if (!r1 || r1.result === 'E01') throw new Error('Failed to set WiFi network name');
+
+        setStatus('Setting WiFi password…');
+        setBar(20);
+        var r2 = await sendCommand('set_wifi_password', { password: pass });
+        if (!r2 || r2.result === 'E01') throw new Error('Failed to set WiFi password');
+
+        // Step 2: Wait for WiFi connection
+        setStatus('Waiting for WiFi connection…');
+        setBar(30);
+        for (var attempt = 0; attempt < 30; attempt++) {
+          await new Promise(function (r) { setTimeout(r, 2000); });
+          var r3 = await sendCommand('is_connected_to_wifi');
+          if (r3 && r3.payload && r3.payload.is_connected) {
+            connected = true;
+            break;
+          }
+          setBar(30 + attempt);
+        }
+        if (!connected) throw new Error('The Hatch could not connect to WiFi. Check the network name and password.');
       }
-      if (!connected) throw new Error('The Hatch could not connect to WiFi. Check the network name and password.');
 
       // Step 3: Trigger OTA
       setStatus('Starting firmware download…');
