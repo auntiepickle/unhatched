@@ -1,0 +1,55 @@
+# One-shot ESPHome build whose only job is to write the original stock NVS image
+# back onto the device's "nvs" partition, restoring the Hatch's cloud identity
+# (NVSC: certs / OWN / WiFi creds). After this runs, push stock over OTA so it
+# boots provisioned and brings its cloud shadow up.
+#
+# Deliberately MINIMAL: wifi + api + ota + the restore lambda only. No light,
+# audio, numbers, or switches — nothing that persists a preference — because the
+# raw partition write leaves ESPHome's in-RAM NVS cache stale, and any later pref
+# write would corrupt the image we just laid down.
+#
+# PROCEDURE (device must be back on ESPHome and reachable on the LAN):
+#   1. python3 gen_nvs_restore_header.py ../../backups/nvs-stock-20261001.bin
+#      (produces nvs_image.gen.h next to this file — secret, gitignored)
+#   2. ~/.local/share/esphome-2026.7.4/bin/esphome run nvs-restore.yaml
+#      Watch the log for: "nvs restore wrote 81920 bytes, readback OK"
+#   3. IMMEDIATELY push stock:
+#      python3 push_stock.py --host <device-ip> --go
+#   4. Stock boots, reads the restored NVSC, joins WiFi, cloud shadow goes live.
+#
+# The build image contains the device's private cloud key — it lands in the
+# gitignored .esphome/ build dir; never copy it into builds/ or commit it.
+
+substitutions:
+  name: nursery-hatch
+
+esphome:
+  name: ${name}
+  includes:
+    - nvs_restore.h
+  on_boot:
+    priority: 800
+    then:
+      - lambda: 'hatch_nvs_restore::restore();'
+
+esp32:
+  board: esp-wrover-kit
+  flash_size: 16MB
+  framework:
+    type: esp-idf
+
+logger:
+  level: INFO
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  # No fast_connect / no manual_ip: avoid persisting any wifi preference to NVS.
+
+api:
+  encryption:
+    key: !secret api_encryption_key
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
