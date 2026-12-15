@@ -9,11 +9,14 @@ and [docs/](docs/); the history is in [docs/journal.md](docs/journal.md); open w
 
 ### BLE first-flash test: debug-unlock path proven DEAD; stock stuck, needs power cycle
 
-**Status (17:55 PST):** Stock firmware is running on the Hatch, locked and off
+**Status (18:40 PST):** Stock firmware is running on the Hatch, locked and off
 WiFi, NOT attempting to reconnect. Alive and healthy on BLE (advertises
-`RIOT4F222A`, addr `34:94:54:4F:22:2A`). **No remote reboot is possible** — it
-needs a physical power cycle to roll back to ESPHome dev.6 (`0f0643b`). The HA
-session is ping-watching 192.168.1.4 and will alert the moment it returns.
+`RIOT4F222A`, addr `34:94:54:4F:22:2A`). **No remote reboot/flash is possible** —
+proven to the metal (only two writable BLE handles, both behind the lock; no WiFi;
+cloud cert-pinned; @-provisioning serial-only). Our firmware comes back via
+ESP-IDF rollback on the next power event. Recovery pipeline is built and tested
+(`analysis/release-tools/recover.py`); HA watches 192.168.1.4 for the return. See
+the Recovery pipeline section below.
 
 **Decisive findings this session (full detail in `analysis/wireless-ota-analysis.md`):**
 
@@ -46,10 +49,45 @@ session is ping-watching 192.168.1.4 and will alert the moment it returns.
 - Serial/UART first-flash stays the only fully-proven path (but requires opening
   the case → not acceptable for a remote tester; alpha stays on hold).
 
-**When you get home — do this:**
-1. Unplug the Hatch for 5 seconds, plug back in
-2. Wait 30-60s for ESPHome dev.6 to come back (rollback) — HA will see it
-3. Device state (Water/Story Light/Clock) survives in NVS, as in the prior round-trip
+### Recovery pipeline (ready; fires when the unit reboots)
+
+No physical access is available. The unit recovers on the **next power event**
+(outage, bump, etc.) — passive, not forced. Two outcomes, and HA watches to tell
+them apart on 192.168.1.4:
+- **TCP 6053 open** → ESP-IDF rollback succeeded, our ESPHome firmware is running.
+- **6053 closed but responds otherwise** → stock booted again (rollback failed,
+  i.e. stock marked itself valid) — still stuck.
+
+Will it roll back? **Very likely, not certain.** Same-conditions evidence: the
+earlier round-trip booted stock on this exact partition setup, unowned+offline,
+and was still PENDING_VERIFY at ~7 min (mark-valid fires in the first seconds), so
+stock does not confirm itself here → rolls back on reboot. Firmware backs this:
+`app_validity_check` is tied to a **factory partition** ESPHome's table lacks, and
+mark-valid ("Marked primary CPU image as valid; rollback cancelled") only fires
+after a healthy/registered milestone an offline-unowned unit never reaches. Can't
+be 100% without reading the locked otadata.
+
+**When HA signals 6053 is open, run the one-shot recovery:**
+```
+HATCH_HOST=10.99.1.4 python3 analysis/release-tools/recover.py
+```
+It confirms ESPHome is back (version + reset reason), then restores the saved
+pre-roundtrip state (Water/light/clock/Story Light/volume) from
+`~/.local/share/hatch-monitor/state-before-ble-roundtrip.json` via hatchset.py.
+Idempotent; if the unit isn't back it just reports so (exit 2). Add `--no-restore`
+to only confirm. After recovery, OTA to the latest build normally if desired.
+
+### Why we can't reach it remotely (cloud/cert question, answered)
+
+The cloud link is coreMQTT over wolfSSL verifying a **pinned "AWS IoT Certificate"**
+(`global_cacert`); the firmware errors `"No server verification option set"` if no
+verification mode is configured, so it never runs insecure. Capturing the server
+cert doesn't let us impersonate it — TLS requires proving possession of the private
+key via a fresh per-handshake signature, which we can't forge, and we can't get a
+cert chaining to Amazon's root for their hostname. Moot anyway: the unit is offline
+with no cloud client cert, so it never attempts a cloud TLS connection to MITM.
+(One lead for the *general* de-cloud: a `_tofu_verify_cb` — trust-on-first-use —
+exists; worth checking what connection it's attached to, but not for this unit.)
 
 ### Previous: Round-trip test (earlier this session)
 
