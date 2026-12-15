@@ -61,11 +61,20 @@ class ProxyHatchDevice:
         self._tx_props = 0
         self._rx_handle = None
         self._rx_props = 0
+        self._rx_cccd_handle = None
+        self._tx2_handle = None
+        self._tx2_props = 0
+        self._rx2_handle = None
+        self._rx2_props = 0
+        self._rx2_cccd_handle = None
         self._rid = 0
         self._responses: dict[int, list[dict]] = {}
         self._raw_buf = bytearray()
+        self._raw_buf2 = bytearray()
+        self._backup_responses: list[str] = []
         self._unsub_connection = None
         self._unsub_notify = None
+        self._unsub_notify2 = None
         self._unsub_adverts = None
         self._connected = False
         self._mtu = 23
@@ -155,7 +164,8 @@ class ProxyHatchDevice:
             def on_raw_adverts(raw_response):
                 for adv in self._parse_raw_adverts(raw_response):
                     hit = False
-                    if adv["name"] and "hatch" in adv["name"].lower():
+                    name_lower = adv["name"].lower() if adv["name"] else ""
+                    if "hatch" in name_lower or name_lower.startswith("riot"):
                         hit = True
                     if MANUFACTURER_ID in adv["manufacturer_data"]:
                         hit = True
@@ -262,23 +272,44 @@ class ProxyHatchDevice:
             all_uuids = [s.uuid for s in services.services]
             raise RuntimeError(f"UART service not found. Services: {all_uuids}")
 
+        tx_chars = []
+        rx_chars = []
         for char in uart.characteristics:
             props = char.properties
-            if (props & (PROP_WRITE | PROP_WRITE_NO_RESPONSE)) and not self._tx_handle:
-                self._tx_handle = char.handle
-                self._tx_props = props
-                log.info("TX: %s (handle %d, props 0x%02x)", char.uuid, char.handle, props)
-            if (props & (PROP_NOTIFY | PROP_INDICATE)) and not self._rx_handle:
-                self._rx_handle = char.handle
-                self._rx_props = props
-                # Find the CCCD descriptor for this characteristic
-                self._rx_cccd_handle = None
+            if props & (PROP_WRITE | PROP_WRITE_NO_RESPONSE):
+                cccd = None
                 for desc in char.descriptors:
                     if CCCD_UUID in desc.uuid.lower():
-                        self._rx_cccd_handle = desc.handle
+                        cccd = desc.handle
                         break
-                log.info("RX: %s (handle %d, props 0x%02x, cccd=%s)",
-                         char.uuid, char.handle, props, self._rx_cccd_handle)
+                tx_chars.append((char, props, cccd))
+                log.info("TX char: %s (handle %d, props 0x%02x)", char.uuid, char.handle, props)
+            if props & (PROP_NOTIFY | PROP_INDICATE):
+                cccd = None
+                for desc in char.descriptors:
+                    if CCCD_UUID in desc.uuid.lower():
+                        cccd = desc.handle
+                        break
+                rx_chars.append((char, props, cccd))
+                log.info("RX char: %s (handle %d, props 0x%02x, cccd=%s)", char.uuid, char.handle, props, cccd)
+
+        if tx_chars:
+            self._tx_handle = tx_chars[0][0].handle
+            self._tx_props = tx_chars[0][1]
+        if rx_chars:
+            self._rx_handle = rx_chars[0][0].handle
+            self._rx_props = rx_chars[0][1]
+            self._rx_cccd_handle = rx_chars[0][2]
+
+        if len(tx_chars) > 1:
+            self._tx2_handle = tx_chars[1][0].handle
+            self._tx2_props = tx_chars[1][1]
+            log.info("Backup TX (pair 2): handle %d", self._tx2_handle)
+        if len(rx_chars) > 1:
+            self._rx2_handle = rx_chars[1][0].handle
+            self._rx2_props = rx_chars[1][1]
+            self._rx2_cccd_handle = rx_chars[1][2]
+            log.info("Backup RX (pair 2): handle %d, cccd=%s", self._rx2_handle, self._rx2_cccd_handle)
 
         if not self._tx_handle:
             handles = [(c.uuid, c.handle, c.properties) for c in uart.characteristics]
@@ -324,6 +355,81 @@ class ProxyHatchDevice:
             log.debug("RX parse error: %s, clearing buffer", e)
             self._raw_buf.clear()
 
+    def _on_rx2(self, data: bytearray):
+        self._raw_buf2.extend(data)
+        text = self._raw_buf2.decode("utf-8", errors="replace")
+        log.debug("RX2 raw (%d bytes): %s", len(data), text[:200])
+        try:
+            if len(self._raw_buf2) >= 4:
+                hdr = self._raw_buf2[:4]
+                payload_len = int.from_bytes(hdr, "big")
+                if payload_len > 0 and len(self._raw_buf2) >= 4 + payload_len:
+                    payload = self._raw_buf2[4:4 + payload_len].decode("utf-8", errors="replace")
+                    self._raw_buf2 = self._raw_buf2[4 + payload_len:]
+                    log.info("RX2 payload: %s", payload)
+                    self._backup_responses.append(payload)
+                    return
+            # Try without header (raw JSON)
+            msg = json.loads(text)
+            self._raw_buf2.clear()
+            log.info("RX2 JSON: %s", json.dumps(msg))
+            self._backup_responses.append(json.dumps(msg))
+        except (json.JSONDecodeError, ValueError):
+            if len(self._raw_buf2) > 4096:
+                self._raw_buf2.clear()
+
+    async def enable_backup_channel(self):
+        """Enable notifications on the backup channel (pair 2)."""
+        if not self._rx2_handle:
+            log.warning("No backup RX characteristic found")
+            return False
+
+        if self._rx2_cccd_handle:
+            cccd_value = b"\x02\x00" if (self._rx2_props & PROP_INDICATE) else b"\x01\x00"
+            log.info("Writing backup CCCD handle %d with %s", self._rx2_cccd_handle, cccd_value.hex())
+            await self._api.bluetooth_gatt_write_descriptor(
+                self._address, self._rx2_cccd_handle, cccd_value
+            )
+
+        def on_notify2(_handle: int, data: bytearray):
+            self._on_rx2(data)
+
+        stop_coro, remove_cb = await self._api.bluetooth_gatt_start_notify(
+            self._address, self._rx2_handle, on_notify2
+        )
+        self._unsub_notify2 = (stop_coro, remove_cb)
+        log.info("Backup channel (pair 2) notifications enabled")
+        return True
+
+    async def send_backup_delta(self, delta: dict, timeout: float = 10.0) -> str | None:
+        """Send a shadow delta on the backup channel (pair 2) with 4-byte length header."""
+        if not self._tx2_handle:
+            raise RuntimeError("No backup TX characteristic (pair 2)")
+
+        raw = json.dumps(delta, separators=(",", ":")).encode()
+        # 4-byte big-endian length header
+        framed = len(raw).to_bytes(4, "big") + raw
+        log.info("TX2 [%d bytes]: %s", len(framed), raw.decode())
+
+        self._backup_responses.clear()
+
+        chunk_size = max(self._mtu - 3, 20)
+        use_response = bool(self._tx2_props & PROP_WRITE)
+
+        for i in range(0, len(framed), chunk_size):
+            chunk = framed[i:i + chunk_size]
+            await self._api.bluetooth_gatt_write(
+                self._address, self._tx2_handle, chunk, response=use_response
+            )
+
+        end = time.monotonic() + timeout
+        while time.monotonic() < end:
+            if self._backup_responses:
+                return self._backup_responses[-1]
+            await asyncio.sleep(0.2)
+
+        return None
+
     async def command(self, cmd: str, payload=None, timeout: float = 5.0) -> list[dict]:
         self._rid += 1
         rid = self._rid
@@ -355,14 +461,16 @@ class ProxyHatchDevice:
         return self._responses.get(rid, [])
 
     async def disconnect(self):
-        if self._unsub_notify:
-            stop_coro, remove_cb = self._unsub_notify
-            remove_cb()
-            try:
-                await stop_coro()
-            except Exception:
-                pass
-            self._unsub_notify = None
+        for attr in ('_unsub_notify', '_unsub_notify2'):
+            unsub = getattr(self, attr, None)
+            if unsub:
+                stop_coro, remove_cb = unsub
+                remove_cb()
+                try:
+                    await stop_coro()
+                except Exception:
+                    pass
+                setattr(self, attr, None)
 
         if self._address and self._api and self._connected:
             try:

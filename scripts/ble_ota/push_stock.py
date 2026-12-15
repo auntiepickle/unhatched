@@ -82,6 +82,33 @@ def check_device_reachable(host):
         return None
 
 
+async def do_push(host: str, firmware_path: str, ota_password: str):
+    """Push firmware to the device via ESPHome OTA. Called by test scripts."""
+    import asyncio
+    info, err = validate_firmware(Path(firmware_path))
+    if err:
+        raise RuntimeError(f"Firmware validation failed: {err}")
+    sys.path.insert(0, str(Path.home() / ".local/share/esphome-2026.7.4/lib/python3.12/site-packages"))
+    from esphome.espota2 import run_ota
+
+    ip = check_device_reachable(host)
+    if not ip:
+        raise RuntimeError(f"Cannot reach {host}:{OTA_PORT}")
+
+    exit_code, error_msg = await asyncio.get_event_loop().run_in_executor(
+        None,
+        lambda: run_ota(
+            remote_host=ip,
+            remote_port=OTA_PORT,
+            password=ota_password,
+            filename=Path(firmware_path),
+            ota_type=0,
+        )
+    )
+    if exit_code != 0:
+        raise RuntimeError(f"OTA push failed: exit={exit_code}, error={error_msg}")
+
+
 def main():
     p = argparse.ArgumentParser(description="Push stock firmware via ESPHome OTA")
     p.add_argument("--go", action="store_true", help="Actually push (default is dry-run)")

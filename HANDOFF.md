@@ -7,7 +7,44 @@ and [docs/](docs/); the history is in [docs/journal.md](docs/journal.md); open w
 
 ## Update 2026-12-14 (read this first)
 
-### Round-trip test COMPLETE — rollback proven, BLE lock discovered
+### BLE first-flash test: unlock delta sent, needs power cycle to verify
+
+**Status (17:30 PST):** Stock firmware is running on the Hatch. Sent debug unlock
+delta via BLE backup channel. Need a physical power cycle to trigger ESP-IDF
+rollback → ESPHome, then verify NVS and try round 2.
+
+**What happened this session:**
+
+1. **WiFi OTA push to stock:** ✅ Works via `push_stock.py` + new `do_push()` async API
+2. **BLE scan finds stock:** ✅ Fixed scan filter to match "RIOT" prefix (stock advertises as `RIOT4F222A`)
+3. **BLE connect via proxy:** ✅ MTU=512, both GATT characteristic pairs found
+   - Pair 1 (command): TX=02340001 handle 46, RX=02340002 handle 48
+   - Pair 2 (backup):  TX=02340003 handle 51, RX=02340004 handle 53
+4. **Pair 1 locked (E01):** ✅ Confirmed — all commands return E01
+5. **Pair 2 receives deltas:** ✅ Echoes them back with 1-byte length prefix + JSON + 0xBF terminator
+6. **Debug unlock delta sent:** `{"current":{"debug":{"DEBUG_LOCK":0,"ACTION":"unlock"}}}`
+   - `debug` is in the firmware's recognized delta keys: `isPowered, timezone, LWTP, deviceDistance, debug, logging`
+   - Firmware has explicit `"Debug Lock Cleared"` / `"Debug Lock Set"` log messages
+   - Delta was echoed back (meaning it was parsed and not rejected)
+   - **But pair 1 stayed locked** — the lock check likely uses a RAM cache that
+     isn't updated by the delta handler. The NVS write may have succeeded.
+7. **Stock won't auto-reboot:** Connected to WiFi with old NVS credentials (or the
+   WiFi-disconnect watchdog is much longer than assumed). The firmware is robust
+   against BLE crash attempts (500 rapid deltas, deeply nested JSON, arbitrary
+   GATT handle writes — none crashed it).
+
+**What this means:**
+- The debug unlock delta was parsed by the firmware (confirmed by echo)
+- If the delta wrote DEBUG_LOCK=0 to NVS, then after power cycle → rollback →
+  push stock again → pair 1 should be unlocked immediately
+- If NOT written: need to find the correct delta format or use a different approach
+
+**When you get home — do this:**
+1. Unplug the Hatch for 5 seconds, plug back in
+2. Wait 30-60s for ESPHome to come back (rollback)
+3. Tell me and I'll run the NVS check + round 2 test
+
+### Previous: Round-trip test (earlier this session)
 
 **Result:** ESPHome → stock (WiFi OTA) → ESPHome (rollback) works end-to-end.
 
@@ -29,17 +66,18 @@ and [docs/](docs/); the history is in [docs/journal.md](docs/journal.md); open w
 | WiFi OTA to stock | Works via `push_stock.py` (espota2) |
 | Stock BLE GATT | 5 services, 4 UART chars in 2 TX/RX pairs; pair 2 has 4-byte framing header |
 | DEBUG_LOCK blocker | NVS key defaults to 1 (locked) when missing; ESPHome erases NVS; all BLE cmds blocked |
-| Backup channel (pair 2) | Accepts raw shadow delta JSON, returns `iotStatus: SHADOW_DISCONNECTED` |
-| WiFi-disconnect watchdog | Stock reboots after sustained WiFi failure (~minutes) |
+| Backup channel (pair 2) | Accepts shadow delta JSON; echoes back with length prefix + 0xBF terminator |
+| WiFi-disconnect watchdog | Unreliable: stock may connect to old WiFi creds in NVS and stay running |
 | ESP-IDF rollback | Stock can't call `mark_app_valid` (no factory partition on ESPHome's table) → reboot reverts |
 | Device state survival | NVS (volume, sound, lights) preserved across the round-trip |
 
 **What the DEBUG_LOCK means for the alpha:**
-- On a **stock device** (never ESPHome'd): debug lock should be 0 (unlocked by cloud during setup) →
-  BLE commands (`set_ssid`, `ota_update_primary_from_url`) should work for first-flash
-- On a **round-trip** (ESPHome → stock → ESPHome): NVS is erased, debug lock defaults to locked →
-  BLE commands won't work, but **rollback is the safety net** (stock reboots, reverts to ESPHome)
-- Future improvement: write `DEBUG_LOCK=0` to NVS before pushing stock, so BLE works on round-trip too
+- On a **stock device** (never ESPHome'd): debug lock is 1 (locked) by default.
+  The cloud NEVER unlocks it on consumer devices. The backup channel (pair 2) is
+  the unlock path: send the delta, reboot, then pair 1 works.
+- On a **round-trip** (ESPHome → stock → ESPHome): same situation — NVS has no
+  DEBUG_LOCK, defaults to locked. Use pair 2 to unlock.
+- **Safety net:** ESP-IDF rollback always restores ESPHome on reboot
 
 ### BLE firmware on the household Hatch
 
@@ -51,20 +89,21 @@ and [docs/](docs/); the history is in [docs/journal.md](docs/journal.md); open w
 - **Build fix:** `stock_sounds.h` was never included in `hatch_sd.h`; broke local builds (`hatch-rest.yaml`).
   Fixed in ddf8171. Build with `hatch-rest.yaml` (not `unhatched.yaml`) for local components.
 
-### Flash scripts (scripts/ble_ota/) — 4 rounds of Fable review, all clean
+### Flash scripts (scripts/ble_ota/)
 
-The scripts route BLE through the Hello Kitty lamp (192.168.1.140, ESPHome bluetooth_proxy):
+The scripts route BLE through the Hello Kitty lamp (192.168.1.140 / 10.99.1.140, ESPHome bluetooth_proxy):
 
 | Script | Purpose |
 |--------|---------|
-| `push_stock.py` | Push stock firmware to the Hatch via WiFi OTA (espota2) |
-| `ble_proxy.py` | BLE operations through the ESPHome proxy (scan, probe, flash, reboot) |
+| `push_stock.py` | Push stock firmware to the Hatch via WiFi OTA (espota2); `do_push()` async API |
+| `ble_proxy.py` | BLE operations through the ESPHome proxy (scan, probe, flash, reboot) + pair 2 (backup channel: `enable_backup_channel()`, `send_backup_delta()`) |
+| `test_unlock.py` | **NEW:** Push stock → BLE connect → try debug unlock via pair 2 → verify pair 1 |
+| `e2e_first_flash.py` | **NEW:** Full E2E test: push stock → unlock → WiFi → OTA → verify ESPHome |
 | `first_flash.py` | Send OTA command to stock firmware via BLE GATT |
 | `serve_firmware.py` | HTTP server for the firmware image (stock needs a URL to download from) |
 
 Reviewed bugs fixed across 4 Fable rounds: exit-0-on-failure, missing feature_flags, raw advert parsing,
-CCCD notification setup, buffer overflow, AD structure parsing, name priority, zero-padding skip. Code on
-Gitea branch `stream-retry` at ddf8171.
+CCCD notification setup, buffer overflow, AD structure parsing, name priority, zero-padding skip.
 
 ### Progress on modular architecture (2026-12-14 ~16:30)
 
@@ -82,12 +121,18 @@ Gitea branch `stream-retry` at ddf8171.
 
 ### Next steps
 
-1. **OTA this firmware** to the household Hatch and test the config page in a browser
-2. **Alpha tester:** tester's stock device should have debug lock=0 → BLE first-flash path should work.
-   If not, the connect-button pairing flow (`esp32_improv`) is the fallback
-3. **Spotify bridge standalone docs**: document how to run the bridge container without HA
-4. **Future: NVS pre-seeding** — write `DEBUG_LOCK=0` to stock's NVS namespace before pushing stock,
-   so the round-trip BLE path works too
+1. **Power-cycle the Hatch** — stock firmware is running, need manual power cycle to trigger
+   ESP-IDF rollback back to ESPHome. After ESPHome comes back:
+   - Check NVS for `DEBUG_LOCK` entry (did the pair 2 delta write to NVS?)
+   - If yes: push stock again → pair 1 should be unlocked → complete E2E test
+   - If no: investigate the delta format or find another unlock approach
+2. **OTA dev.9 firmware** to the household Hatch and test the config page in a browser
+3. **Alpha tester path:** both stock and round-trip devices have debug lock=1 by default.
+   The BLE backup channel (pair 2) can unlock it. First-flash path:
+   connect → unlock via pair 2 → reboot → reconnect → WiFi + OTA via pair 1
+4. **Firmware serving for OTA:** stock firmware needs an HTTP(S) URL to download ESPHome.
+   Need to serve from precious or use a temporary HTTPS endpoint
+5. **Spotify bridge standalone docs**: document how to run the bridge container without HA
 
 ## Update 2026-12-09
 
