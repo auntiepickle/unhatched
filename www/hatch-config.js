@@ -41,17 +41,19 @@ function el(tag, attrs, ...children) {
   return e;
 }
 
-function findEntity(domain, nameFragment) {
-  const key = Object.keys(state).find(k =>
-    k.startsWith(`${domain}-`) && k.toLowerCase().includes(nameFragment.toLowerCase())
-  );
-  return key ? state[key] : null;
+// Prefer an exact object_id match (`<domain>-<fragment>`) over a substring
+// match, so e.g. "sound" binds to the Sound select, not Bedtime Sound.
+function entityId(domain, nameFragment) {
+  const keys = Object.keys(state);
+  const frag = nameFragment.toLowerCase();
+  const exact = `${domain}-${frag}`;
+  if (keys.includes(exact)) return exact;
+  return keys.find(k => k.startsWith(`${domain}-`) && k.toLowerCase().includes(frag));
 }
 
-function entityId(domain, nameFragment) {
-  return Object.keys(state).find(k =>
-    k.startsWith(`${domain}-`) && k.toLowerCase().includes(nameFragment.toLowerCase())
-  );
+function findEntity(domain, nameFragment) {
+  const key = entityId(domain, nameFragment);
+  return key ? state[key] : null;
 }
 
 // --- UI Components ---
@@ -189,7 +191,7 @@ function soundSection() {
           padding: '8px 12px', color: '#cdd6f4', fontSize: '14px', width: '100%'
         },
         onchange: function() { apiPost(`select/sound/set?option=${encodeURIComponent(this.value)}`); }
-      }, ...(sound.option || []).slice(0, 30).map(o =>
+      }, ...(sound.option || []).map(o =>
         el('option', o === sound.value ? { value: o, selected: '' } : { value: o }, o)
       ))
     ) : null
