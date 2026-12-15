@@ -414,7 +414,7 @@
   if (!hasBle) return;
 
   var SERVICE = '02340000-5efd-47eb-9c1a-de53f7a2b232';
-  var state = { device: null, server: null, tx: null, rx: null, rid: 0, buf: '', responses: {} };
+  var state = { device: null, server: null, tx: null, rx: null, tx2: null, rx2: null, rid: 0, buf: '', responses: {} };
 
   var connectBtn = document.getElementById('ble-connect');
   var flashBtn = document.getElementById('ble-flash');
@@ -451,13 +451,17 @@
       var service = await state.server.getPrimaryService(SERVICE);
       var chars = await service.getCharacteristics();
 
-      // Auto-detect TX (writable) and RX (notify)
+      // Auto-detect two TX/RX pairs: pair 1 = command channel, pair 2 = backup
+      // (shadow) channel used to clear the debug lock on a locked-but-online unit.
+      var txs = [], rxs = [];
       for (var i = 0; i < chars.length; i++) {
         var c = chars[i];
         var props = c.properties;
-        if ((props.write || props.writeWithoutResponse) && !state.tx) state.tx = c;
-        if (props.notify && !state.rx) state.rx = c;
+        if (props.write || props.writeWithoutResponse) txs.push(c);
+        if (props.notify) rxs.push(c);
       }
+      state.tx = txs[0]; state.rx = rxs[0];
+      state.tx2 = txs[1] || null; state.rx2 = rxs[1] || null;
 
       if (!state.tx || !state.rx) throw new Error('Could not find TX/RX characteristics');
 
@@ -472,11 +476,20 @@
       if (resp && resp.payload && resp.payload.mac_address) {
         deviceInfo.innerHTML += '<br>MAC: ' + resp.payload.mac_address;
       } else if (resp && resp.result === 'E01') {
-        deviceInfo.innerHTML += '<br><span style="color:var(--plum);font-weight:600">' +
-          'This device\'s BLE commands are locked. It may need to be set up in the Hatch app first, ' +
-          'or use the serial install method instead.</span>';
-        connectBtn.textContent = 'Locked — try serial';
-        return;
+        // Locked. On a unit that's set up and online with its Hatch account, the
+        // backup channel's cloud shadow is live, so an unlock delta clears the lock.
+        deviceInfo.innerHTML += '<br>Device is locked — attempting to unlock…';
+        var unlocked = await unlockViaBackup();
+        if (unlocked) {
+          deviceInfo.innerHTML += ' <strong>unlocked.</strong>';
+        } else {
+          deviceInfo.innerHTML += '<br><span style="color:var(--plum);font-weight:600">' +
+            'Could not unlock. The unlock needs the Hatch\'s cloud session to be live, so make sure ' +
+            'it\'s set up and online in the Hatch app (connected to your Wi-Fi), then try again — or ' +
+            'use the serial install method instead.</span>';
+          connectBtn.textContent = 'Locked — try serial';
+          return;
+        }
       }
 
       connectBtn.textContent = 'Connected';
@@ -513,6 +526,31 @@
     } catch (e) {
       if (state.buf.length > 4096) state.buf = '';
     }
+  }
+
+  // Clear the debug lock by sending a shadow "unlock" delta on the backup channel
+  // (pair 2). This only takes effect when the Hatch's cloud shadow is connected —
+  // i.e. the unit is set up and online — which is the normal state of a user's device.
+  // Framing: 4-byte big-endian length header + JSON body.
+  async function unlockViaBackup() {
+    if (!state.tx2) return false;
+    var body = new TextEncoder().encode('{"state":{"desired":{"debug":{"ACTION":"unlock"}}}}');
+    var framed = new Uint8Array(4 + body.length);
+    framed[0] = (body.length >>> 24) & 0xff;
+    framed[1] = (body.length >>> 16) & 0xff;
+    framed[2] = (body.length >>> 8) & 0xff;
+    framed[3] = body.length & 0xff;
+    framed.set(body, 4);
+    var mtu = 180;
+    for (var i = 0; i < framed.length; i += mtu) {
+      var chunk = framed.slice(i, i + mtu);
+      if (state.tx2.properties.writeWithoutResponse) await state.tx2.writeValueWithoutResponse(chunk);
+      else await state.tx2.writeValueWithResponse(chunk);
+    }
+    // Let the device apply it via its live shadow, then re-probe the command channel.
+    await new Promise(function (r) { setTimeout(r, 2500); });
+    var resp = await sendCommand('get_mac_address');
+    return !!(resp && resp.payload);
   }
 
   async function sendCommand(cmd, payload) {
