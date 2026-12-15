@@ -1,25 +1,28 @@
 #!/usr/bin/env python3
-"""End-to-end test: push stock → unlock via BLE → flash ESPHome via BLE OTA.
+"""Wireless de-cloud, end to end: unlock a CONNECTED stock unit, then OTA our firmware.
 
-Proves the full wireless first-flash path on our household Hatch:
+The real path (connected unit — set up and online with its Hatch account, so its
+cloud shadow is live):
 
-  1. Push stock firmware via WiFi OTA (the Hatch is running ESPHome)
-  2. Wait for stock to boot and advertise on BLE
-  3. Connect via BLE, unlock the debug lock via the backup channel (pair 2)
-  4. Send WiFi credentials and trigger OTA download via pair 1 (command channel)
-  5. Wait for the Hatch to come back as ESPHome
+  3. Connect via BLE, clear the debug lock with an unlock delta on the backup
+     channel (pair 2). This only works against a LIVE shadow — offline it returns
+     SHADOW_DISCONNECTED and does nothing.
+  4. (WiFi is already up on a connected unit — provision only if it isn't.)
+  5. Trigger ota_update_primary_from_url with OUR firmware URL → the unit downloads
+     our image into the inactive OTA slot and reboots into it.
 
-This is NOT what an alpha tester does (they start from stock). This is a
-controlled test that simulates the BLE first-flash path by pushing stock
-first, then flashing back to ESPHome over BLE — proving the entire chain.
+Steps 1-2 (push stock first) are only for the controlled round-trip test and
+require --... see --skip-stock-push to run just steps 3-5 against a unit already
+on stock. To stand a de-clouded unit back up as connected stock first, use the
+NVS writer (nvs-restore.yaml) then push_stock.py.
 
-Usage:
-  python3 e2e_first_flash.py --proxy 10.99.1.140 --hatch-address 34:94:54:4F:22:2A \\
-    --hatch-host 10.99.1.4 --fw-url https://example.com/firmware.ota.bin \\
-    --wifi-ssid MyNetwork --wifi-password MyPassword
+Usage (connected-unit de-cloud; the normal case):
+  python3 e2e_first_flash.py --skip-stock-push --proxy 10.99.1.140 \\
+    --hatch-address 34:94:54:4F:22:2A --hatch-host 10.99.1.4 \\
+    --fw-url https://auntiepickle.github.io/unhatched/firmware.ota.bin
 
-  Add --skip-stock-push to test only the BLE flash (device already on stock).
-  Add --dry-run to run everything except the actual flashes.
+  --wifi-ssid/--wifi-password are only needed if the unit isn't already on WiFi.
+  Add --dry-run to walk the flow without sending the unlock/OTA.
 """
 
 import argparse
@@ -113,124 +116,125 @@ async def wait_for_ble_advert(proxy_host: str, proxy_port: int, noise_psk: str,
     return None
 
 
+# Unlock deltas, strongest wrapper first. On a CONNECTED unit (live cloud shadow)
+# these are applied and clear the debug lock; offline they return
+# SHADOW_DISCONNECTED and do nothing. Mirrors test_unlock.py.
+UNLOCK_CANDIDATES = [
+    {"state": {"debug": {"ACTION": "unlock"}}},
+    {"state": {"desired": {"debug": {"ACTION": "unlock"}}}},
+    {"desired": {"debug": {"ACTION": "unlock"}}},
+    {"debug": {"ACTION": "unlock"}},
+    {"state": {"debug": {"DEBUG_LOCK": 0, "ACTION": "unlock"}}},
+    {"state": {"desired": {"debug": {"DEBUG_LOCK": 0, "ACTION": "unlock"}}}},
+]
+
+
+async def _probe_pair1(dev) -> str:
+    """Probe the command channel. Returns 'works', 'locked', or 'unknown'."""
+    dev._raw_buf.clear()
+    resp = await dev.command("get_mac_address", timeout=5)
+    if resp and isinstance(resp[0], dict):
+        if resp[0].get("result") == "E01":
+            return "locked"
+        if resp[0].get("payload"):
+            return "works"
+    raw = dev._raw_buf.decode("utf-8", errors="replace") if dev._raw_buf else ""
+    if "E01" in raw:
+        return "locked"
+    return "unknown"
+
+
 async def ble_unlock_and_flash(proxy_host: str, proxy_port: int, noise_psk: str,
                                 hatch_address: str, address_type: int,
                                 wifi_ssid: str, wifi_password: str,
                                 fw_url: str, dry_run: bool = False) -> bool:
-    """Connect via BLE, unlock debug lock, set WiFi, trigger OTA."""
+    """Connected-unit de-cloud: unlock via the live shadow (pair 2), then OTA our firmware."""
     from ble_proxy import ProxyHatchDevice
 
     dev = ProxyHatchDevice(proxy_host, proxy_port, noise_psk=noise_psk)
     try:
-        # --- Connect ---
-        log.info("=== Step 3: BLE connect to %s ===", hatch_address)
+        log.info("=== BLE connect to %s ===", hatch_address)
         await dev.connect(hatch_address, address_type=address_type)
 
-        # --- Check pair 1 first (might already be unlocked on a stock device) ---
-        log.info("Testing pair 1 (command channel)...")
-        resp = await dev.command("get_mac_address", timeout=5)
-        pair1_locked = False
-        if resp:
-            first = resp[0]
-            if isinstance(first, dict) and first.get("result") == "E01":
-                log.info("Pair 1 is locked (E01). Will unlock via backup channel.")
-                pair1_locked = True
-            elif isinstance(first, dict) and first.get("payload"):
-                log.info("Pair 1 works! MAC: %s", first["payload"])
-        else:
-            raw_text = dev._raw_buf.decode("utf-8", errors="replace") if dev._raw_buf else ""
-            if "E01" in raw_text:
-                pair1_locked = True
-                log.info("Pair 1 returned E01 (raw). Will unlock via backup channel.")
-            else:
-                log.warning("No response from pair 1")
+        state = await _probe_pair1(dev)
+        log.info("Pair 1 (command channel): %s", state.upper())
 
-        # --- Unlock via backup channel (pair 2) if needed ---
-        if pair1_locked:
-            log.info("=== Step 3b: Unlock debug lock via backup channel ===")
+        # --- Unlock via the backup channel if locked ---
+        if state == "locked":
+            log.info("=== Unlock via backup channel (requires a LIVE cloud shadow) ===")
             if not dev._tx2_handle:
-                log.error("No backup TX characteristic (pair 2) found!")
+                log.error("No backup TX characteristic (pair 2) found.")
                 return False
-
             await dev.enable_backup_channel()
             await asyncio.sleep(0.5)
 
-            unlock_delta = {"current": {"debug": {"DEBUG_LOCK": 0, "ACTION": "unlock"}}}
-            log.info("Sending unlock delta: %s", json.dumps(unlock_delta))
-
-            if dry_run:
-                log.info("[DRY RUN] Would send unlock delta")
-            else:
-                resp2 = await dev.send_backup_delta(unlock_delta, timeout=10)
-                log.info("Backup channel response: %s", resp2)
-
-                # Give the firmware time to process and write to NVS
+            unlocked = False
+            saw_disconnected = False
+            for delta in UNLOCK_CANDIDATES:
+                log.info("Unlock delta: %s", json.dumps(delta))
+                if dry_run:
+                    log.info("[DRY RUN] would send")
+                    continue
+                r = await dev.send_backup_delta(delta, timeout=8)
+                log.info("  backup response: %s", str(r)[:120])
+                if r and "SHADOW_DISCONNECTED" in r:
+                    saw_disconnected = True
                 await asyncio.sleep(2)
+                if await _probe_pair1(dev) == "works":
+                    log.info("  *** UNLOCKED ***")
+                    unlocked = True
+                    break
 
-                # Verify unlock worked by retrying pair 1
-                log.info("Retesting pair 1 after unlock...")
-                dev._raw_buf.clear()
-                resp = await dev.command("get_mac_address", timeout=5)
-                if resp:
-                    first = resp[0]
-                    if isinstance(first, dict) and first.get("result") == "E01":
-                        log.error("STILL LOCKED after unlock attempt. E01 persists.")
-                        log.info("The debug unlock via backup channel did not clear the lock.")
-                        log.info("This means the BLE first-flash path needs a different approach.")
-                        return False
-                    elif isinstance(first, dict) and first.get("payload"):
-                        log.info("UNLOCKED! MAC: %s", first["payload"])
-                    else:
-                        log.warning("Unexpected response: %s", first)
-                else:
-                    raw_text = dev._raw_buf.decode("utf-8", errors="replace") if dev._raw_buf else ""
-                    if "E01" in raw_text:
-                        log.error("STILL LOCKED (raw E01). Unlock via backup channel failed.")
-                        return False
-                    else:
-                        log.warning("No response from pair 1 after unlock (raw: %s)", raw_text[:100])
+            if not unlocked and not dry_run:
+                log.error("Unlock FAILED — pair 1 still locked after every candidate.")
+                if saw_disconnected:
+                    log.error("Saw SHADOW_DISCONNECTED: the unit's cloud shadow is not live.")
+                    log.error("It must be set up and online (cloud-connected) — restore NVS + push")
+                    log.error("stock so it joins WiFi and its shadow comes up, then retry.")
+                return False
+        elif state == "unknown":
+            log.warning("Pair 1 gave no clear response; proceeding cautiously.")
 
-        # --- Set WiFi ---
-        log.info("=== Step 4: Set WiFi credentials ===")
-        if dry_run:
-            log.info("[DRY RUN] Would set WiFi: %s", wifi_ssid)
-        else:
-            log.info("Setting SSID: %s", wifi_ssid)
-            r1 = await dev.command("set_ssid", {"ssid": wifi_ssid}, timeout=5)
-            log.info("set_ssid response: %s", r1)
-
-            log.info("Setting WiFi password...")
-            r2 = await dev.command("set_wifi_password", {"password": wifi_password}, timeout=5)
-            log.info("set_wifi_password response: %s", r2)
-
-            # Wait for WiFi connection
-            log.info("Waiting for WiFi connection...")
-            connected = False
-            for attempt in range(30):
-                await asyncio.sleep(2)
-                r3 = await dev.command("is_connected_to_wifi", timeout=5)
-                if r3:
-                    p = r3[0].get("payload", r3[0]) if isinstance(r3[0], dict) else {}
-                    is_conn = p.get("is_connected") if isinstance(p, dict) else False
-                    if is_conn:
-                        log.info("WiFi connected!")
+        # --- WiFi: a connected unit is already online; only provision if it isn't ---
+        if not dry_run:
+            r = await dev.command("is_connected_to_wifi", timeout=5)
+            already = bool(r and isinstance(r[0], dict)
+                           and isinstance(r[0].get("payload"), dict)
+                           and r[0]["payload"].get("is_connected"))
+            if already:
+                log.info("Unit is already on WiFi — skipping provisioning.")
+            elif wifi_ssid:
+                log.info("=== Provisioning WiFi: %s ===", wifi_ssid)
+                await dev.command("set_ssid", {"ssid": wifi_ssid}, timeout=5)
+                await dev.command("set_wifi_password", {"password": wifi_password or ""}, timeout=5)
+                connected = False
+                for i in range(30):
+                    await asyncio.sleep(2)
+                    r = await dev.command("is_connected_to_wifi", timeout=5)
+                    if (r and isinstance(r[0], dict)
+                            and isinstance(r[0].get("payload"), dict)
+                            and r[0]["payload"].get("is_connected")):
                         connected = True
                         break
-                    log.info("Attempt %d: not connected yet", attempt + 1)
-                else:
-                    log.info("Attempt %d: no response", attempt + 1)
-            if not connected:
-                log.error("WiFi connection failed after 60 seconds")
+                if not connected:
+                    log.error("WiFi did not connect; cannot OTA.")
+                    return False
+                log.info("WiFi connected.")
+            else:
+                log.error("Unit is not on WiFi and no --wifi-ssid given; cannot OTA.")
                 return False
 
-        # --- Trigger OTA ---
-        log.info("=== Step 5: Trigger OTA from %s ===", fw_url)
+        # --- OTA our firmware into the inactive slot ---
+        log.info("=== OTA our firmware from %s ===", fw_url)
         if dry_run:
-            log.info("[DRY RUN] Would trigger OTA")
+            log.info("[DRY RUN] would send ota_update_primary_from_url {url: %s}", fw_url)
         else:
             r4 = await dev.command("ota_update_primary_from_url", {"url": fw_url}, timeout=10)
-            log.info("OTA response: %s", r4)
-            log.info("OTA started. The device will download the firmware and reboot.")
+            log.info("OTA response: %s", str(r4)[:160])
+            if r4 and isinstance(r4[0], dict) and r4[0].get("result") == "E01":
+                log.error("OTA command returned E01 — still locked.")
+                return False
+            log.info("OTA triggered. The unit downloads our firmware to the inactive slot and reboots.")
 
         return True
 
@@ -252,8 +256,8 @@ async def main():
     parser.add_argument("--hatch-host", required=True, help="Hatch IP (for ESPHome API / WiFi OTA)")
     parser.add_argument("--hatch-address", required=True, help="Hatch BLE MAC address")
     parser.add_argument("--address-type", type=int, default=0)
-    parser.add_argument("--wifi-ssid", required=True)
-    parser.add_argument("--wifi-password", required=True)
+    parser.add_argument("--wifi-ssid", default=None, help="Only needed if the unit isn't already on WiFi")
+    parser.add_argument("--wifi-password", default=None)
     parser.add_argument("--fw-url", required=True, help="HTTPS URL for the ESPHome firmware .ota.bin")
     parser.add_argument("--skip-stock-push", action="store_true", help="Skip pushing stock (device already on stock)")
     parser.add_argument("--dry-run", action="store_true", help="Validate everything but don't flash")
