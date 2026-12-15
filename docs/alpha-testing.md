@@ -8,7 +8,25 @@ yours is the second.
 **The Hatch on its own.** No Home Assistant, no server, no account: the Hatch plays its sounds, runs its light and
 clock, and you control it from a web page that the Hatch itself serves, or with its buttons.
 
-## Before you start: two things to arrange with the maintainer
+## Two ways to install
+
+**A. Wireless (no opening the case) — try this first if your Hatch is still set up and online in the Hatch app.**
+The install page talks to the Hatch over Bluetooth from Chrome or Edge, clears the device's debug lock through its
+own cloud session, then tells it to download and install Unhatched over your Wi-Fi. No soldering, no backup
+terminal step. **This path is new and has not yet been proven on a second unit** — if the page reports it can't
+unlock (which happens when the Hatch isn't currently online with its Hatch account), fall back to the serial path.
+Requirements: the Hatch is set up and connected to your Wi-Fi in the Hatch app, and a computer with Chrome/Edge and
+Bluetooth.
+
+> Why "online" matters: the debug lock that gates installing is cleared through the Hatch's live cloud connection.
+> A unit that's set up and on your Wi-Fi has that connection; a factory-reset or offline unit does not, and will
+> need the serial path.
+
+**B. Serial (opening the case) — the proven path, and the fallback if wireless doesn't take.** Four wires soldered
+to the board, a one-time terminal backup, then flash from the browser. Everything after the first install is over
+Wi-Fi either way. The rest of this document covers the serial path.
+
+## Before you start (serial path): two things to arrange with the maintainer
 
 1. **Opening the case.** The steps are not written up yet. The maintainer has opened theirs and walks you through
    it. Your notes and photos from doing it become that part of the guide.
