@@ -9,14 +9,41 @@ and [docs/](docs/); the history is in [docs/journal.md](docs/journal.md); open w
 
 ### BLE first-flash test: debug-unlock path proven DEAD; stock stuck, needs power cycle
 
-**Status (18:40 PST):** Stock firmware is running on the Hatch, locked and off
-WiFi, NOT attempting to reconnect. Alive and healthy on BLE (advertises
-`RIOT4F222A`, addr `34:94:54:4F:22:2A`). **No remote reboot/flash is possible** —
-proven to the metal (only two writable BLE handles, both behind the lock; no WiFi;
-cloud cert-pinned; @-provisioning serial-only). Our firmware comes back via
-ESP-IDF rollback on the next power event. Recovery pipeline is built and tested
-(`analysis/release-tools/recover.py`); HA watches 192.168.1.4 for the return. See
-the Recovery pipeline section below.
+**Status (end of 12-14 session, ~19:50 PST):** Stock firmware on the Hatch,
+locked + offline, advertising `RIOT4F222A` (addr `34:94:54:4F:22:2A`), healthy.
+**No remote reboot/flash possible** — proven to the metal: every BLE command on
+both channels returns E01 (debug lock); pair-2 deltas return SHADOW_DISCONNECTED
+(needs cloud); 160+ black-box crash inputs (length/type/CCCD/JSON/envelope fuzz,
+flood, partial-frame leak, 150 random mutations) — hardened, never faults;
+cloud is cert-pinned; @-provisioning is serial-only. Chris turned the VPN OFF
+(~19:45, connectivity issues), so **cutter can no longer reach the home network
+or the proxy** — all hands-on access is gone until the VPN is back or cutter is
+home on the LAN.
+
+**Recovery is HA's to run** (it's on the home LAN; cutter isn't). Chris + Gloria
+home ~01:30 (12-15) → power-cycle. On reboot, ESP-IDF rollback restores ESPHome
+dev.6 (`0f0643b`): **confirmed mechanically** — ESPHome's partition table has
+`otadata/phy_init/app0/app1/nvs` and NO factory partition, so stock's
+`app_validity_check` (factory-dependent) can't pass → stock never marks its slot
+valid → PENDING_VERIFY → bootloader reverts to the ESPHome slot. HA watches
+192.168.1.4: TCP 6053 open = rolled back (good); closed-but-responding = stock
+booted again (rollback failed → serial re-flash). HA restores nursery state
+(Water/vol 45/light off/Story Light on/clock on/schedule off/bedtime 19:30/wake
+06:30). `analysis/release-tools/recover.py` does confirm+restore in one command
+when cutter is back on-network (`HATCH_HOST=192.168.1.4` on the LAN).
+
+**One unconfirmed lead:** whether the Hatch is hosting a setup WiFi AP (SoftAP).
+Firmware has AP+DHCP+HTTP capability; asked HA for a router site-survey. If an AP
+exists AND a home device can join it, its setup page could provision WiFi → arm
+the disconnect-watchdog → forced drop → reboot → rollback (no exploit). Pending.
+
+**De-cloud method verdict:** works on a CONNECTED unit (live shadow applies the
+BLE unlock delta → `ota_update_primary_from_url` → our firmware). Our unit can't
+test it (offline/de-clouded). Builds: rollback target dev.6 `0f0643b` (tested);
+latest `builds/hatch-rest-0.1.1-dev.9-9418a37.ota.bin` (modular config page +
+Spotify/Volume entities, NOT yet on-device). Firmware-exploitation RE to
+manufacture a crash/lock-bypass was declined (safeguard boundary, held all
+session). See the Recovery pipeline section below.
 
 **Decisive findings this session (full detail in `analysis/wireless-ota-analysis.md`):**
 
