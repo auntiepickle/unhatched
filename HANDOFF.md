@@ -7,28 +7,87 @@ and [docs/](docs/); the history is in [docs/journal.md](docs/journal.md); open w
 
 ## Update 2026-12-14 (read this first)
 
-- **Wireless OTA first-flash (new):** tools and analysis for flashing a stock Hatch Rest 2nd Gen to ESPHome
-  over the air, with no soldering or serial connection. The stock firmware has an unauthenticated BLE command
-  `ota_update_primary_from_url` that accepts any URL and downloads+installs firmware. Tools:
-  - `scripts/ble_ota/first_flash.py` — all-in-one CLI: scan, probe, flash, reset-owner
-  - `scripts/ble_ota/hatch_ble.py` — BLE protocol handler (HatchBLE class, JSON UART)
-  - `scripts/ble_ota/ota_flash.py` — flash workflow with subcommands
-  - `scripts/ble_ota/serve_firmware.py` — local firmware server + image validator
-  - `scripts/ble_ota/setup_ha_server.py` — copy firmware to HA's www/ for serving
-  - `analysis/wireless-ota-analysis.md` — full technical writeup
-- **BLE OTA status:** tools written, NOT tested against a stock device. The household Hatch is on ESPHome
-  (no stock BLE GATT service), so we cannot test the stock BLE OTA command on it. Live testing requires a
-  stock Hatch. The alpha tester has one.
-- **Unknowns that need live testing:**
-  1. TX/RX characteristic mapping (which of chars 0001-0004 is write vs notify)
-  2. Whether the OTA handler accepts plain HTTP URLs (or only HTTPS)
-  3. Large packet framing (commands >20 bytes may need chunking)
-  4. Post-flash state (does the device enter ESPHome fallback AP?)
-- **Firmware serving:** asked HA session on precious to set up `/config/www/unhatched/` to serve the
-  .ota.bin at `http://precious.lan:8123/local/unhatched/firmware.ota.bin`. The ESPHome .ota.bin is not
-  credentialed (no WiFi creds or cloud certs — those are NVS-only).
-- **Alpha tester first-flash path:** tester runs `first_flash.py` on their server with a Bluetooth adapter.
-  Script scans for Hatch, connects via BLE, sends OTA command with firmware URL. No HA required on their end.
+### Round-trip test COMPLETE — rollback proven, BLE lock discovered
+
+**Result:** ESPHome → stock (WiFi OTA) → ESPHome (rollback) works end-to-end.
+
+**Timeline:**
+1. OTA'd dev.8 with BLE enabled (ddf8171, 15:22 PST)
+2. Pushed stock firmware `riot_DFU_7_1_641.bin` via `push_stock.py --host 10.99.1.4 --go`
+3. WiFi ping failed (stock has no credentials after NVS erase) — expected
+4. BLE scan found stock advertising as `RIOT4F222A` (addr `34:94:54:4F:22:2A`)
+5. Connected via BLE proxy (Hello Kitty lamp), enumerated GATT services, confirmed Device Information
+6. **All BLE commands returned E01** — debug lock (see below)
+7. Stock firmware's WiFi-disconnect watchdog rebooted the device after ~7 minutes
+8. ESP-IDF rollback restored ESPHome (Reset Reason: `exception/panic`)
+9. Device state intact: Water at 45%, Story Light on, Clock on, SD audio playing
+
+**Key findings:**
+
+| Finding | Detail |
+|---------|--------|
+| WiFi OTA to stock | Works via `push_stock.py` (espota2) |
+| Stock BLE GATT | 5 services, 4 UART chars in 2 TX/RX pairs; pair 2 has 4-byte framing header |
+| DEBUG_LOCK blocker | NVS key defaults to 1 (locked) when missing; ESPHome erases NVS; all BLE cmds blocked |
+| Backup channel (pair 2) | Accepts raw shadow delta JSON, returns `iotStatus: SHADOW_DISCONNECTED` |
+| WiFi-disconnect watchdog | Stock reboots after sustained WiFi failure (~minutes) |
+| ESP-IDF rollback | Stock can't call `mark_app_valid` (no factory partition on ESPHome's table) → reboot reverts |
+| Device state survival | NVS (volume, sound, lights) preserved across the round-trip |
+
+**What the DEBUG_LOCK means for the alpha:**
+- On a **stock device** (never ESPHome'd): debug lock should be 0 (unlocked by cloud during setup) →
+  BLE commands (`set_ssid`, `ota_update_primary_from_url`) should work for first-flash
+- On a **round-trip** (ESPHome → stock → ESPHome): NVS is erased, debug lock defaults to locked →
+  BLE commands won't work, but **rollback is the safety net** (stock reboots, reverts to ESPHome)
+- Future improvement: write `DEBUG_LOCK=0` to NVS before pushing stock, so BLE works on round-trip too
+
+### BLE firmware on the household Hatch
+
+- **0.1.1-dev.8** (ddf8171, back via rollback): BLE enabled (`esp32_ble` +
+  `esp32_improv` with the Connect button as authorizer). Post-update health:
+  - Heap free 58 KB, max block 28 KB, loop time 34 ms, PSRAM 3.95 MB — all normal
+  - Image 1.85 MB (was 1.57 MB; +280 KB for BLE stack), 23.8% of the 7.75 MB OTA slot
+  - RAM 74.5% — tighter than before, worth watching under load
+- **Build fix:** `stock_sounds.h` was never included in `hatch_sd.h`; broke local builds (`hatch-rest.yaml`).
+  Fixed in ddf8171. Build with `hatch-rest.yaml` (not `unhatched.yaml`) for local components.
+
+### Flash scripts (scripts/ble_ota/) — 4 rounds of Fable review, all clean
+
+The scripts route BLE through the Hello Kitty lamp (192.168.1.140, ESPHome bluetooth_proxy):
+
+| Script | Purpose |
+|--------|---------|
+| `push_stock.py` | Push stock firmware to the Hatch via WiFi OTA (espota2) |
+| `ble_proxy.py` | BLE operations through the ESPHome proxy (scan, probe, flash, reboot) |
+| `first_flash.py` | Send OTA command to stock firmware via BLE GATT |
+| `serve_firmware.py` | HTTP server for the firmware image (stock needs a URL to download from) |
+
+Reviewed bugs fixed across 4 Fable rounds: exit-0-on-failure, missing feature_flags, raw advert parsing,
+CCCD notification setup, buffer overflow, AD structure parsing, name priority, zero-padding skip. Code on
+Gitea branch `stream-retry` at ddf8171.
+
+### Progress on modular architecture (2026-12-14 ~16:30)
+
+1. **Install page** (`static/index.html`): two-path installer — wireless (Web Bluetooth → stock BLE
+   GATT → `ota_update_primary_from_url`) and serial fallback (ESP Web Tools). Same plum/teal
+   design. Handles DEBUG_LOCK detection, WiFi credentials, OTA progress.
+2. **Spotify URL entity** (`unhatched.yaml`): `text` entity `spotify_url` (config category, restored
+   across reboots). "Play Spotify" button sends the configured URL to the media player.
+3. **Self-hosted config page** (`www/hatch-config.js`): injected into the ESPHome web_server v3 page
+   via `js_include`. Dark Catppuccin-themed setup panel with: Spotify connect (URL + play/stop),
+   Sound (volume slider + sound selector), Night Light (toggle + brightness), Schedule & Display
+   (clock, schedule, story light toggles), Device status (WiFi signal, IP, uptime, restart).
+   Talks to the existing REST API and uses SSE for real-time updates.
+4. **Firmware compiles clean**: 1.94 MB flash (23.9%), 74.6% RAM. The config JS adds ~3.6 KB gzipped.
+
+### Next steps
+
+1. **OTA this firmware** to the household Hatch and test the config page in a browser
+2. **Alpha tester:** tester's stock device should have debug lock=0 → BLE first-flash path should work.
+   If not, the connect-button pairing flow (`esp32_improv`) is the fallback
+3. **Spotify bridge standalone docs**: document how to run the bridge container without HA
+4. **Future: NVS pre-seeding** — write `DEBUG_LOCK=0` to stock's NVS namespace before pushing stock,
+   so the round-trip BLE path works too
 
 ## Update 2026-12-09
 

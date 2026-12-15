@@ -175,6 +175,7 @@ esp32_improv:
 web_server:
   version: 3
   local: true          # the page's assets are in the firmware, nothing is fetched from the internet
+  js_include: www/hatch-config.js
 
 # ESPHome Builder can adopt the device from this package (Settings > Add-ons > ESPHome Builder, "Adopt"); a copy of
 # the config with your own secrets is then kept there, and the firmware is rebuilt and updated from it.
@@ -281,6 +282,16 @@ button:
     entity_category: config
     on_press:
       - lambda: 'hatch_card::stop();'
+  - platform: template
+    name: Play Spotify
+    icon: mdi:spotify
+    on_press:
+      - lambda: |-
+          std::string url(id(spotify_url).state.c_str());
+          if (url.empty()) { hatch_osd::show("SET URL", 1500); return; }
+          auto call = id(hatch_player).make_call();
+          call.set_media_url(url);
+          call.perform();
 
 # -----------------------------------------------------------------------------
 # I2C
@@ -1484,6 +1495,19 @@ text:
     max_length: 255
     optimistic: true
     initial_value: "7E000000/400;5C000000/90;00630000/120;007E0000/400;00005C00/90;00006300/120;0000007E/400"
+    restore_value: true
+  # Spotify bridge URL for standalone (no HA) use. When set, the "Play Spotify" button streams from this URL.
+  # A Spotify bridge (runtime/spotify/) running on a local machine serves an MP3 stream at e.g.
+  # http://192.168.1.100:8097/spotify.mp3. Leave empty to disable the button.
+  - platform: template
+    id: spotify_url
+    name: Spotify URL
+    icon: mdi:spotify
+    entity_category: config
+    mode: text
+    max_length: 120
+    optimistic: true
+    initial_value: ""
     restore_value: true
 
 # Tuning for the Audio Reactive light effect (adjustable live from Home Assistant, kept across reboots).

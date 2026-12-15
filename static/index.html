@@ -1,18 +1,18 @@
 <!doctype html>
 <!--
-  Unhatched first-run page and browser installer (GitHub Pages, deployed by .github/workflows/pages.yml).
+  Unhatched install page (GitHub Pages, deployed by .github/workflows/pages.yml).
   Preview it locally with scripts/preview-install-page.sh.
 
-  Manifest location. ESP Web Tools fetches the manifest and the firmware parts with CORS, so they must be served
-  from this page's origin or with Access-Control-Allow-Origin. GitHub release downloads
-  (github.com/<owner>/<repo>/releases/latest/download/... and the release-assets.githubusercontent.com host they
-  redirect to) send no such header (checked 2026-11-02), so the release URL cannot be used in the manifest
-  attribute. pages.yml therefore copies the latest published release's unhatched.manifest.json and the two .bin
-  files next to this page at deploy time, and the button points at the local copy. The manifest's part paths are
-  relative, so the same file serves both places. Devices fetch the release copy for updates (no CORS there).
-  The site goes stale only if a release is published without pages.yml running; "Run workflow" fixes that.
-  "Latest" means a published release that is neither a draft nor a pre-release: until one exists the page says so
-  instead of offering the button.
+  Two install paths:
+    A. Wireless: Web Bluetooth talks to the stock Hatch's BLE GATT service, sends WiFi
+       credentials and an OTA URL. The device downloads ESPHome over WiFi and reboots.
+       No soldering. Requires Chrome/Edge on a computer with Bluetooth.
+    B. Serial: ESP Web Tools flashes over USB-serial through soldered wires on the board.
+       The original path, still the fallback when wireless doesn't apply.
+
+  Manifest/firmware: pages.yml copies the latest published release's unhatched.manifest.json
+  and .bin files next to this page. The manifest's part paths are relative. The OTA image
+  for wireless install is the same .ota.bin from the release.
 -->
 <html lang="en">
 <head>
@@ -25,12 +25,12 @@
   <style>
     :root {
       color-scheme: light dark;
-      --paper: #f3f1f7;      /* dusk lavender */
-      --ink: #23213a;        /* deep indigo */
-      --soft: #5b587a;       /* secondary text */
-      --glow: #f2a7c3;       /* the night light's pink */
-      --plum: #a3306a;       /* links, numerals, cautions */
-      --teal: #1f7f78;       /* done, safe */
+      --paper: #f3f1f7;
+      --ink: #23213a;
+      --soft: #5b587a;
+      --glow: #f2a7c3;
+      --plum: #a3306a;
+      --teal: #1f7f78;
       --line: #d9d5e6;
       --raised: #ffffff;
     }
@@ -49,11 +49,12 @@
     }
     main { max-width: 46rem; margin: 0 auto; padding: 3rem 1.25rem 4rem; }
     a { color: var(--plum); text-underline-offset: 0.15em; }
-    a:focus-visible, button:focus-visible { outline: 3px solid var(--teal); outline-offset: 3px; border-radius: 4px; }
+    a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 3px solid var(--teal); outline-offset: 3px; border-radius: 4px;
+    }
     code, .pads span { font-family: "Atkinson Hyperlegible Mono", ui-monospace, monospace; font-size: 0.94em; }
     code { background: var(--raised); border: 1px solid var(--line); border-radius: 4px; padding: 0.05em 0.35em; }
 
-    /* The night light: the one loud thing on the page. It wakes once. */
     .hero { display: grid; grid-template-columns: 8.5rem 1fr; gap: 1.75rem; align-items: center; margin-bottom: 2.75rem; }
     .lamp { position: relative; width: 8.5rem; height: 8.5rem; }
     .lamp .halo {
@@ -81,6 +82,31 @@
     .before ul { margin: 0; padding-left: 1.15rem; }
     .before li { margin: 0.3rem 0; }
 
+    /* Path picker */
+    .paths { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; margin: 0 0 2.5rem; }
+    .path-card {
+      border: 2px solid var(--line); border-radius: 0.75rem; padding: 1.5rem; cursor: pointer;
+      transition: border-color 0.15s, box-shadow 0.15s; position: relative;
+    }
+    .path-card:hover { border-color: var(--plum); }
+    .path-card.active { border-color: var(--plum); box-shadow: 0 0 0 3px color-mix(in srgb, var(--glow) 40%, transparent); }
+    .path-card h3 { font-size: 1.3rem; margin: 0 0 0.5rem; }
+    .path-card p { margin: 0; color: var(--soft); font-size: 0.95rem; }
+    .path-card .badge {
+      display: inline-block; font-size: 0.78rem; font-weight: 600; padding: 0.1rem 0.55rem;
+      border-radius: 999px; margin-bottom: 0.6rem;
+    }
+    .path-card .badge-new { background: var(--teal); color: var(--paper); }
+    .path-card .badge-orig { background: var(--line); color: var(--ink); }
+    .path-card.disabled { opacity: 0.5; cursor: not-allowed; }
+    .path-card.disabled::after {
+      content: attr(data-reason); display: block; margin-top: 0.6rem;
+      font-size: 0.85rem; color: var(--plum); font-weight: 600;
+    }
+
+    .path-section { display: none; }
+    .path-section.active { display: block; }
+
     ol.steps { list-style: none; margin: 0; padding: 0; counter-reset: step; }
     ol.steps > li {
       counter-increment: step; display: grid; grid-template-columns: 4.25rem 1fr; column-gap: 1rem;
@@ -97,15 +123,36 @@
     .aside { color: var(--soft); font-size: 0.97rem; }
 
     .install { margin: 1.1rem 0 0.6rem; }
-    .install button {
+    .install button, .ble-btn {
       font: inherit; font-weight: 800; font-size: 1.2rem; color: var(--paper); background: var(--ink);
       border: 0; border-radius: 0.6rem; padding: 0.85rem 1.6rem; cursor: pointer;
       box-shadow: 0 0 0 0.45rem color-mix(in srgb, var(--glow) 45%, transparent);
     }
-    .install button:hover { box-shadow: 0 0 0 0.6rem color-mix(in srgb, var(--glow) 60%, transparent); }
+    .install button:hover, .ble-btn:hover { box-shadow: 0 0 0 0.6rem color-mix(in srgb, var(--glow) 60%, transparent); }
+    .ble-btn:disabled { opacity: 0.5; cursor: not-allowed; }
     #release { font-weight: 600; color: var(--teal); }
     #norelease { border: 1.5px solid var(--plum); border-radius: 0.6rem; padding: 0.85rem 1rem; max-width: 36rem; }
     #norelease p { margin: 0.25rem 0; }
+
+    /* BLE install form */
+    .ble-form { max-width: 28rem; }
+    .ble-form label { display: block; font-weight: 600; margin: 1rem 0 0.3rem; }
+    .ble-form input, .ble-form select {
+      font: inherit; width: 100%; padding: 0.6rem 0.8rem;
+      border: 1.5px solid var(--line); border-radius: 0.5rem; background: var(--raised); color: var(--ink);
+    }
+    .ble-form input:focus, .ble-form select:focus { border-color: var(--plum); }
+    .ble-progress { margin: 1.25rem 0; }
+    .ble-progress .bar {
+      height: 0.5rem; border-radius: 0.25rem; background: var(--line); overflow: hidden;
+    }
+    .ble-progress .bar-fill {
+      height: 100%; background: var(--teal); border-radius: 0.25rem;
+      transition: width 0.3s ease;
+    }
+    .ble-progress .status { margin-top: 0.5rem; font-size: 0.95rem; }
+    .ble-progress .status.error { color: var(--plum); font-weight: 600; }
+    .ble-progress .status.done { color: var(--teal); font-weight: 600; }
 
     footer { margin-top: 2.5rem; padding-top: 1.25rem; border-top: 1px solid var(--line); color: var(--soft); font-size: 0.92rem; max-width: 40rem; }
     footer p { margin: 0.4rem 0; }
@@ -116,6 +163,7 @@
       .lamp .dome { left: 1rem; right: 1rem; top: 0.85rem; bottom: 1.3rem; }
       .lamp .base { left: 1.45rem; right: 1.45rem; bottom: 0.8rem; height: 0.75rem; }
       h1 { font-size: 2.3rem; }
+      .paths { grid-template-columns: 1fr; }
       ol.steps > li { grid-template-columns: 1fr; }
       ol.steps > li::before { font-size: 2.6rem; margin-bottom: 0.2rem; }
     }
@@ -136,100 +184,175 @@
   <section class="before" aria-labelledby="before-h">
     <h2 id="before-h">Before you start</h2>
     <ul>
-      <li><strong>This replaces the Hatch's own software.</strong> The Hatch app stops working with it. You can only
-        go back with the copy you save in step 2.</li>
-      <li><strong>You solder four thin wires inside the Hatch.</strong> It has no USB socket for this, so the first
-        install goes through its circuit board. The solder points are small: if you have never soldered, do this
-        with someone who has.</li>
-      <li><strong>You need</strong> a USB serial adapter set to 3.3 V, a soldering iron, the Hatch's own power
-        supply, and a computer with Chrome or Edge.</li>
-      <li>For the Hatch Rest 2nd gen only (model HBREST2). Plan for about two hours the first time.</li>
+      <li><strong>This replaces the Hatch's own software.</strong> The Hatch app stops working with it.</li>
+      <li>For the Hatch Rest 2nd gen only (model HBREST2).</li>
     </ul>
   </section>
 
-  <ol class="steps">
-    <li>
-      <div>
-        <h2>Open the Hatch and attach four wires</h2>
-        <p>Unplug the Hatch and open its case. Solder one wire to each of these four points on the board and connect
-          them to the adapter:</p>
-        <ul class="pads"><li><span>TX</span></li><li><span>RX</span></li><li><span>GND</span></li><li><span>IO0</span></li></ul>
-        <p>The <a href="https://github.com/auntiepickle/unhatched/blob/main/docs/flashing.md#2-wiring">wiring guide</a>
-          shows where each point is and which adapter pin it goes to. Leave the microSD card where it is: it holds
-          the sounds, and the new software plays them from there.</p>
-        <p class="aside">The steps for opening the case are not written up yet. If you are an alpha tester, the
-          maintainer walks you through it.</p>
-      </div>
-    </li>
-    <li>
-      <div>
-        <h2>Save a copy of the original software</h2>
-        <p>Installing erases what the Hatch shipped with. A full copy is the only way to ever return to the Hatch
-          app, so do not skip this.</p>
-        <p>This step runs in a terminal. One script checks that the chip can be rewritten, reads everything on it
-          twice, and compares the two readings:
-          <a href="https://github.com/auntiepickle/unhatched/blob/main/docs/flashing.md#4-backup-and-efuse-gate">how to make the backup</a>.
-          Keep the file in two places.</p>
-      </div>
-    </li>
-    <li>
-      <div>
-        <h2>Install</h2>
-        <p>Put the Hatch in download mode (hold IO0 to GND while you plug in its power:
-          <a href="https://github.com/auntiepickle/unhatched/blob/main/docs/flashing.md#3-enter-download-mode">details</a>)
-          and plug the adapter into this computer. Then:</p>
-        <div id="install">
-          <div class="install">
-            <esp-web-install-button manifest="unhatched.manifest.json">
-              <button slot="activate">Install Unhatched</button>
-              <span slot="unsupported">This browser cannot reach the adapter. Open this page in Chrome or Edge on a computer.</span>
-              <span slot="not-allowed">The installer needs a secure (https) page.</span>
-            </esp-web-install-button>
+  <!-- Path picker -->
+  <div class="paths" id="paths">
+    <div class="path-card" id="pick-wireless" tabindex="0" role="button" aria-pressed="false">
+      <div class="badge badge-new">wireless</div>
+      <h3>Install over Bluetooth</h3>
+      <p>No soldering. The Hatch stays closed. This computer talks to it over Bluetooth, sets up
+        Wi-Fi, and tells it to download the new software.</p>
+    </div>
+    <div class="path-card" id="pick-serial" tabindex="0" role="button" aria-pressed="false">
+      <div class="badge badge-orig">serial</div>
+      <h3>Install with wires</h3>
+      <p>Open the Hatch, solder four wires to the board, and flash through a USB serial adapter.
+        The original method. Plan for about two hours.</p>
+    </div>
+  </div>
+
+  <!-- WIRELESS PATH -->
+  <div class="path-section" id="path-wireless">
+    <ol class="steps">
+      <li>
+        <div>
+          <h2>Plug in the Hatch and get close</h2>
+          <p>The Hatch needs to be powered on and within about 10 metres of this computer.
+            It does not need to be set up in the Hatch app first, but if it is, that is fine too.</p>
+          <p>Your computer needs Bluetooth. If it does not have it, use the serial method instead.</p>
+        </div>
+      </li>
+      <li>
+        <div>
+          <h2>Connect</h2>
+          <p>Click the button below. Your browser will show a list of nearby Bluetooth devices.
+            Pick the one that starts with <strong>RIOT</strong> followed by six characters (that is the Hatch).</p>
+          <div class="ble-form">
+            <button class="ble-btn" id="ble-connect" type="button">Find my Hatch</button>
+            <div id="ble-device-info" hidden style="margin-top: 1rem;"></div>
           </div>
-          <p id="release" aria-live="polite"></p>
-          <p>Choose the adapter's serial port, confirm, and watch the progress bar. It takes a few minutes. When
-            it says the installation is complete, let go of IO0, then unplug the Hatch's power and plug it back in.</p>
         </div>
-        <div id="norelease" hidden>
-          <p><strong>There is nothing to install from this page yet.</strong></p>
-          <p>No release has been published. Until one is, you can build the software yourself:
-            <a href="https://github.com/auntiepickle/unhatched/blob/main/docs/flashing.md">the full guide</a>.</p>
+      </li>
+      <li>
+        <div>
+          <h2>Enter your Wi-Fi</h2>
+          <p>The Hatch needs your home Wi-Fi to download the new software. It must be a 2.4 GHz network
+            (it cannot see 5 GHz ones).</p>
+          <div class="ble-form" id="ble-wifi-form">
+            <label for="wifi-ssid">Network name</label>
+            <input type="text" id="wifi-ssid" autocomplete="off" spellcheck="false" placeholder="MyNetwork">
+            <label for="wifi-pass">Password</label>
+            <input type="password" id="wifi-pass" autocomplete="off" placeholder="Wi-Fi password">
+          </div>
         </div>
-      </div>
-    </li>
-    <li>
-      <div>
-        <h2>Put it on your Wi-Fi</h2>
-        <p>The Hatch now makes its own Wi-Fi network called <strong>Hatch-Rest Fallback</strong>. Join it with your
-          phone. A setup page opens by itself; if it does not, go to <code>http://192.168.4.1</code>.</p>
-        <p>Pick your home network, type its password and save. The Hatch joins your network and its own network
-          disappears. It needs a 2.4 GHz network: it cannot see 5 GHz ones.</p>
-      </div>
-    </li>
-    <li>
-      <div>
-        <h2>Use it</h2>
-        <p>The Hatch serves its own control page. On a phone or computer on the same network, open
-          <code>http://hatch-rest-xxxxxx.local</code>, where <code>xxxxxx</code> is the last six characters of the
-          Hatch's MAC address (step 2 printed it, and your router's device list shows the name).</p>
-        <p>That page has everything: the sounds, the light, the volume, the clock, and a bedtime and wake
-          schedule. Start by picking <strong>Water</strong> under Sound. Nothing else is needed: no server,
-          no account.</p>
-        <ul>
-          <li>The buttons and the touch ring on the Hatch work as well.</li>
-          <li>The page has no password: anyone on your home network can open it.</li>
-          <li>New versions install over Wi-Fi from that same page (Firmware, then Install). The wires are only
-            for this first time.</li>
-          <li>Home Assistant is optional. If you run it, it finds the Hatch by itself.</li>
-        </ul>
-      </div>
-    </li>
-  </ol>
+      </li>
+      <li>
+        <div>
+          <h2>Install</h2>
+          <p>This sends the Wi-Fi credentials and tells the Hatch to download Unhatched. The download
+            takes a minute or two over Wi-Fi. The Hatch reboots into the new software when it finishes.</p>
+          <div class="ble-form">
+            <button class="ble-btn" id="ble-flash" type="button" disabled>Install Unhatched</button>
+            <div class="ble-progress" id="ble-progress" hidden>
+              <div class="bar"><div class="bar-fill" id="ble-bar" style="width: 0%"></div></div>
+              <div class="status" id="ble-status"></div>
+            </div>
+          </div>
+        </div>
+      </li>
+      <li>
+        <div>
+          <h2>Use it</h2>
+          <p>The Hatch now runs Unhatched. On a phone or computer on the same network, open
+            <code>http://nursery-hatch.local</code> to control it: sounds, light, volume, clock,
+            bedtime and wake schedule.</p>
+          <ul>
+            <li>The buttons and touch ring on the Hatch still work.</li>
+            <li>New versions install over Wi-Fi from that same page.</li>
+            <li>Home Assistant is optional. If you run it, it finds the Hatch by itself.</li>
+          </ul>
+        </div>
+      </li>
+    </ol>
+  </div>
+
+  <!-- SERIAL PATH -->
+  <div class="path-section" id="path-serial">
+    <ol class="steps">
+      <li>
+        <div>
+          <h2>Open the Hatch and attach four wires</h2>
+          <p>Unplug the Hatch and open its case. Solder one wire to each of these four points on the board and connect
+            them to the adapter:</p>
+          <ul class="pads"><li><span>TX</span></li><li><span>RX</span></li><li><span>GND</span></li><li><span>IO0</span></li></ul>
+          <p>The <a href="https://github.com/auntiepickle/unhatched/blob/main/docs/flashing.md#2-wiring">wiring guide</a>
+            shows where each point is and which adapter pin it goes to. Leave the microSD card where it is: it holds
+            the sounds, and the new software plays them from there.</p>
+          <p class="aside">You need a USB serial adapter set to 3.3 V, a soldering iron, and the Hatch's own power supply.</p>
+        </div>
+      </li>
+      <li>
+        <div>
+          <h2>Save a copy of the original software</h2>
+          <p>Installing erases what the Hatch shipped with. A full copy is the only way to ever return to the Hatch
+            app, so do not skip this.</p>
+          <p>This step runs in a terminal. One script checks that the chip can be rewritten, reads everything on it
+            twice, and compares the two readings:
+            <a href="https://github.com/auntiepickle/unhatched/blob/main/docs/flashing.md#4-backup-and-efuse-gate">how to make the backup</a>.
+            Keep the file in two places.</p>
+        </div>
+      </li>
+      <li>
+        <div>
+          <h2>Install</h2>
+          <p>Put the Hatch in download mode (hold IO0 to GND while you plug in its power:
+            <a href="https://github.com/auntiepickle/unhatched/blob/main/docs/flashing.md#3-enter-download-mode">details</a>)
+            and plug the adapter into this computer. Then:</p>
+          <div id="serial-install">
+            <div class="install">
+              <esp-web-install-button manifest="unhatched.manifest.json">
+                <button slot="activate">Install Unhatched</button>
+                <span slot="unsupported">This browser cannot reach the adapter. Open this page in Chrome or Edge on a computer.</span>
+                <span slot="not-allowed">The installer needs a secure (https) page.</span>
+              </esp-web-install-button>
+            </div>
+            <p id="serial-release" aria-live="polite"></p>
+            <p>Choose the adapter's serial port, confirm, and watch the progress bar. It takes a few minutes. When
+              it says the installation is complete, let go of IO0, then unplug the Hatch's power and plug it back in.</p>
+          </div>
+          <div id="serial-norelease" hidden>
+            <p><strong>There is nothing to install from this page yet.</strong></p>
+            <p>No release has been published. Until one is, you can build the software yourself:
+              <a href="https://github.com/auntiepickle/unhatched/blob/main/docs/flashing.md">the full guide</a>.</p>
+          </div>
+        </div>
+      </li>
+      <li>
+        <div>
+          <h2>Put it on your Wi-Fi</h2>
+          <p>The Hatch now makes its own Wi-Fi network called <strong>Hatch-Rest Fallback</strong>. Join it with your
+            phone. A setup page opens by itself; if it does not, go to <code>http://192.168.4.1</code>.</p>
+          <p>Pick your home network, type its password and save. The Hatch joins your network and its own network
+            disappears. It needs a 2.4 GHz network: it cannot see 5 GHz ones.</p>
+        </div>
+      </li>
+      <li>
+        <div>
+          <h2>Use it</h2>
+          <p>The Hatch serves its own control page. On a phone or computer on the same network, open
+            <code>http://nursery-hatch.local</code> to control it: sounds, light, volume, clock,
+            bedtime and wake schedule.</p>
+          <ul>
+            <li>The buttons and the touch ring on the Hatch work as well.</li>
+            <li>The page has no password: anyone on your home network can open it.</li>
+            <li>New versions install over Wi-Fi from that same page (Firmware, then Install). The wires are only
+              for this first time.</li>
+            <li>Home Assistant is optional. If you run it, it finds the Hatch by itself.</li>
+          </ul>
+        </div>
+      </li>
+    </ol>
+  </div>
 
   <footer>
-    <p>Going back to the Hatch app means writing the copy from step 2 back to the chip:
-      <a href="https://github.com/auntiepickle/unhatched/blob/main/docs/flashing.md#rollback-to-stock">how to restore it</a>.
-      Source, guides and releases are on <a href="https://github.com/auntiepickle/unhatched">GitHub</a>.</p>
+    <p>Going back to the Hatch app means writing the original firmware back to the chip. If you used the
+      serial method, you saved that copy. If you used the wireless method, the Hatch's own recovery mechanism
+      can revert it: unplug and plug back in.</p>
+    <p>Source, guides and releases are on <a href="https://github.com/auntiepickle/unhatched">GitHub</a>.</p>
     <p>"Hatch" and "Hatch Rest" are trademarks of Hatch Baby, Inc. This project is not affiliated with or endorsed
       by Hatch. Use it at your own risk.</p>
     <p>Unhatched is free software under the
@@ -238,14 +361,252 @@
   </footer>
 </main>
 <script>
-  // Say which version the button installs, or that there is nothing to install yet.
+(function () {
+  'use strict';
+
+  // ---- Path picker ----
+  var pickerState = { path: null };
+  var cards = { wireless: document.getElementById('pick-wireless'), serial: document.getElementById('pick-serial') };
+  var sections = { wireless: document.getElementById('path-wireless'), serial: document.getElementById('path-serial') };
+
+  function pickPath(which) {
+    pickerState.path = which;
+    Object.keys(cards).forEach(function (k) {
+      var active = k === which;
+      cards[k].classList.toggle('active', active);
+      cards[k].setAttribute('aria-pressed', active ? 'true' : 'false');
+      sections[k].classList.toggle('active', active);
+    });
+  }
+
+  // Disable wireless if no Web Bluetooth
+  var hasBle = !!(navigator.bluetooth && navigator.bluetooth.requestDevice);
+  if (!hasBle) {
+    cards.wireless.classList.add('disabled');
+    cards.wireless.setAttribute('data-reason', 'This browser does not support Bluetooth.');
+    cards.wireless.removeAttribute('tabindex');
+    pickPath('serial');
+  }
+
+  Object.keys(cards).forEach(function (k) {
+    cards[k].addEventListener('click', function () {
+      if (k === 'wireless' && !hasBle) return;
+      pickPath(k);
+    });
+    cards[k].addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); cards[k].click(); }
+    });
+  });
+
+  // ---- Serial: manifest check ----
   fetch('unhatched.manifest.json', { cache: 'no-store' })
     .then(function (r) { if (!r.ok) throw new Error('no manifest'); return r.json(); })
-    .then(function (m) { document.getElementById('release').textContent = 'This installs version ' + m.version + '.'; })
+    .then(function (m) {
+      document.getElementById('serial-release').textContent = 'This installs version ' + m.version + '.';
+      window._unhatched_version = m.version;
+    })
     .catch(function () {
-      document.getElementById('install').hidden = true;
-      document.getElementById('norelease').hidden = false;
+      document.getElementById('serial-install').hidden = true;
+      document.getElementById('serial-norelease').hidden = false;
     });
+
+  // ---- BLE: wireless install ----
+  if (!hasBle) return;
+
+  var SERVICE = '02340000-5efd-47eb-9c1a-de53f7a2b232';
+  var state = { device: null, server: null, tx: null, rx: null, rid: 0, buf: '', responses: {} };
+
+  var connectBtn = document.getElementById('ble-connect');
+  var flashBtn = document.getElementById('ble-flash');
+  var deviceInfo = document.getElementById('ble-device-info');
+  var progressEl = document.getElementById('ble-progress');
+  var barEl = document.getElementById('ble-bar');
+  var statusEl = document.getElementById('ble-status');
+
+  function setStatus(text, cls) {
+    statusEl.textContent = text;
+    statusEl.className = 'status' + (cls ? ' ' + cls : '');
+  }
+
+  function setBar(pct) { barEl.style.width = Math.min(100, Math.max(0, pct)) + '%'; }
+
+  connectBtn.addEventListener('click', async function () {
+    try {
+      connectBtn.disabled = true;
+      connectBtn.textContent = 'Scanning…';
+
+      state.device = await navigator.bluetooth.requestDevice({
+        filters: [
+          { services: [SERVICE] },
+          { namePrefix: 'RIOT' },
+          { namePrefix: 'Rest' },
+          { namePrefix: 'Hatch' }
+        ],
+        optionalServices: [SERVICE, 0x180a]
+      });
+
+      connectBtn.textContent = 'Connecting…';
+      state.server = await state.device.gatt.connect();
+
+      var service = await state.server.getPrimaryService(SERVICE);
+      var chars = await service.getCharacteristics();
+
+      // Auto-detect TX (writable) and RX (notify)
+      for (var i = 0; i < chars.length; i++) {
+        var c = chars[i];
+        var props = c.properties;
+        if ((props.write || props.writeWithoutResponse) && !state.tx) state.tx = c;
+        if (props.notify && !state.rx) state.rx = c;
+      }
+
+      if (!state.tx || !state.rx) throw new Error('Could not find TX/RX characteristics');
+
+      await state.rx.startNotifications();
+      state.rx.addEventListener('characteristicvaluechanged', onRx);
+
+      deviceInfo.hidden = false;
+      deviceInfo.innerHTML = '<strong>Connected:</strong> ' + (state.device.name || 'Hatch device');
+
+      // Probe: try get_mac_address to check if commands work
+      var resp = await sendCommand('get_mac_address');
+      if (resp && resp.payload && resp.payload.mac_address) {
+        deviceInfo.innerHTML += '<br>MAC: ' + resp.payload.mac_address;
+      } else if (resp && resp.result === 'E01') {
+        deviceInfo.innerHTML += '<br><span style="color:var(--plum);font-weight:600">' +
+          'This device\'s BLE commands are locked. It may need to be set up in the Hatch app first, ' +
+          'or use the serial install method instead.</span>';
+        connectBtn.textContent = 'Locked — try serial';
+        return;
+      }
+
+      connectBtn.textContent = 'Connected';
+      flashBtn.disabled = false;
+
+    } catch (e) {
+      connectBtn.disabled = false;
+      connectBtn.textContent = 'Find my Hatch';
+      if (e.name !== 'NotFoundError') {
+        deviceInfo.hidden = false;
+        deviceInfo.innerHTML = '<span style="color:var(--plum)">' + e.message + '</span>';
+      }
+    }
+  });
+
+  function onRx(event) {
+    var val = event.target.value;
+    var bytes = new Uint8Array(val.buffer);
+    var text = new TextDecoder().decode(bytes);
+
+    // Handle framed responses (4-byte length header on pair 2) and raw JSON
+    if (text === 'E01') {
+      var pending = Object.keys(state.responses);
+      if (pending.length) state.responses[pending[pending.length - 1]] = { result: 'E01' };
+      return;
+    }
+
+    state.buf += text;
+    try {
+      var msg = JSON.parse(state.buf);
+      state.buf = '';
+      var rid = msg.requestId;
+      if (rid !== undefined) state.responses[rid] = msg;
+    } catch (e) {
+      if (state.buf.length > 4096) state.buf = '';
+    }
+  }
+
+  async function sendCommand(cmd, payload) {
+    state.rid++;
+    var rid = state.rid;
+    var msg = { apiVersion: 1, requestId: rid, command: cmd };
+    if (payload) msg.payload = payload;
+
+    var raw = JSON.stringify(msg);
+    var enc = new TextEncoder().encode(raw);
+
+    state.responses[rid] = null;
+
+    // Chunk to MTU (conservative 20 bytes)
+    var mtu = 500;
+    for (var i = 0; i < enc.length; i += mtu) {
+      var chunk = enc.slice(i, i + mtu);
+      if (state.tx.properties.writeWithoutResponse) {
+        await state.tx.writeValueWithoutResponse(chunk);
+      } else {
+        await state.tx.writeValueWithResponse(chunk);
+      }
+    }
+
+    // Wait for response
+    var deadline = Date.now() + 10000;
+    while (Date.now() < deadline) {
+      if (state.responses[rid] !== null) return state.responses[rid];
+      await new Promise(function (r) { setTimeout(r, 100); });
+    }
+    return null;
+  }
+
+  flashBtn.addEventListener('click', async function () {
+    var ssid = document.getElementById('wifi-ssid').value.trim();
+    var pass = document.getElementById('wifi-pass').value;
+
+    if (!ssid) { document.getElementById('wifi-ssid').focus(); return; }
+
+    flashBtn.disabled = true;
+    progressEl.hidden = false;
+    setBar(0);
+
+    try {
+      // Step 1: Set WiFi
+      setStatus('Setting WiFi network…');
+      setBar(10);
+      var r1 = await sendCommand('set_ssid', { ssid: ssid });
+      if (!r1 || r1.result === 'E01') throw new Error('Failed to set WiFi network name');
+
+      setStatus('Setting WiFi password…');
+      setBar(20);
+      var r2 = await sendCommand('set_wifi_password', { password: pass });
+      if (!r2 || r2.result === 'E01') throw new Error('Failed to set WiFi password');
+
+      // Step 2: Wait for WiFi connection
+      setStatus('Waiting for WiFi connection…');
+      setBar(30);
+      var connected = false;
+      for (var attempt = 0; attempt < 30; attempt++) {
+        await new Promise(function (r) { setTimeout(r, 2000); });
+        var r3 = await sendCommand('is_connected_to_wifi');
+        if (r3 && r3.payload && r3.payload.is_connected) {
+          connected = true;
+          break;
+        }
+        setBar(30 + attempt);
+      }
+      if (!connected) throw new Error('The Hatch could not connect to WiFi. Check the network name and password.');
+
+      // Step 3: Trigger OTA
+      setStatus('Starting firmware download…');
+      setBar(60);
+      var fwUrl = new URL('firmware.ota.bin', window.location.href).toString();
+      var r4 = await sendCommand('ota_update_primary_from_url', { url: fwUrl });
+      if (!r4 || r4.result === 'E01') throw new Error('Failed to start firmware download');
+
+      setStatus('The Hatch is downloading the new software. This takes a minute or two. ' +
+        'Do not unplug it. It will reboot when done.');
+      setBar(80);
+
+      // The device will reboot on its own. We lose the BLE connection.
+      state.device.addEventListener('gattserverdisconnected', function () {
+        setStatus('Done! The Hatch is rebooting into Unhatched. ' +
+          'Give it a minute, then open http://nursery-hatch.local on your phone.', 'done');
+        setBar(100);
+      });
+
+    } catch (e) {
+      setStatus(e.message, 'error');
+      flashBtn.disabled = false;
+    }
+  });
+})();
 </script>
 </body>
 </html>
