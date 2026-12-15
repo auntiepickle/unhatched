@@ -7,42 +7,49 @@ and [docs/](docs/); the history is in [docs/journal.md](docs/journal.md); open w
 
 ## Update 2026-12-14 (read this first)
 
-### BLE first-flash test: unlock delta sent, needs power cycle to verify
+### BLE first-flash test: debug-unlock path proven DEAD; stock stuck, needs power cycle
 
-**Status (17:30 PST):** Stock firmware is running on the Hatch. Sent debug unlock
-delta via BLE backup channel. Need a physical power cycle to trigger ESP-IDF
-rollback → ESPHome, then verify NVS and try round 2.
+**Status (17:55 PST):** Stock firmware is running on the Hatch, locked and off
+WiFi, NOT attempting to reconnect. Alive and healthy on BLE (advertises
+`RIOT4F222A`, addr `34:94:54:4F:22:2A`). **No remote reboot is possible** — it
+needs a physical power cycle to roll back to ESPHome dev.6 (`0f0643b`). The HA
+session is ping-watching 192.168.1.4 and will alert the moment it returns.
 
-**What happened this session:**
+**Decisive findings this session (full detail in `analysis/wireless-ota-analysis.md`):**
 
-1. **WiFi OTA push to stock:** ✅ Works via `push_stock.py` + new `do_push()` async API
-2. **BLE scan finds stock:** ✅ Fixed scan filter to match "RIOT" prefix (stock advertises as `RIOT4F222A`)
-3. **BLE connect via proxy:** ✅ MTU=512, both GATT characteristic pairs found
-   - Pair 1 (command): TX=02340001 handle 46, RX=02340002 handle 48
-   - Pair 2 (backup):  TX=02340003 handle 51, RX=02340004 handle 53
-4. **Pair 1 locked (E01):** ✅ Confirmed — all commands return E01
-5. **Pair 2 receives deltas:** ✅ Echoes them back with 1-byte length prefix + JSON + 0xBF terminator
-6. **Debug unlock delta sent:** `{"current":{"debug":{"DEBUG_LOCK":0,"ACTION":"unlock"}}}`
-   - `debug` is in the firmware's recognized delta keys: `isPowered, timezone, LWTP, deviceDistance, debug, logging`
-   - Firmware has explicit `"Debug Lock Cleared"` / `"Debug Lock Set"` log messages
-   - Delta was echoed back (meaning it was parsed and not rejected)
-   - **But pair 1 stayed locked** — the lock check likely uses a RAM cache that
-     isn't updated by the delta handler. The NVS write may have succeeded.
-7. **Stock won't auto-reboot:** Connected to WiFi with old NVS credentials (or the
-   WiFi-disconnect watchdog is much longer than assumed). The firmware is robust
-   against BLE crash attempts (500 rapid deltas, deeply nested JSON, arbitrary
-   GATT handle writes — none crashed it).
+1. **Debug-unlock over BLE is a DEAD END offline.** The pair-2 backup channel does
+   NOT apply shadow deltas without a live cloud connection. Every delta returns
+   `{"iotStatus":{"status":"SHADOW_DISCONNECTED","isFail":true}}`. The debug handler
+   is never reached, nothing is written to NVS. A real alpha tester's stock device
+   hits the same wall. (The round-1 `{"current":{...}}` wrapper was also wrong —
+   the parser wants `{"state":{"desired":{...}}}` — but fixing it doesn't matter
+   while the channel is SHADOW_DISCONNECTED.)
+2. **The debug lock is total.** Every pair-1 command returns `E01`, including ALL
+   reboot/recovery commands (`restart_the_processor`, `reboot_and_revert`,
+   `reboot_and_evaluate_recovery`, `reboot_to_bootloader_for_recovery`) and
+   provisioning (`set_ssid`, `set_owned_false`). No command is lock-exempt.
+3. **The WiFi-disconnect watchdog arms only AFTER a connection.** Router forensics
+   (HA): stock made zero association attempts after booting at 16:50:42 — no auth,
+   no scanning. It doesn't try to join when its NVS lacks creds for the SSID. So
+   the watchdog never armed and won't fire. The earlier round-trip recovered only
+   because stock briefly associated that cycle, arming the watchdog.
 
-**What this means:**
-- The debug unlock delta was parsed by the firmware (confirmed by echo)
-- If the delta wrote DEBUG_LOCK=0 to NVS, then after power cycle → rollback →
-  push stock again → pair 1 should be unlocked immediately
-- If NOT written: need to find the correct delta format or use a different approach
+**What this means for the plan:**
+- ESP-IDF rollback is NOT automatic for a locked, never-connected stock device.
+  Only a physical power cycle guarantees recovery.
+- Wireless first-flash now hinges on one untested question: **on a genuine,
+  app-provisioned stock Rest 2nd gen, is DEBUG_LOCK 0?** If the Hatch cloud sets
+  it 0 during onboarding, a tester's device would accept pair-1
+  `ota_update_primary_from_url` directly with no unlock. We cannot answer this from
+  our unit (its NVS was erased long ago → lock defaults to 1). Needs a real
+  provisioned stock device to probe.
+- Serial/UART first-flash stays the only fully-proven path (but requires opening
+  the case → not acceptable for a remote tester; alpha stays on hold).
 
 **When you get home — do this:**
 1. Unplug the Hatch for 5 seconds, plug back in
-2. Wait 30-60s for ESPHome to come back (rollback)
-3. Tell me and I'll run the NVS check + round 2 test
+2. Wait 30-60s for ESPHome dev.6 to come back (rollback) — HA will see it
+3. Device state (Water/Story Light/Clock) survives in NVS, as in the prior round-trip
 
 ### Previous: Round-trip test (earlier this session)
 
@@ -71,13 +78,18 @@ rollback → ESPHome, then verify NVS and try round 2.
 | ESP-IDF rollback | Stock can't call `mark_app_valid` (no factory partition on ESPHome's table) → reboot reverts |
 | Device state survival | NVS (volume, sound, lights) preserved across the round-trip |
 
-**What the DEBUG_LOCK means for the alpha:**
-- On a **stock device** (never ESPHome'd): debug lock is 1 (locked) by default.
-  The cloud NEVER unlocks it on consumer devices. The backup channel (pair 2) is
-  the unlock path: send the delta, reboot, then pair 1 works.
-- On a **round-trip** (ESPHome → stock → ESPHome): same situation — NVS has no
-  DEBUG_LOCK, defaults to locked. Use pair 2 to unlock.
-- **Safety net:** ESP-IDF rollback always restores ESPHome on reboot
+**What the DEBUG_LOCK means for the alpha (CORRECTED 2026-12-14 — see the top
+section and `analysis/wireless-ota-analysis.md`):**
+- Pair-2 is NOT a viable unlock path offline — it returns SHADOW_DISCONNECTED and
+  never applies the delta without cloud. The "send delta, reboot, pair 1 works"
+  idea is disproven.
+- On a **round-trip** (ESPHome → stock → ESPHome): NVS has no DEBUG_LOCK → defaults
+  to 1 (locked) → every BLE command blocked, no unlock lever. Recovery relies on a
+  reboot (watchdog, if armed, or physical), not on BLE.
+- **Open question that decides the whole wireless path:** is DEBUG_LOCK 0 on a
+  genuine app-provisioned stock device? Untestable on our unit. Needs a real one.
+- **Safety net caveat:** ESP-IDF rollback restores ESPHome on any reboot — but the
+  reboot is NOT guaranteed remotely (watchdog only arms after a WiFi connection).
 
 ### BLE firmware on the household Hatch
 
@@ -121,17 +133,18 @@ CCCD notification setup, buffer overflow, AD structure parsing, name priority, z
 
 ### Next steps
 
-1. **Power-cycle the Hatch** — stock firmware is running, need manual power cycle to trigger
-   ESP-IDF rollback back to ESPHome. After ESPHome comes back:
-   - Check NVS for `DEBUG_LOCK` entry (did the pair 2 delta write to NVS?)
-   - If yes: push stock again → pair 1 should be unlocked → complete E2E test
-   - If no: investigate the delta format or find another unlock approach
-2. **OTA dev.9 firmware** to the household Hatch and test the config page in a browser
-3. **Alpha tester path:** both stock and round-trip devices have debug lock=1 by default.
-   The BLE backup channel (pair 2) can unlock it. First-flash path:
-   connect → unlock via pair 2 → reboot → reconnect → WiFi + OTA via pair 1
-4. **Firmware serving for OTA:** stock firmware needs an HTTP(S) URL to download ESPHome.
-   Need to serve from precious or use a temporary HTTPS endpoint
+1. **Power-cycle the Hatch** (physical, unavoidable) — stock is locked and off WiFi;
+   no remote reboot exists. Unplug/replug → ESP-IDF rollback → ESPHome dev.6. HA is
+   ping-watching and will confirm when it returns.
+2. **Decide the wireless first-flash strategy.** The BLE debug-unlock path is dead
+   (SHADOW_DISCONNECTED offline + total E01 lock). The remaining lead is the untested
+   question: does an app-provisioned stock device already have DEBUG_LOCK=0 (so
+   pair-1 `ota_update_primary_from_url` works with no unlock)? Requires a genuine
+   provisioned stock Rest 2nd gen to probe — our unit can't answer it.
+3. **OTA dev.9 firmware** to the household Hatch and test the config page in a browser
+4. **Firmware serving for OTA** (only relevant once an unlock/unlocked path exists):
+   stock needs an HTTP(S) URL to download ESPHome; serve from precious or a tunnel.
+   HTTP-vs-HTTPS enforcement is still untested.
 5. **Spotify bridge standalone docs**: document how to run the bridge container without HA
 
 ## Update 2026-12-09
