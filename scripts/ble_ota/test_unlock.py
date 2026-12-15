@@ -66,6 +66,44 @@ async def scan_for_hatch(proxy_host, proxy_port, noise_psk, timeout=120):
     return None
 
 
+# Candidate unlock deltas, strongest first. The backup channel runs the delta
+# through process_BLE_shadow_delta, which reaches the `debug` object handler
+# only under the right wrapper. Stock rodata shows two real delta shapes:
+#   {"state":{"owned":false}}            (set_owned_false manual delta)
+#   {"state":{"desired":{"LWTP":true}}}  (desired-state form)
+# The debug handler keys on ACTION:"unlock"; DEBUG_LOCK is the NVS key name, so
+# we try with and without a DEBUG_LOCK field in case an extra token aborts parse.
+# Round 1 used {"current":{...}} which matches no known wrapper -> never reached
+# the handler. These candidates fix that.
+UNLOCK_CANDIDATES = [
+    {"state": {"debug": {"ACTION": "unlock"}}},
+    {"state": {"desired": {"debug": {"ACTION": "unlock"}}}},
+    {"desired": {"debug": {"ACTION": "unlock"}}},
+    {"debug": {"ACTION": "unlock"}},
+    {"state": {"debug": {"DEBUG_LOCK": 0, "ACTION": "unlock"}}},
+    {"state": {"desired": {"debug": {"DEBUG_LOCK": 0, "ACTION": "unlock"}}}},
+]
+
+
+async def check_pair1(dev) -> str:
+    """Probe the command channel. Returns 'works', 'locked', or 'unknown'."""
+    dev._raw_buf.clear()
+    resp = await dev.command("get_mac_address", timeout=5)
+    if resp and isinstance(resp[0], dict):
+        first = resp[0]
+        if first.get("result") == "E01":
+            return "locked"
+        if first.get("payload"):
+            log.info("  pair 1 MAC=%s", first["payload"])
+            return "works"
+    raw = dev._raw_buf.decode("utf-8", errors="replace")
+    if "E01" in raw:
+        return "locked"
+    if raw.strip():
+        log.info("  pair 1 raw: %s", raw[:120])
+    return "unknown"
+
+
 async def test_unlock(proxy_host, proxy_port, noise_psk, address, address_type):
     from ble_proxy import ProxyHatchDevice
 
@@ -74,122 +112,45 @@ async def test_unlock(proxy_host, proxy_port, noise_psk, address, address_type):
         log.info("Connecting to %s...", address)
         await dev.connect(address, address_type=address_type)
 
-        # Test pair 1
-        log.info("\n--- Testing pair 1 (command channel) ---")
-        resp = await dev.command("get_mac_address", timeout=5)
-        pair1_works = False
-        if resp:
-            first = resp[0]
-            if isinstance(first, dict):
-                if first.get("result") == "E01":
-                    log.info("Pair 1: LOCKED (E01)")
-                elif first.get("payload"):
-                    log.info("Pair 1: WORKS - MAC=%s", first["payload"])
-                    pair1_works = True
-                else:
-                    log.info("Pair 1: unexpected response: %s", first)
-        else:
-            raw = dev._raw_buf.decode("utf-8", errors="replace")
-            if "E01" in raw:
-                log.info("Pair 1: LOCKED (raw E01)")
-            else:
-                log.info("Pair 1: no response (raw: %s)", raw[:100])
+        log.info("\n--- Pair 1 (command channel) baseline ---")
+        state = await check_pair1(dev)
+        log.info("Pair 1: %s", state.upper())
 
-        if pair1_works:
-            log.info("\nPair 1 already works! No unlock needed.")
-            # Try a few more commands
-            for cmd in ["get_firmware_version", "get_system_status", "is_connected_to_wifi"]:
+        if state == "works":
+            log.info("Pair 1 already unlocked. No unlock needed.")
+            for cmd in ["get_system_status", "is_connected_to_wifi"]:
                 r = await dev.command(cmd, timeout=5)
                 log.info("  %s: %s", cmd, r[0] if r else "(no response)")
             return True
 
-        # Try unlocking via pair 2
-        log.info("\n--- Testing pair 2 (backup channel) ---")
+        log.info("\n--- Pair 2 (backup channel) unlock ---")
         if not dev._tx2_handle:
-            log.error("No pair 2 TX characteristic found! Cannot try backup unlock.")
+            log.error("No pair 2 TX characteristic found; cannot try backup unlock.")
             return False
-
-        ok = await dev.enable_backup_channel()
-        if not ok:
-            log.error("Failed to enable backup channel notifications")
+        if not await dev.enable_backup_channel():
+            log.error("Failed to enable backup channel notifications.")
             return False
-
         await asyncio.sleep(0.5)
 
-        # Try unlock delta
-        unlock_delta = {"current": {"debug": {"DEBUG_LOCK": 0, "ACTION": "unlock"}}}
-        log.info("Sending unlock delta on pair 2: %s", json.dumps(unlock_delta))
-        resp2 = await dev.send_backup_delta(unlock_delta, timeout=10)
-        log.info("Pair 2 response: %s", resp2)
+        for delta in UNLOCK_CANDIDATES:
+            payload = json.dumps(delta)
+            log.info("\nTrying delta: %s", payload)
+            resp2 = await dev.send_backup_delta(delta, timeout=8)
+            log.info("  pair 2 echo/response: %s", resp2)
+            await asyncio.sleep(2)
 
-        await asyncio.sleep(2)
+            state = await check_pair1(dev)
+            if state == "works":
+                log.info("\n*** UNLOCKED immediately with: %s ***", payload)
+                log.info("(pair-1 lock check reads live state, no reboot needed)")
+                return True
+            log.info("  pair 1 still %s after this delta", state.upper())
 
-        # Retest pair 1
-        log.info("\n--- Retesting pair 1 after unlock attempt ---")
-        dev._raw_buf.clear()
-        resp = await dev.command("get_mac_address", timeout=5)
-        if resp:
-            first = resp[0]
-            if isinstance(first, dict):
-                if first.get("result") == "E01":
-                    log.info("Pair 1: STILL LOCKED (E01)")
-                    log.info("\nThe unlock via backup channel did NOT work.")
-
-                    # Try without the header (raw JSON, no 4-byte framing)
-                    log.info("\n--- Trying raw JSON (no length header) on pair 2 ---")
-                    raw_json = json.dumps(unlock_delta, separators=(",", ":")).encode()
-                    chunk_size = max(dev._mtu - 3, 20)
-                    use_response = bool(dev._tx2_props & 0x08)
-                    dev._backup_responses.clear()
-                    for i in range(0, len(raw_json), chunk_size):
-                        chunk = raw_json[i:i + chunk_size]
-                        await dev._api.bluetooth_gatt_write(
-                            dev._address, dev._tx2_handle, chunk, response=use_response
-                        )
-                    await asyncio.sleep(5)
-                    log.info("Raw response: %s", dev._backup_responses)
-
-                    # Retest
-                    dev._raw_buf.clear()
-                    resp = await dev.command("get_mac_address", timeout=5)
-                    if resp and isinstance(resp[0], dict) and resp[0].get("payload"):
-                        log.info("Pair 1: UNLOCKED after raw JSON! MAC=%s", resp[0]["payload"])
-                        return True
-                    else:
-                        raw = dev._raw_buf.decode("utf-8", errors="replace")
-                        log.info("Pair 1 after raw: resp=%s raw=%s", resp, raw[:100])
-
-                    # Try alternative delta formats
-                    alternatives = [
-                        {"current": {"debug": {"ACTION": "unlock"}}},
-                        {"debug": {"DEBUG_LOCK": 0, "ACTION": "unlock"}},
-                        {"state": {"desired": {"debug": {"DEBUG_LOCK": 0, "ACTION": "unlock"}}}},
-                    ]
-                    for alt in alternatives:
-                        log.info("\nTrying alternative: %s", json.dumps(alt))
-                        r = await dev.send_backup_delta(alt, timeout=5)
-                        log.info("Response: %s", r)
-                        await asyncio.sleep(2)
-                        dev._raw_buf.clear()
-                        resp = await dev.command("get_mac_address", timeout=5)
-                        if resp and isinstance(resp[0], dict) and resp[0].get("payload"):
-                            log.info("UNLOCKED with: %s", json.dumps(alt))
-                            return True
-
-                    log.info("\nAll unlock attempts failed.")
-                    return False
-
-                elif first.get("payload"):
-                    log.info("Pair 1: UNLOCKED! MAC=%s", first["payload"])
-                    log.info("\n*** DEBUG UNLOCK VIA BACKUP CHANNEL WORKS! ***")
-                    return True
-        else:
-            raw = dev._raw_buf.decode("utf-8", errors="replace")
-            if "E01" in raw:
-                log.info("Still locked (raw E01)")
-            else:
-                log.info("No response after unlock (raw: %s)", raw[:100])
-
+        log.info("\nNo candidate unlocked pair 1 in-session.")
+        log.info("If the NVS write landed but the pair-1 check reads a boot-time")
+        log.info("cache, the unlock would only take effect after a reboot. Next")
+        log.info("round-trip (power cycle -> rollback -> push stock) will show")
+        log.info("whether DEBUG_LOCK=0 persisted in NVS.")
         return False
 
     finally:
