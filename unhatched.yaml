@@ -53,7 +53,7 @@ esphome:
     - priority: -100
       then:
         - lambda: 'hatch_level::attach(id(i2s_speaker));'   # light sync follows the DAC (hatch_sd.h)
-        - lambda: 'hatch_spotify::setup("${friendly_name}");'
+        - lambda: 'hatch_spotify::setup("${friendly_name}", id(i2s_speaker));'
         - lambda: 'id(volume_pct).publish_state(roundf(id(hatch_player).volume * 100.0f));'   # the Volume slider's start value
         # After a power cut, bring back the loop sound that was playing (the maintainer, 11-02: a toddler pulls the
         # plug at night). Only loop sounds: a stream or a card item set Sound to Off, so nothing resumes after those.
@@ -896,7 +896,10 @@ script:
 
 external_components:
   - source: ${components_source}
-    components: [speaker, hatch_led, hatch_rest]
+    components: [speaker, hatch_led, hatch_rest, cspot_lib]
+
+# cspot Spotify Connect library (components/cspot_lib/): compiled as an ESP-IDF component.
+cspot_lib:
 
 # Board support (components/hatch_rest/): SD-card loop player, Card Sync, on-screen overlays, display art.
 hatch_rest:
