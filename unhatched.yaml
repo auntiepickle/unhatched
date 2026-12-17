@@ -48,11 +48,12 @@ esphome:
   min_version: 2026.7.0          # tested only on 2026.7.4 (components/speaker is a patched copy of that release)
   project:
     name: auntiepickle.unhatched
-    version: "0.1.1-alpha.1"
+    version: "0.1.1-alpha.2"
   on_boot:
     - priority: -100
       then:
         - lambda: 'hatch_level::attach(id(i2s_speaker));'   # light sync follows the DAC (hatch_sd.h)
+        - lambda: 'hatch_spotify::setup("${friendly_name}");'
         - lambda: 'id(volume_pct).publish_state(roundf(id(hatch_player).volume * 100.0f));'   # the Volume slider's start value
         # After a power cut, bring back the loop sound that was playing (the maintainer, 11-02: a toddler pulls the
         # plug at night). Only loop sounds: a stream or a card item set Sound to Off, so nothing resumes after those.
