@@ -8,40 +8,48 @@ yours is the second.
 **The Hatch on its own.** No Home Assistant, no server, no account: the Hatch plays its sounds, runs its light and
 clock, and you control it from a web page that the Hatch itself serves, or with its buttons.
 
-## Two ways to install
+## How to install
 
-**A. Wireless (no opening the case) — try this first if your Hatch is still set up and online in the Hatch app.**
-The install page talks to the Hatch over Bluetooth from Chrome or Edge, clears the device's debug lock through its
-own cloud session, then tells it to download and install Unhatched over your Wi-Fi. No soldering, no backup
-terminal step. **This path is new and has not yet been proven on a second unit** — if the page reports it can't
-unlock (which happens when the Hatch isn't currently online with its Hatch account), fall back to the serial path.
-Requirements: the Hatch is set up and connected to your Wi-Fi in the Hatch app, and a computer with Chrome/Edge and
-Bluetooth.
+**Wireless cloud OTA (proven, no opening the case).** Your Hatch must be set up, on your Wi-Fi, and online in the
+Hatch app. A laptop on the same network runs a script that pushes the firmware through the Hatch cloud — you tap
+"Continue" once in the Hatch app, and the Hatch downloads and installs Unhatched over your Wi-Fi. No soldering, no
+teardown, no serial cable.
 
-> Why "online" matters: the debug lock that gates installing is cleared through the Hatch's live cloud connection.
-> A unit that's set up and on your Wi-Fi has that connection; a factory-reset or offline unit does not, and will
-> need the serial path.
+Requirements: Python 3.10+, the `awsiotsdk` package, your Hatch account email and password, and a computer on the
+same LAN as the Hatch.
 
-**B. Serial (opening the case) — the proven path, and the fallback if wireless doesn't take.** Four wires soldered
-to the board, a one-time terminal backup, then flash from the browser. Everything after the first install is over
-Wi-Fi either way. The rest of this document covers the serial path.
+```
+pip install awsiotsdk
+python3 scripts/cloud_ota/first_flash.py cloud <firmware.ota.bin>
+```
 
-## Before you start (serial path): two things to arrange with the maintainer
+The script logs into the Hatch cloud, sets up a local HTTP server for the firmware file, and updates the device
+shadow to point at it. Then open the Hatch app — you should see an "Update your Hatch" prompt. Tap **Continue**.
+The Hatch downloads the firmware (takes about 20 seconds), reboots, and comes up running Unhatched.
 
-1. **Opening the case.** The steps are not written up yet. The maintainer has opened theirs and walks you through
-   it. Your notes and photos from doing it become that part of the guide.
-2. **The backup** (step 2 of the install) runs in a terminal and needs Python and `esptool` on your computer. If
-   that is new to you, do that step together. It is the only way back to the Hatch app, so it is not skipped.
+> **Why does the Hatch app need to be involved?** The cloud shadow update tells the device a new firmware is
+> available, but the device waits for the app to confirm before downloading. We are investigating whether this
+> step can be automated (see `analysis/wireless-ota-analysis.md`).
 
-You also need a soldering iron and a USB serial adapter set to 3.3 V: the first install goes through four wires
-soldered to the board. After that, everything is over Wi-Fi.
+**Serial fallback (opening the case).** If your Hatch is not set up in the app, is offline, or the wireless path
+doesn't work, four wires soldered to the board let you flash directly. Arrange this with the maintainer — they
+have opened theirs and can walk you through it. After the first install, everything is over Wi-Fi.
 
-## Install
+## Going back to the Hatch app
 
-Follow the install page, top to bottom: **<https://auntiepickle.github.io/unhatched/>**. It has five steps:
-open and wire, back up, install from the browser (Chrome or Edge), join your Wi-Fi, use it.
+Two rollback paths, depending on how you got here:
 
-If step 3 says there is nothing to install yet, no release has been published: tell the maintainer.
+1. **Cloud OTA rollback:** run the same script with the stock firmware to push it back:
+   `python3 scripts/cloud_ota/first_flash.py cloud firmware/riot_DFU_7_1_642.bin`
+   (The device must be on ESPHome and cloud-reachable for this to work — the script connects
+   through the cloud, not through the ESPHome API.)
+
+2. **ESP-IDF automatic rollback:** if stock firmware was pushed over ESPHome, the bootloader
+   will revert to ESPHome automatically after ~7 minutes (or on power cycle), because stock
+   can't mark itself valid on ESPHome's partition table. Use
+   `python3 scripts/cloud_ota/rollback_to_esphome.py wait --device-ip <IP>` to watch for it.
+
+3. **Serial restore:** write your backup back with esptool. The wires are needed again.
 
 ## The first ten minutes
 

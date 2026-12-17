@@ -1,11 +1,501 @@
 # Maintainer notes
 
-Short orientation for whoever picks this project up (updated 2026-12-09; this file and the design review stay out
+Short orientation for whoever picks this project up (updated 2026-12-16; this file and the design review stay out
 of the published snapshot, see section C). User-facing documentation is in [README.md](README.md)
 and [docs/](docs/); the history is in [docs/journal.md](docs/journal.md); open work is in
 [docs/ISSUES.md](docs/ISSUES.md).
 
-## Update 2026-12-14 (read this first)
+## Update 2026-12-16 — Alpha release 0.1.1-alpha.1
+
+### Device: running `0.1.1-alpha.1` (built 16:15 PST)
+
+Rollback binary: `builds/hatch-rest-0.1.1-dev.9-9418a37.ota.bin` (the version that was running before this session).
+To roll back: `esphome upload hatch-rest.yaml` after replacing the compiled binary, or ESP-IDF bootloader rollback (unplug/replug).
+
+### New: `components/hatch_rest/hatch_web.h`
+
+Three custom HTTP endpoints registered on `web_server_base` during `on_boot`:
+- `GET /card-list?path=<relative>` — JSON directory listing of the SD card (`{name, type, size}`)
+- `GET /card-file?path=<relative>` — streams audio files via chunked HTTP (1024-byte buffer, fits httpd stack)
+- `GET /sound-path?name=<SoundName>` — resolves stock sound name to its SD card path
+
+Path safety: rejects `..` and absolute paths. JSON filenames are escaped. Auth is inherited from web_server.
+
+### Needs live browser test (blocked on Chrome HTTP Basic Auth)
+
+The device endpoints require web auth. Claude cannot enter credentials. When Chris is available:
+1. Open `http://192.168.1.4` in Chrome, authenticate
+2. Navigate to Settings > Music to test SD card file browser (Browse Files button)
+3. Try sound preview buttons on the Sounds tab (speaker icon plays in browser via `/card-file`)
+4. Navigate to Settings > Device to see firmware/system stats
+
+## Update 2026-12-16 — Device Web UI (www/hatch-config.js) alpha
+
+### File: `www/hatch-config.js`
+
+The post-install device control UI, injected into ESPHome web_server v3 via `js_include`.
+Dark navy/amber palette (#0d1b2a / #e8a44a). Four-tab navigation with overlay stack:
+
+**Home** — interactive SVG device render (tapered cylinder, clock display, light glow),
+now-playing bar with equalizer animation, volume slider, Light/Display expand panels,
+scene cards with color swatch circles, toot Easter egg on device base.
+
+**Sounds** — recently played, favorites (star toggle on each tile), volume slider, search with
+magnifying glass icon, collapsible category library (12 groups). 44px touch targets throughout.
+
+**Schedule** — bedtime/wake time pickers (dark-themed native inputs), bedtime sound, story light.
+
+**Settings** — iOS-style list rows (Scenes, Music, WiFi, Buttons, Device) → overlay detail pages.
+
+### Demo: `device-demo.html`
+
+Demo page with mock ESPHome SSE state. Run `python3 -Iu unhatched.py --demo --port 8765`
+or any HTTP server from project root. Loads JS from `/www/hatch-config.js`.
+
+### Still TODO (UI)
+- **3D render** — replace coded SVG with BONE 3090 render (plan sent to bone-master, see notes/3d-render-plan.md)
+- **WiFi setup** — setup flow should let user provide WiFi credentials to the device
+- **Audio playlists** — queue/sequence sounds, not just single-sound selection
+- **Track images per sound** — visual artwork for each sound tile
+- **SD card → browser upload or SMB share** — the goal is adding files via browser upload or having the device host an SMB share on the network, NOT SD card path playback
+- **Template button for toot** — add `button/toot` template button in YAML so the UI Easter egg actually plays a toot on the device
+- Scene triggers (time-based automation)
+- Spotify bridge: player-like transport controls when bridge is connected
+- Scenes localStorage-only (second phone can't see custom scenes)
+- DOM rebuild on every SSE event loses input focus mid-typing
+- **Native Spotify Connect** — cspot (GPLv3 C++ library) wraps into an ESPHome component; zeroconf discovery, no credentials needed, Vorbis→PCM→speaker. ESP32-S3 + 8MB PSRAM handles it. HA users get better quality via the existing media_player bridge; standalone users get Spotify direct.
+
+### GitHub release pipeline (OTA updates for alpha testers)
+
+The release workflow (`.github/workflows/release.yml`) is wired up:
+1. Push a `v<version>` tag → CI builds `unhatched.factory.yaml` (generic, no credentials)
+2. CI drafts a GitHub release with `factory.bin`, `ota.bin`, and `unhatched.manifest.json`
+3. Devices check `releases/latest/download/unhatched.manifest.json` every 24h
+4. Web UI (Settings > Device) shows version comparison and Install button
+5. "Check for Updates" restarts the device to trigger a manifest re-fetch
+
+**To release:** `git tag v0.1.1-alpha.1 && git push origin v0.1.1-alpha.1` → CI runs → publish the draft release.
+
+**Alpha user update flow:** device on older version → sees new manifest → shows "Update Available" → user clicks Install → OTA installs → device reboots with chime.
+
+**Channel picker** (stable/beta/dev) is UI-only for now — all channels point to the same `releases/latest` manifest. Wire up per-channel manifests when beta/dev diverge.
+
+---
+
+## Update 2026-12-15 17:30 — Round-trip test: Hatch cloud race condition found + fixed
+
+### Status: device on ESPHome, 5x round-trip PROVEN
+
+The device is back on ESPHome at 192.168.1.4 after completing 5 consecutive
+round-trip tests (ESPHome → stock 7.1.642/651 → ESPHome). The cloud OTA path
+is fully reliable with the pre-set shadow strategy.
+
+### Root cause: Hatch cloud races our OTA after stock boot
+
+When stock boots from a rollback, it connects to Hatch cloud. Hatch cloud sees
+firmware 7.1.642, pushes 7.1.651, consuming the one-OTA-per-boot slot. Our shadow
+rF push arrives too late — the flag is already set.
+
+### Fix: pre-set shadow BEFORE pushing stock
+
+The round-trip test (`scratchpad/roundtrip_test.py`) now:
+1. Starts HTTP server for ESPHome firmware
+2. **Sets rF shadow with our URL BEFORE pushing stock** ← the key fix
+3. Pushes stock via ESPHome OTA
+4. Stock boots → sees our rF on first shadow sync → downloads immediately
+5. Our OTA wins the race because the shadow is already waiting
+
+This works because: our rF desired state is in the shadow before the device connects.
+The device processes the first delta (ours) on MQTT connect. Hatch cloud needs time
+to notice the device, read its version, and push — by then download is in progress.
+
+### unhatched.py v0.2.0 — features since live test
+
+- `--rollback` implemented: ESPHome → stock via espota2, cloud verification
+- `--thing NAME` flag for shared/secondary accounts
+- `HATCH_EMAIL` / `HATCH_PASS` env vars for automation
+- Security: HTTP server serves only the firmware file
+- Shadow re-push interval: 120s (was 15s — rapid pushes refreshed OTA backoff)
+- Download timeout: 300s (was 90s)
+- Live progress display with timestamps, phases, progress bars
+
+### 5x reliability test: PASSED
+
+```
+Round 1: PASS  237s  (download at 85s)
+Round 2: PASS  224s  (download at 84s)
+Round 3: PASS  220s  (download at 85s)
+Round 4: PASS  271s  (download at 84s)
+Round 5: PASS  286s  (download at 85s)
+```
+
+Three requirements for reliable cloud OTA on 7.1.651:
+1. Pre-set shadow rF BEFORE stock boots (beats Hatch cloud race)
+2. Version string must be Hatch-format (`X.Y.Z`, e.g. `99.0.1234`)
+3. Clean garbage from desired state (`test`, `REX`, `LDR`, `LWTP`, `debug`)
+
+### Still TODO
+- Lite firmware
+- Slick UI for live progress
+
+---
+
+## Update 2026-12-15 — Non-cloud first-flash RE: ALL THREE ANGLES DEAD
+
+**All BLE firmware OTA paths hit the same wall.** Every firmware OTA command
+(WSUR, WSR, WSo) posts to a single FreeRTOS queue → OTA_task_main → MQTT
+connectivity check. No bypass exists via BLE. TLS uses three pinned CA roots
+(AWS IoT, DigiCert, S3 OTA), ruling out DNS/MITM. The IoT state is runtime-
+computed (not NVS), so it can't be faked.
+
+### CRITICAL CORRECTION: WSUP ≠ firmware OTA
+
+Earlier HANDOFF entries had WSUP and WSUR swapped. The correct mapping:
+- **WSUR** (handler 0x40119e30, UNGATED) = `ota_update_primary_from_url` — firmware OTA from URL
+- **WSUP** (handler 0x40119dec, flags=0x00) = `ota_to_sample_ota` — updates AUDIO SAMPLES partition, NOT firmware
+- **WSR** (handler 0x40119eac, UNGATED) = `ota_update_rt1020_from_url` — RT1020 secondary processor OTA
+- **WSo** (handler 0x40119d64, flags=0x00) = `ota_to_recovery_base_firmware` — hardcoded recovery URL
+- **WSO** (handler 0x4011a1b4, flags=0x00) = `reboot_wifi_disc` — NOT an OTA command
+
+### Angle 1: Fake MQTT flag — DEAD END
+IoT state machine: 23 states (UNINIT → QUIESCENT → DISCONNECT), runtime-computed
+from actual MQTT connectivity, stored in PSRAM struct at 0x3f9229ec. Not in NVS.
+GNVS (Get NVS) is UNGATED but no NVS-write BLE command exists. No arbitrary RAM write.
+
+### Angle 2: Alternative OTA entry points — DEAD END
+Complete BLE command table: ~85 commands, 32-byte entries at DROM 0x3f4822bc.
+ALL firmware OTA commands (WSUR, WSR, WSo) post to the SAME FreeRTOS queue
+(handle 0x3ffd76e8) → OTA_task_main → connectivity check. `ota_arbitrary_firmware`
+is called BY OTA_task_main AFTER checks. RB/RE/RV are reboot events, not OTA.
+OTA struct: {type(4), flags(4), reserved(4), version_ptr(4), url_ptr(4), immediate(1)}.
+
+### Angle 3: DNS/MITM with TLS bypass — DEAD END
+OTA uses three pinned CA certs tried sequentially (not the ~130-root Mozilla bundle).
+WiFi provisioning is BLE-only (WSS/WSs), no HTTP server on device during setup.
+`_tofu_verify_cb` is for WPA-Enterprise EAP, not HTTPS OTA. No debug TLS bypass found.
+
+### Remaining non-cloud options
+1. **Serial/UART** — requires soldering to debug pads
+2. **Cloud OTA with Cognito** — proven working, IS the cloud path
+3. **RE/RB recovery reboot** — might boot simpler recovery firmware (unexplored)
+4. **SFACTORY** (factory reset, GATED) — requires registration
+
+---
+
+## Update 2026-12-15 12:35 — Cloud OTA recovery DONE, WSUP RE complete
+
+**Device state:** ESPHome at 192.168.1.4:6053 — recovered via cloud OTA at 12:34.
+
+### Cloud OTA recovery (12:20–12:35)
+
+**CRITICAL: AWS IoT thing name uses COLONS.** The correct format is
+`34:94:54:4F:22:2A-riot` (with colons), NOT `3494544F222A-riot`. This was the
+only blocker — once the thing name was right, shadow push + download took 10 seconds.
+
+Chris's secondary Hatch account works fine for shadow access despite showing 0 devices
+in `/v1/fetch`. The Cognito MQTT connection has permission to publish to any thing's
+shadow topic using the colon format.
+
+Command that worked:
+```
+push_firmware.py <fw.ota.bin> --thing '34:94:54:4F:22:2A-riot' --immediate
+```
+
+**Device-cert approach (NVS x.509) did NOT work** — certificate has been deactivated
+on AWS IoT (likely rotated since the Oct 2026 NVS backup). Cert passes openssl
+validation but gets UNEXPECTED_HANGUP on mTLS connect. Not a viable path with
+the current backup.
+
+### WSUP live test results (09:30–11:00)
+
+**WSUP sends OK but OTA task does not download.** Tested 5+ times with correct MTU,
+different URL formats, after pause command. Zero TCP activity on port 8099.
+
+- BLE MTU negotiated to **512 bytes** — full WSUP payloads sent correctly
+- Device responds **"OK"** to every WSUP command
+- OTA task receives the queue item but blocks on an internal check
+
+**BLE diagnostics via pair 2:**
+- First scan (10:38): `SHADOW_DISCONNECTED` with `isFail=true, reason=1099511627776`
+  — MQTT had not yet connected (device was recently power-cycled)
+- After clean boot with **2-minute wait** (11:04): `SHADOW_GOT_DELTA` — MQTT works fine
+- **NVS is NOT corrupted** — MQTT certs and keys are intact, cloud connects normally
+
+### WSUP firmware RE (chris-3e, 12:35)
+
+WSUP handler at 0x40119e30 posts to a FreeRTOS queue (xQueueGenericSend). It does NOT
+download — OTA_task_main reads the queue and runs three sequential checks:
+
+1. **Disconnection check** (BLOCKER): "Can't do OTA due to disconnection" — checks MQTT
+   connection, not just WiFi. **This is likely why WSUP failed during live testing.**
+   Even though WiFi was up and device was pingable, MQTT may not have been connected
+   at the moment WSUP was sent.
+2. **Lamp active / backoff**: "Skipping immediate OTA: lamp active/trigger within backoff
+   window." — LED on OR recent OTA trigger. Send T0 first, wait for backoff.
+3. **Version match**: "Already at requested version." — WSUP hardcodes "0.0.0", won't
+   match device firmware, so this should NOT block.
+
+**WSUP cannot be a non-cloud first-flash path.** The disconnection check requires an
+active MQTT connection to AWS IoT. A fresh/factory-reset device without cloud certs
+will always fail this check. WSUP is designed as a recovery mechanism for cloud-connected
+devices, not a standalone provisioning tool.
+
+**To retest WSUP properly:** provision WiFi → wait 60s for MQTT connect → send T0
+(clear lamp) → wait 10s → send WSUP. The key is confirming MQTT is connected first
+(pair 2 diagnostics should show SHADOW_GOT_DELTA, not SHADOW_DISCONNECTED).
+
+### Next steps
+1. ~~Push ESPHome via cloud OTA~~ DONE (12:34)
+2. NVS restore: `scripts/ble_ota/nvs-restore.yaml` with `backups/nvs-stock-20261001.bin`
+3. Push stock back via ESPHome OTA
+4. Retest WSUP with proper MQTT wait (see test sequence above)
+5. Restore nursery: Water 0.45, Story Light on, Clock on
+
+---
+
+## Update 2026-12-15 — BLE OTA COMMAND FOUND: WSUP triggers firmware download from any URL
+
+**WSUP is a BLE pair 1 command that triggers `ota_update_primary_from_url`.** It takes an
+HTTP URL as its argument and downloads firmware from it. No cloud, no Hatch account, no app.
+
+**Discovery (2026-12-15 static analysis of riot.elf):**
+- BLE command table entry 59: `WSUP`, flags=0x03, handler at 0x40119e30
+- Handler copies URL from BLE data (offset +5), sets version="0.0.0", immediate=true
+- Calls xQueueGenericSend (0x4009424c) to post to OTA_task_main's FreeRTOS queue
+- Uses `esp_http_client` to download firmware — supports HTTP and HTTPS
+- **UNGATED:** W prefix bypasses B/G/S registration check. No DEBUG_LOCK, no cloud needed.
+- Related: **WSUR** = OTA for the RT1020 secondary processor; **WSO** = OTA to hardcoded sample URL
+
+**WiFi provisioning also decoded:**
+- `WSS<ssid>` → set SSID (starts provisioning session)
+- `WSs<password>` → set WiFi password AND auto-commit/connect
+- **Correction:** `WSZ` is NOT password — it's `set_olson_timezone` (NVS key "TZO")
+
+**~~Fully wireless first-flash sequence (NO CLOUD, NO APP)~~ — CANNOT WORK (see below):**
+```
+1. Start HTTP server serving firmware.ota.bin
+2. Connect BLE to "RIoT-xxxx" / "RIOT Plus-xxxx"
+3. (If not on WiFi) WSS<ssid> + WSs<password> → device connects
+4. WSUP http://<LAN_IP>:<PORT>/firmware.ota.bin?f=g → device downloads, installs, reboots
+```
+**WSUP requires an active MQTT connection** to AWS IoT — OTA_task_main checks cloud
+connectivity before downloading ("Can't do OTA due to disconnection"). A fresh/factory-reset
+device without cloud certs will always fail this check. WSUP is a recovery tool for
+cloud-connected devices, NOT a standalone first-flash path.
+
+**Status: LIVE TESTED — command accepted (OK response), but OTA task does not download.**
+
+**Root cause (chris-3e RE, 12:35):** WSUP posts to FreeRTOS queue; OTA_task_main reads
+it and checks MQTT connectivity FIRST. The disconnection check blocks download even when
+WiFi is up. WSUP requires a cloud-connected device — it cannot be a standalone first-flash
+path. See 12:35 update above for full analysis.
+
+**To retest:** WiFi → wait 60s for MQTT (confirm via pair 2: SHADOW_GOT_DELTA) →
+T0 (clear lamp) → wait 10s → WSUP. See 12:35 update for details.
+
+---
+
+### Earlier 2026-12-15 07:50 — FULLY AUTOMATED round-trip PROVEN
+
+**`rF.i=true` WORKS — no Hatch app needed.** Full automated round-trip tested:
+ESPHome → stock (ESPHome OTA) → ESPHome (cloud shadow with `i: true`) in under 3 minutes.
+
+**Round-trip test log (07:47–07:50):**
+1. **07:47:52** — Pushed stock firmware via ESPHome native OTA
+2. **07:48:57** — Stock booted, cloud-connected (65s boot+connect)
+3. **07:49:02** — Shadow updated: `{"rF": {"i": true, "u": "http://...", "v": "0.1.1-dev.6"}}`
+4. **07:49:16** — Device started HTTP download (14s after shadow push — NO APP NEEDED)
+5. **07:49:55** — OTA complete: download 100%, install 100%, `ota.status: "success"`
+6. **07:50:10** — ESPHome API live on :6053. Nursery restored.
+
+**What `i: true` does (confirmed by firmware analysis + live test):**
+- `i: false` = "on user confirmation" = Hatch app "Continue" button required
+- `i: true` = "immediately" = device downloads as soon as shadow delta arrives
+- Conditions: lamp must not be active, must be outside backoff window
+- Our test: lamp off, first attempt → downloaded in 14 seconds
+
+**Cloud OTA is now fully scriptable:**
+- `push_firmware.py --immediate` pushes any firmware without the app
+- `first_flash.py cloud` does the full first-flash flow
+- `push_stock.py` pushes stock back (with cloud connectivity verification)
+- `rollback_to_esphome.py` recovers from stock via cloud shadow OTA
+
+**Toolkit (all in `scripts/cloud_ota/`):**
+- `first_flash.py` — unified first-flash tool (cloud OTA proven, BLE experimental)
+- `push_firmware.py` — cloud shadow OTA with `--immediate` flag (PROVEN)
+- `rollback_to_esphome.py` — rollback from stock via cloud shadow OTA
+- `push_stock.py` — push stock firmware via ESPHome OTA + cloud verify
+- `hatch_api.py` — reusable Hatch REST/IoT/Cognito/MQTT client
+- `hatch_ble_binary.py` — correct BLE protocol (binary pair 1 + framed JSON pair 2)
+
+**Key findings:**
+- Stock firmware does NOT validate firmware signatures — any ESP-IDF app binary accepted
+- Stock firmware does NOT enforce HTTPS or domain — any `http://` URL works
+- OTA URL must contain `?` before device-appended params (`&mac=...&hw=...`)
+- **`rF.i=true` triggers immediate download — no app interaction needed** (PROVEN 12-15)
+- ESP-IDF auto-rollback does NOT work — stock calls mark_valid unconditionally
+- Recovery from stock requires cloud OTA (or serial)
+- Hardcoded recovery URL (embedded twice): `https://firmware.hatchbaby.com/prod/restPlus/restPlus_DFU_3_0_0.bin?f=g`
+
+**Stock firmware:** `firmware/riot_DFU_7_1_642.bin` (2,415,008 bytes)
+
+**Firmware code analysis (see `analysis/firmware-ota-paths.md`):**
+- **rF.i = "immediately" vs "on user confirmation"** — CONFIRMED by literal pool
+  + live test. Bit 2 of OTA status byte.
+- **BLE backup delta does NOT handle rF** — the DROM field table with rF belongs to
+  the MQTT `process_shadow_delta` path. The BLE handler uses `process_current` (0x4012b318)
+  which only processes content fields (srId, playing, step, color, sound, duration, until).
+- **BUT: WSUP command on pair 1 DOES trigger OTA from any URL** (found 2026-12-15)
+  — this bypasses the shadow system entirely. See top section.
+- **command_parser (0x401188F8):** Only B, G, S gated by registration.
+- **BLE responses:** Missing notifications from CCCD not subscribed.
+
+**Bidirectional OTA paths (all PROVEN):**
+| Direction | Mechanism | Requires | Time |
+|-----------|-----------|----------|------|
+| Stock → ESPHome | Cloud shadow OTA `i: true` | Hatch account + WiFi | ~75s |
+| ESPHome → Stock | ESPHome native OTA | ESPHome running + stock .bin | ~37s |
+| Stock → ESPHome (round-trip) | Cloud shadow OTA again | Cloud NVS intact | ~75s |
+
+**Critical for alpha testers:** ESPHome erases NVS. Going ESPHome→stock loses cloud
+creds unless NVS was preserved. Without cloud creds, stock is permanent (serial only).
+
+**BLE backup delta (pair 2 JSON): DISPROVEN for OTA (2026-12-15):**
+- BLE backup delta handler (0x40129dc8) → `process_current` → content fields only (no rF)
+- MQTT handler (0x4012a098) → `process_shadow_delta` → full field table including rF
+- Sending rF via BLE backup delta produces "unrecognized keys" warning, field ignored
+
+**BLE WSUP command (pair 1 binary): OTA FROM URL — FOUND (2026-12-15):**
+- `WSUP<url>` on pair 1 → handler at 0x40119e30 → `ota_update_primary_from_url`
+- Copies URL from BLE data, sets immediate=true, launches OTA task
+- Same `esp_http_client` download mechanism as the cloud rF path
+- **UNGATED — no registration, no cloud connection, no DEBUG_LOCK check**
+- See `analysis/firmware-ota-paths.md` section 6 for full disassembly
+
+**Firmware RE findings (analysis/firmware-ota-paths.md):**
+- 153 BLE commands mapped; WiFi set (WSS/WSs) and all WEN* are UNGATED
+- **WSUP triggers OTA from any URL — fully local, no cloud!**
+- WiFi provisioning: WSS (SSID) + WSs (password, auto-commits)
+- **Correction:** WSZ = set Olson timezone, NOT password (WSs = password)
+- Full command table at DROM 0x3F4822A4 with gating analysis
+- processRequestedFirmware writes to state at `*0x3ffd6140 + 16`
+- OTA_task_main state at 0x3ffd76d4-0x3ffd76e8
+- LITBASE=0x400E0000 for OTA code region (0x40180000-0x40200000)
+
+**Two first-flash paths available:**
+
+**Path A — BLE WSUP (fully local, NO cloud, needs live test):**
+1. BLE connect to "RIoT-xxxx"
+2. (If needed) WSS + WSs on pair 1 → set WiFi credentials
+3. WSUP on pair 1 → `WSUP http://LAN_IP:PORT/firmware.ota.bin?f=g`
+4. Device downloads over HTTP, installs, reboots into ESPHome
+
+**Path B — Cloud shadow OTA (proven working):**
+1. BLE connect → WSS + WSs → WiFi provisioning
+2. Push rF shadow via MQTT → `i: true` + firmware URL (requires Hatch account)
+3. Device downloads over HTTP, installs, reboots into ESPHome
+
+**Next steps:**
+- **Priority 1:** Recover device to ESPHome (device-cert OTA or re-register + cloud OTA)
+- **Priority 2:** Debug WSUP OTA blocker — need UART serial logs to see exact OTA_task_main decision
+- **Priority 3:** Build alpha tester package using whichever path works
+- **Priority 4:** NVS preservation strategy for safe round-trips
+- Resume de-cloud plan from `analysis/ota-decloud-plan.md`
+
+---
+
+## Earlier 2026-12-15
+
+### BLE crash found: auth=0xFFFFFFFF via write-with-response
+
+**Status (01:00 12-15):** Device is **completely dark** — no WiFi, no BLE.
+Last confirmed state: stock firmware with restored cloud NVS. The
+`auth=0xFFFFFFFF` crash (see below) may have caused a hard fault or the device
+was power-cycled. **Check if it's plugged in.** If off, power-cycle and check
+port 6053 on 192.168.1.4 — if open, ESPHome rolled back.
+
+**KEY FINDING — auth=0xFFFFFFFF crash:**
+Sending `{"auth":4294967295}` (0xFFFFFFFF) on pair 2 (h51) with
+**write-with-response** (`response=True`) caused GATT error 133 at 00:53:07.
+The BLE connection dropped immediately. After that the device went completely
+offline (no WiFi ping, no BLE advertising, no ARP entry). This did NOT happen
+with write-without-response (silently accepted). The large auth value may cause
+an integer overflow in `check_bt_auth` (0x0D2CB8).
+
+**What survived (stock with restored cloud NVS is HARDENED):**
+- All pair 2 frame attacks (null flood, oversize, MAX_INT length, sign bit): OK
+- All pair 2 cert NULL attacks: OK
+- All pair 2 delta attacks: OK
+- Garbage cert writes: accepted (cert path has no E01 check)
+- All pair 1 binary commands (TfCB, TdCB, T0, z, TNL, TQS, TQQ, WGZ, WSZ, ASNOOZE, pause): OK
+- WiFi MAC block + deauth: stock rejoined in 20-45s, no rollback
+- Power cycle: stock validated OTA slot, boots stock again
+- Previous session's null flood crash: does NOT work on stock with restored NVS
+
+**Critical protocol correction (pair 1 is BINARY, not JSON):**
+Path A (JSON debug unlock on pair 1) was wrong at the **protocol level**. The
+`{"apiVersion":...}` JSON envelope is an **MQTT handler** (`action_req_parse`
+at 0x4012DFD0, registered for topic `restPlus/*/action/request`) — never
+reachable from BLE. Pair 1 BLE is a **binary command protocol**
+(`command_parser` at 0x401188F8) using plain ASCII strings like `TfCB`, `T0`,
+`WGZ`. The registration check only gates commands starting with B, G, S
+(bitmask 0x20021). Everything else — T, W, z, A, p — bypasses registration
+entirely. Full analysis: `analysis/EXPLOIT_VECTORS.md`.
+
+**BLE handle layout (confirmed by service discovery):**
+- h46 = pair 1 TX (write, binary ASCII commands)
+- h48 = pair 1 RX (notify, responses)
+- h51 = pair 2 TX (write, 4-byte BE length + JSON)
+- h53 = pair 2 RX (notify, responses)
+- UART service: `02340000-5efd-47eb-9c1a-de53f7a2b232`
+
+**Pair 1 response behavior:**
+Binary commands (TfCB, T0, z) with write-with-response all wrote OK but
+produced **no notification on h48**. Unknown if commands executed or were
+silently rejected (E01 without notification). Need to investigate whether h48
+notifications require a subscription handshake beyond CCCD.
+
+**What was done (12-14 late → 12-15 01:00):**
+1. **Pair-1 debug unlock: DEAD at protocol level.** JSON envelope is MQTT-only.
+2. **Stock with restored NVS is resilient.** Null flood, frame attacks, cert NULLs,
+   binary commands — none crash it. WiFi kick doesn't trigger rollback.
+3. **Stock validated OTA slot.** Power cycle boots stock again (not PENDING_VERIFY).
+4. **auth=0xFFFFFFFF CRASHES BLE** (write-with-response only). Device went dark.
+5. **BLE proxy route**: VPN (10.99.1.x) was down, LAN (192.168.1.140) works.
+   Cutter is now in BLE range — can use bleak directly (needs `pip install bleak`).
+6. **EXPLOIT_VECTORS.md: CREATED.** Full corrected BLE pipeline analysis.
+7. **NVS restore + stock push completed earlier.** Cloud identity in NVS.
+
+**BLE on registered stock was believed dead** (12-15 pre-cloud-OTA session):
+writes succeeded at the GATT layer but the application ignored them.
+**CAVEAT (validation audit):** those tests used the WRONG PROTOCOL —
+JSON on pair 1 (binary channel). Re-testing with correct binary commands
+is needed before BLE can be ruled out. See `analysis/wireless-ota-analysis.md`.
+Auth with the real NVS key (3456437180), reboot_and_revert, factory_reset,
+deregister, state handler, 50+ payloads — all silently swallowed. No crash
+triggers rollback because stock already called esp_ota_mark_app_valid().
+Physical button hold (during operation and during power-on) does not factory
+reset. Do not run more BLE scripts against registered stock.
+
+**To get back to ESPHome — two real paths:**
+1. **Serial flash.** Open the case, connect UART, flash directly. Guaranteed.
+2. **Hatch app factory reset.** The app authenticates through the cloud protocol
+   stock actually listens to. After reset, device is unregistered, BLE commands
+   unlock, then send `reboot_and_revert` over BLE to switch boot partition.
+   Risk: app might push cloud firmware OTA (block MAC during app reset to prevent).
+
+**After ESPHome is back:**
+- Push household ESPHome via OTA to restore sound machine
+- Rollback slot = NVS restore build (no audio)
+- Then resume de-cloud plan from `analysis/ota-decloud-plan.md`
+
+**Reference:**
+- `analysis/EXPLOIT_VECTORS.md` — full protocol + vector analysis
+- AUTH_KEY from NVS: 3456437180 (0xCE050BBC), namespace index 1
+- 40 pair 1 commands mapped by chris-3e (see cross-session messages)
+- Chris's crash script: `/home/chris/projects/firmware investigate/hatch_ble_crash.py`
+
+## Update 2026-12-14
 
 ### BLE first-flash test: debug-unlock path proven DEAD; stock stuck, needs power cycle
 
@@ -21,13 +511,11 @@ or the proxy** — all hands-on access is gone until the VPN is back or cutter i
 home on the LAN.
 
 **Recovery is HA's to run** (it's on the home LAN; cutter isn't). Chris + Gloria
-home ~01:30 (12-15) → power-cycle. On reboot, ESP-IDF rollback restores ESPHome
-dev.6 (`0f0643b`): **confirmed mechanically** — ESPHome's partition table has
-`otadata/phy_init/app0/app1/nvs` and NO factory partition, so stock's
-`app_validity_check` (factory-dependent) can't pass → stock never marks its slot
-valid → PENDING_VERIFY → bootloader reverts to the ESPHome slot. HA watches
-192.168.1.4: TCP 6053 open = rolled back (good); closed-but-responding = stock
-booted again (rollback failed → serial re-flash). HA restores nursery state
+home ~01:30 (12-15) → power-cycle. **UPDATE: auto-rollback theory was WRONG.**
+Stock calls `esp_ota_mark_app_valid_cancel_rollback()` unconditionally — the
+missing factory partition only logs `"Problem found in the factory partition"`
+but does NOT prevent mark_valid. Stock sticks. Recovery required cloud shadow
+OTA (proven 12-15 07:10) — see the "ESPHome RESTORED via cloud OTA" section. HA restores nursery state
 (Water/vol 45/light off/Story Light on/clock on/schedule off/bedtime 19:30/wake
 06:30). `analysis/release-tools/recover.py` does confirm+restore in one command
 when cutter is back on-network (`HATCH_HOST=192.168.1.4` on the LAN).

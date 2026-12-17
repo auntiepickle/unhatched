@@ -13,7 +13,7 @@ import esphome.config_validation as cv
 import esphome.final_validate as fv
 
 CODEOWNERS = []
-DEPENDENCIES = ["esp32"]
+DEPENDENCIES = ["esp32", "web_server_base"]
 CONFIG_SCHEMA = cv.Schema({})
 
 

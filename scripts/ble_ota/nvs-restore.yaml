@@ -27,6 +27,7 @@ esphome:
   name: ${name}
   includes:
     - nvs_restore.h
+    - nvs_image.gen.h
   on_boot:
     priority: 800
     then:
