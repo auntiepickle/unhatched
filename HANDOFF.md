@@ -5,11 +5,28 @@ of the published snapshot, see section C). User-facing documentation is in [READ
 and [docs/](docs/); the history is in [docs/journal.md](docs/journal.md); open work is in
 [docs/ISSUES.md](docs/ISSUES.md).
 
-## Update 2026-12-16 — Alpha release 0.1.1-alpha.1
+## Update 2026-12-16 — Alpha release 0.1.1-alpha.3 (Spotify Connect discovery)
 
-### Device: running `0.1.1-alpha.1` (built 16:15 PST)
+### Device: running `0.1.1-alpha.3` (OTA'd 16:50 PST)
 
-Rollback binary: `builds/hatch-rest-0.1.1-dev.9-9418a37.ota.bin` (the version that was running before this session).
+Rollback binary: `builds/hatch-rest-0.1.1-dev.9-9418a37.ota.bin` (pre-session version).
+
+### Spotify Connect: device appears in Spotify device picker
+
+`hatch_spotify.h` advertises `_spotify-connect._tcp` via mDNS on the web server port.
+Zeroconf endpoint at `/spotify_info` (GET returns device info, POST receives credentials).
+Verified: `avahi-browse` shows "Nursery Hatch" alongside other Spotify Connect devices.
+
+Audio playback not yet implemented — needs cspot library integration (submodule added at
+`components/hatch_rest/cspot/`, CMake→PlatformIO build bridge pending).
+
+### GitHub release pipeline: proven end-to-end
+
+Three releases pushed and published (alpha.1 → alpha.2 → alpha.3):
+- `git tag v<version> && git push github v<version>` → CI builds in ~6 min → draft release
+- `gh release edit --draft=false` → manifest at `releases/latest/download/unhatched.manifest.json`
+- Repo is public: `github.com/auntiepickle/unhatched`
+- Manifest confirmed serving alpha.3 version to devices
 To roll back: `esphome upload hatch-rest.yaml` after replacing the compiled binary, or ESP-IDF bootloader rollback (unplug/replug).
 
 ### New: `components/hatch_rest/hatch_web.h`
