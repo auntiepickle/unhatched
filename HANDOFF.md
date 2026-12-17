@@ -17,8 +17,30 @@ Rollback binary: `builds/hatch-rest-0.1.1-dev.9-9418a37.ota.bin` (pre-session ve
 Zeroconf endpoint at `/spotify_info` (GET returns device info, POST receives credentials).
 Verified: `avahi-browse` shows "Nursery Hatch" alongside other Spotify Connect devices.
 
-Audio playback not yet implemented — needs cspot library integration (submodule added at
-`components/hatch_rest/cspot/`, CMake→PlatformIO build bridge pending).
+**Audio playback: fully wired, compiles, untested on device.**
+
+`components/cspot_lib/` — ESP-IDF component wrapper for cspot+bell. Compiles all source
+files (Vorbis decoder, Shannon cipher, Spotify protocol, nanopb protobuf, civetweb, etc.).
+Monkey-patches ESPHome's CMake generation via `__init__.py` to inject cspot_lib into the
+build graph (`EXTRA_COMPONENT_DIRS` + `ESPHOME_PROJECT_BUILTIN_COMPONENTS`).
+
+`hatch_spotify.h` — real integration:
+- `LoginBlob` handles zeroconf auth (POST body → `loadZeroconfQuery`)
+- `Context::createFromBlob` → `session->connectWithRandomAp()` → `authenticate()`
+- `SpircHandler` events: PLAY_PAUSE, VOLUME, SEEK, FLUSH, PLAYBACK_START, DISC
+- `TrackPlayer::setDataCallback` → circular buffer → `spk_->play()` (ESPHome speaker)
+- Runs on core 1 FreeRTOS task (`session_loop`, 12 KB stack, priority 3)
+
+Pre-generated nanopb protobuf files live in `cspot/cspot/protobuf/*.pb.{c,h}`.
+Generated with pip-installed nanopb 0.4.9 (`/tmp/nanopb_venv`).
+
+Build: 2.47 MB (was 1.97 MB). 24% flash, 75% RAM.
+
+**Next: OTA flash and test with a real Spotify Premium account.** Key things to verify:
+- Does `LoginBlob::loadZeroconfQuery` parse the POST body correctly?
+- Does `session->connectWithRandomAp()` succeed through the Hatch's Wi-Fi?
+- Does PCM data flow to the speaker without buffer underruns?
+- Speaker contention with hatch_sd (SD playback should stop when Spotify starts)
 
 ### GitHub release pipeline: proven end-to-end
 
