@@ -2,10 +2,16 @@
 # Everything from hatch-rest.yaml, plus a passive BLE scanner that forwards advertisements to Home Assistant
 # (room temperature/humidity sensors, presence by signal strength). No active connections.
 # Build in the daytime and soak before trusting it overnight: the ESP32 has ONE radio shared with Wi-Fi.
+# Not tested together with Spotify on the device (docs/spotify.md): the base firmware switches Bluetooth off while
+# Wi-Fi works because both together left about 10 KB of internal RAM (2026-12-21); this variant keeps it on.
 packages:
   base: !include hatch-rest.yaml
 
+substitutions:
+  bluetooth_for_setup_only: "false"
+
 esp32_ble:
+  enable_on_boot: true           # the base config starts with Bluetooth off and uses it for Wi-Fi setup only
   use_psram: true                # host-stack allocations go to PSRAM; the controller stays in internal RAM
 
 esp32_ble_tracker:

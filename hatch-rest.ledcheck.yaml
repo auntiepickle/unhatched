@@ -1,0 +1,20 @@
+# Test build, never released: the maintainer's unit (hatch-rest.yaml) plus a "LED Check" button that measures the
+# white LED's PWM high times (tests/device/ledcheck.h, #55). Driver: scripts/release-test/ledcheck.py.
+packages:
+  unit: !include hatch-rest.yaml
+
+esphome:
+  project:
+    name: auntiepickle.unhatched
+    version: "0.1.1-dev.5-ledcheck"
+  includes:
+    - tests/device/ledcheck.h
+
+button:
+  - platform: template
+    id: led_check
+    name: LED Check
+    entity_category: diagnostic
+    on_press:
+      - lambda: |-
+          ledcheck::run(4, 3);     // warm white: GPIO4, LEDC channel 3

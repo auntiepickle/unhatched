@@ -10,10 +10,23 @@ generated main file, so the YAML's lambdas can use the hatch_sd, hatch_card, hat
 namespaces directly.
 """
 import esphome.config_validation as cv
+import esphome.final_validate as fv
 
 CODEOWNERS = []
-DEPENDENCIES = ["esp32"]
+DEPENDENCIES = ["esp32", "web_server_base"]
 CONFIG_SCHEMA = cv.Schema({})
+
+
+def _require_hatch_led(config):
+    # hatch_ota.h holds the hatch_led light driver during an update (#54). A light platform does not count for
+    # DEPENDENCIES, so check the final config for it instead.
+    lights = fv.full_config.get().get("light", [])
+    if not any(light.get("platform") == "hatch_led" for light in lights):
+        raise cv.Invalid("hatch_rest needs a 'hatch_led' light: updates take over its LEDs (hatch_ota.h)")
+    return config
+
+
+FINAL_VALIDATE_SCHEMA = _require_hatch_led
 
 
 async def to_code(config):

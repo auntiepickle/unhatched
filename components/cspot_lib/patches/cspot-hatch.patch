@@ -1,0 +1,1069 @@
+--- a/cspot/src/AccessKeyFetcher.cpp
++++ b/cspot/src/AccessKeyFetcher.cpp
+@@ -26,15 +26,44 @@
+ 
+ #include "protobuf/login5.pb.h"  // for LoginRequest
+ 
++#include "esp_timer.h"  // HATCH PATCH
++
+ using namespace cspot;
+ 
+-static std::string CLIENT_ID =
++// HATCH PATCH: one definition for the token request below and for the receiver's announcement
++// (LoginBlob.cpp); the two must agree.
++extern const char* const hatch_cspot_client_id;
++const char* const hatch_cspot_client_id =
+     "65b708073fc0480ea92a077233ca87bd";  // Spotify web client's client id
++static std::string CLIENT_ID = hatch_cspot_client_id;
+ 
+ static std::string SCOPES =
+     "streaming,user-library-read,user-library-modify,user-top-read,user-read-"
+     "recently-played";  // Required access scopes
+ 
++// HATCH PATCH: the token requests of the running session (one session at a time).
++//
++// Upstream asked again at once and for ever when a request failed: on 2026-12-21 a session whose credential
++// the token service refused sent 337 requests in six minutes. Now:
++//  - a request that fails, refused or not answered, doubles the wait before the next: 5 s up to 5 minutes;
++//  - after two answers INVALID_CREDENTIALS the receiver ends the session (hatch_cspot_token_refused()): that
++//    credential will not be accepted later either, and without a token no track can load. The app then shows
++//    the Hatch as gone instead of counting through a silent track.
++// The receiver calls hatch_cspot_token_reset() at each login, before the session's tasks exist.
++static int64_t hatchNextTryUs = 0;
++static uint32_t hatchWaitMs = 0;
++static std::atomic<int> hatchRefusals{0};
++
++void hatch_cspot_token_reset() {
++  hatchNextTryUs = 0;
++  hatchWaitMs = 0;
++  hatchRefusals = 0;
++}
++
++bool hatch_cspot_token_refused() {
++  return hatchRefusals >= 2;
++}
++
+ AccessKeyFetcher::AccessKeyFetcher(std::shared_ptr<cspot::Context> ctx)
+     : ctx(ctx) {}
+ 
+@@ -66,7 +95,21 @@
+     return;
+   }
+ 
++  // HATCH PATCH: not before the wait is over; the wait stands unless this request succeeds.
++  const int64_t hatchNow = esp_timer_get_time();
++  if (hatchNow < hatchNextTryUs) {
++    return;
++  }
++  hatchWaitMs = hatchWaitMs == 0 ? 5000 : (hatchWaitMs >= 150000 ? 300000 : hatchWaitMs * 2);
++  hatchNextTryUs = hatchNow + (int64_t)hatchWaitMs * 1000;
++
+   keyPending = true;
++  // HATCH PATCH: the request below throws when the connection fails. Upstream cleared the flag only at the
++  // normal end, so after one failed request no token was ever fetched again and no further track loaded.
++  struct HatchPending {
++    std::atomic<bool>& flag;
++    ~HatchPending() { flag = false; }
++  } hatchPending{keyPending};
+ 
+   // Prepare a protobuf login request
+   static LoginRequest loginRequest = LoginRequest_init_zero;
+@@ -90,8 +133,8 @@
+       &bell::nanopb::encodeVector;
+   loginRequest.login_method.stored_credential.data.arg = &ctx->config.authData;
+ 
+-  // Max retry of 3, can receive different hash cat types
+-  int retryCount = 3;
++  // HATCH PATCH: one request a round (upstream: four in a row, the same each time).
++  int retryCount = 0;
+   bool success = false;
+ 
+   do {
+@@ -125,8 +168,21 @@
+ 
+       this->expiresAt =
+           ctx->timeProvider->getSyncedTimestamp() + (expiresIn * 1000);
++      hatchWaitMs = 0;  // HATCH PATCH
++      hatchNextTryUs = 0;
++      hatchRefusals = 0;
+     } else {
+-      CSPOT_LOG(error, "Failed to fetch access token");
++      // HATCH PATCH: say why. Codes and lengths only, never the credential.
++      const int hatchError =
++          loginResponse.which_response == LoginResponse_error_tag
++              ? (int)loginResponse.response.error
++              : -1;
++      if (hatchError == LoginError_INVALID_CREDENTIALS)
++        hatchRefusals++;
++      CSPOT_LOG(error,
++                "Failed to fetch access token (answer %d, error %d, credential of %d B); next try in %d s",
++                (int)loginResponse.which_response, hatchError,
++                (int)ctx->config.authData.size(), (int)(hatchWaitMs / 1000));
+     }
+ 
+     // Free up allocated memory for response
+--- a/cspot/src/CDNAudioFile.cpp
++++ b/cspot/src/CDNAudioFile.cpp
+@@ -130,14 +130,35 @@
+       this->enableRequestMargin = false;
+     }
+ 
+-    this->httpConnection->get(
+-        cdnUrl, {bell::HTTPClient::RangeHeader::range(
+-                    requestPosition, requestPosition + HTTP_BUFFER_SIZE - 1)});
++    // HATCH PATCH: the connection is kept open for the whole track. After a long pause, or a network
++    // drop, the server has closed it and the request fails: open a new connection once, then give up
++    // (the player retries or skips the track).
++    auto hatchRange = bell::HTTPClient::RangeHeader::range(
++        requestPosition, requestPosition + HTTP_BUFFER_SIZE - 1);
++    size_t hatchLength = 0;
++    for (int attempt = 0;; attempt++) {
++      try {
++        if (attempt == 0) {
++          this->httpConnection->get(cdnUrl, {hatchRange});
++        } else {
++          CSPOT_LOG(info, "Audio connection lost, opening a new one");
++          this->httpConnection = bell::HTTPClient::get(cdnUrl, {hatchRange});
++        }
++        hatchLength = this->httpConnection->contentLength();
++        if (hatchLength == 0 || hatchLength > this->httpBuffer.size())
++          throw std::runtime_error("bad audio chunk length");
++        this->httpConnection->stream().read((char*)this->httpBuffer.data(),
++                                            hatchLength);
++        if ((size_t)this->httpConnection->stream().gcount() != hatchLength)
++          throw std::runtime_error("audio chunk cut short");
++        break;
++      } catch (...) {
++        if (attempt >= 1)
++          throw;
++      }
++    }
+     this->lastRequestPosition = requestPosition;
+-    this->lastRequestCapacity = this->httpConnection->contentLength();
+-
+-    this->httpConnection->stream().read((char*)this->httpBuffer.data(),
+-                                        lastRequestCapacity);
++    this->lastRequestCapacity = hatchLength;
+     this->decrypt(this->httpBuffer.data(), lastRequestCapacity,
+ 
+                   this->lastRequestPosition);
+--- a/cspot/src/LoginBlob.cpp
++++ b/cspot/src/LoginBlob.cpp
+@@ -1,8 +1,12 @@
+ #include "LoginBlob.h"
+ 
+ #include <stdio.h>           // for sprintf
++#include <stdexcept>         // for runtime_error
+ #include <initializer_list>  // for initializer_list
+ 
++#ifdef ESP_PLATFORM
++#include "esp_mac.h"  // HATCH PATCH: for esp_read_mac
++#endif
+ #include "BellLogger.h"                  // for AbstractLogger
+ #include "ConstantParameters.h"          // for brandName, cspot, protoc...
+ #include "Logger.h"                      // for CSPOT_LOG
+@@ -15,11 +19,21 @@
+ #include "nlohmann/json_fwd.hpp"  // for json
+ #endif
+ 
++extern const char* const hatch_cspot_client_id;  // HATCH PATCH: AccessKeyFetcher.cpp
++
+ using namespace cspot;
+ 
+ LoginBlob::LoginBlob(std::string name) {
+   char hash[32];
+-  sprintf(hash, "%016zu", std::hash<std::string>{}(name));
++  // HATCH PATCH: the device id also depends on the unit's MAC address. Upstream derived it from the name
++  // alone, so two units with the same name were the same device to Spotify.
++  std::string idSeed = name;
++#ifdef ESP_PLATFORM
++  uint8_t mac[6] = {0};
++  esp_read_mac(mac, ESP_MAC_WIFI_STA);
++  idSeed.append((const char*)mac, sizeof(mac));
++#endif
++  sprintf(hash, "%016zu", std::hash<std::string>{}(idSeed));
+   // base is 142137fd329622137a14901634264e6f332e2411
+   this->deviceId = std::string("142137fd329622137a149016") + std::string(hash);
+   this->crypto = std::make_unique<Crypto>();
+@@ -30,6 +44,11 @@
+ 
+ std::vector<uint8_t> LoginBlob::decodeBlob(
+     const std::vector<uint8_t>& blob, const std::vector<uint8_t>& sharedKey) {
++  // HATCH PATCH: the endpoint is open to the whole LAN, so a malformed or forged blob must be rejected
++  // here instead of being parsed (upstream only logged a MAC mismatch and went on to read past the data).
++  if (blob.size() < 16 + 20 + 16) {
++    throw std::runtime_error("zeroconf blob too short");
++  }
+   // 0:16 - iv; 17:-20 - blob; -20:0 - checksum
+   auto iv = std::vector<uint8_t>(blob.begin(), blob.begin() + 16);
+   auto encrypted = std::vector<uint8_t>(blob.begin() + 16, blob.end() - 20);
+@@ -57,6 +76,7 @@
+   // Check checksum
+   if (mac != checksum) {
+     CSPOT_LOG(error, "Mac doesn't match!");
++    throw std::runtime_error("zeroconf blob MAC mismatch");
+   }
+ 
+   encryptionKey =
+@@ -67,6 +87,10 @@
+ }
+ 
+ uint32_t LoginBlob::readBlobInt(const std::vector<uint8_t>& data) {
++  // HATCH PATCH: bounds (the sender of a login request controls these bytes)
++  if ((size_t)blobSkipPosition + 1 >= data.size()) {
++    throw std::runtime_error("zeroconf blob truncated");
++  }
+   auto lo = data[blobSkipPosition];
+   if ((int)(lo & 0x80) == 0) {
+     this->blobSkipPosition += 1;
+@@ -101,6 +125,11 @@
+ 
+   auto l = blobData.size();
+ 
++  // HATCH PATCH: upstream looped to l - 16 with an unsigned l, far past the data when it is shorter
++  if (l < 32) {
++    throw std::runtime_error("zeroconf blob payload too short");
++  }
++
+   for (int i = 0; i < l - 16; i++) {
+     blobData[l - i - 1] ^= blobData[l - i - 17];
+   }
+@@ -123,6 +152,10 @@
+   this->authType = readBlobInt(loginData);
+   blobSkipPosition += 1;
+   auto authSize = readBlobInt(loginData);
++  // HATCH PATCH: bounds
++  if ((size_t)blobSkipPosition + authSize > loginData.size()) {
++    throw std::runtime_error("zeroconf blob auth data out of range");
++  }
+   this->username = username;
+   this->authData =
+       std::vector<uint8_t>(loginData.begin() + blobSkipPosition,
+@@ -206,7 +239,7 @@
+   cJSON* json_obj = cJSON_CreateObject();
+   cJSON_AddNumberToObject(json_obj, "status", 101);
+   cJSON_AddStringToObject(json_obj, "statusString", "OK");
+-  cJSON_AddStringToObject(json_obj, "version", cspot::protocolVersion);
++  cJSON_AddStringToObject(json_obj, "version", "2.9.0");  // HATCH PATCH, see below
+   cJSON_AddStringToObject(json_obj, "libraryVersion", cspot::swVersion);
+   cJSON_AddStringToObject(json_obj, "accountReq", "PREMIUM");
+   cJSON_AddStringToObject(json_obj, "brandDisplayName", cspot::brandName);
+@@ -216,9 +249,10 @@
+   cJSON_AddNumberToObject(json_obj, "productID", 0);
+   cJSON_AddStringToObject(json_obj, "tokenType", "default");
+   cJSON_AddStringToObject(json_obj, "groupStatus", "NONE");
+-  cJSON_AddStringToObject(json_obj, "resolverVersion", "0");
+-  cJSON_AddStringToObject(json_obj, "scope",
+-                          "streaming,client-authorization-universal");
++  cJSON_AddStringToObject(json_obj, "resolverVersion", "1");
++  cJSON_AddStringToObject(json_obj, "scope", "streaming");
++  cJSON_AddStringToObject(json_obj, "clientID", hatch_cspot_client_id);
++  cJSON_AddNumberToObject(json_obj, "supported_capabilities", 1);
+   cJSON_AddStringToObject(json_obj, "activeUser", "");
+   cJSON_AddStringToObject(json_obj, "deviceID", deviceId.c_str());
+   cJSON_AddStringToObject(json_obj, "remoteName", name.c_str());
+@@ -235,7 +269,16 @@
+   nlohmann::json obj;
+   obj["status"] = 101;
+   obj["statusString"] = "OK";
+-  obj["version"] = cspot::protocolVersion;
++  // HATCH PATCH: "clientID" is new, and "version", "resolverVersion", "scope" and "supported_capabilities"
++  // are what librespot announces today (upstream: 2.7.1, "0", "streaming,client-authorization-universal",
++  // none). The app makes the credential it sends for the client id announced here, and Spotify's token
++  // service accepts it only under that id (AccessKeyFetcher.cpp). With none announced, newer apps make it for
++  // their own id and every token request is refused: no track loads. go-librespot met the same with the
++  // phone apps (its pull request 461, 2026-12-07); here it began on 2026-12-21 with a desktop app that had
++  // updated itself that afternoon.
++  obj["version"] = "2.9.0";
++  obj["clientID"] = hatch_cspot_client_id;
++  obj["supported_capabilities"] = 1;
+   obj["spotifyError"] = 0;
+   obj["libraryVersion"] = cspot::swVersion;
+   obj["accountReq"] = "PREMIUM";
+@@ -246,8 +289,8 @@
+   obj["productID"] = 0;
+   obj["tokenType"] = "default";
+   obj["groupStatus"] = "NONE";
+-  obj["resolverVersion"] = "0";
+-  obj["scope"] = "streaming,client-authorization-universal";
++  obj["resolverVersion"] = "1";
++  obj["scope"] = "streaming";
+   obj["activeUser"] = "";
+   obj["deviceID"] = deviceId;
+   obj["remoteName"] = name;
+--- a/cspot/src/MercurySession.cpp
++++ b/cspot/src/MercurySession.cpp
+@@ -1,3 +1,4 @@
++#include <atomic>  // HATCH PATCH
+ #include "MercurySession.h"
+ 
+ #include <string.h>     // for memcpy
+@@ -22,17 +23,31 @@
+ using namespace cspot;
+ 
+ MercurySession::MercurySession(std::shared_ptr<TimeProvider> timeProvider)
+-    : bell::Task("mercury_dispatcher", 4 * 1024, 3, 1) {
++    : bell::Task("mercury_dispatcher", 12 * 1024, -2, 0)  /* HATCH PATCH: was 4 KB (reconnect, with TLS, runs here), priority +3 on core 1 (the main loop's core) */ {
+   this->timeProvider = timeProvider;
+ }
+ 
++// HATCH PATCH (as in TrackPlayer.cpp): upstream's task held a std::mutex from start to end, and stop() locked it to wait for the end.
++// A FreeRTOS task gives an inherited priority back only when it holds no mutex at all, so whatever priority
++// the task once inherited (the Wi-Fi task, priority 23, waits for the shared crypto hardware now and then)
++// stayed for good: the decoder and the fetches ran above the speaker task and stalled it. A flag instead.
++static std::atomic<bool> hatchSessionAlive{false};
++static void hatchWaitSessionEnd() {
++  while (hatchSessionAlive)
++    BELL_SLEEP_MS(10);
++  BELL_SLEEP_MS(20);  // bell's task wrapper reads the object once more after runTask() has returned
++}
++
+ MercurySession::~MercurySession() {
+-  std::scoped_lock lock(this->isRunningMutex);
++  hatchWaitSessionEnd();
+ }
+ 
+ void MercurySession::runTask() {
++  hatchSessionAlive = true;
++  struct HatchAlive {
++    ~HatchAlive() { hatchSessionAlive = false; }
++  } hatchAlive;
+   isRunning = true;
+-  std::scoped_lock lock(this->isRunningMutex);
+ 
+   this->executeEstabilishedCallback = true;
+   while (isRunning) {
+@@ -65,27 +80,29 @@
+ void MercurySession::reconnect() {
+   isReconnecting = true;
+ 
+-  try {
+-    this->conn = nullptr;
+-    this->shanConn = nullptr;
+-
+-    this->connectWithRandomAp();
+-    this->authenticate(this->authBlob);
++  // HATCH PATCH: a loop instead of upstream's recursion, which grew the stack by one frame per failed
++  // attempt and overflowed it when the network stayed away for a few minutes.
++  while (isRunning) {
++    try {
++      this->conn = nullptr;
++      this->shanConn = nullptr;
+ 
+-    CSPOT_LOG(info, "Reconnection successful");
++      this->connectWithRandomAp();
++      this->authenticate(this->authBlob);
+ 
+-    BELL_SLEEP_MS(100);
++      CSPOT_LOG(info, "Reconnection successful");
+ 
+-    lastPingTimestamp = timeProvider->getSyncedTimestamp();
+-    isReconnecting = false;
++      BELL_SLEEP_MS(100);
+ 
+-    this->executeEstabilishedCallback = true;
+-  } catch (...) {
+-    CSPOT_LOG(error, "Cannot reconnect, will retry in 5s");
+-    BELL_SLEEP_MS(5000);
++      lastPingTimestamp = timeProvider->getSyncedTimestamp();
++      failAllPending();  // HATCH PATCH: what was asked on the old connection after it broke
++      isReconnecting = false;
+ 
+-    if (isRunning) {
+-      return reconnect();
++      this->executeEstabilishedCallback = true;
++      return;
++    } catch (...) {
++      CSPOT_LOG(error, "Cannot reconnect, will retry in 5s");
++      BELL_SLEEP_MS(5000);
+     }
+   }
+ }
+@@ -127,8 +144,10 @@
+ void MercurySession::disconnect() {
+   CSPOT_LOG(info, "Disconnecting mercury session");
+   this->isRunning = false;
+-  conn->close();
+-  std::scoped_lock lock(this->isRunningMutex);
++  // HATCH PATCH: conn is null between two reconnect attempts.
++  if (auto c = this->conn)
++    c->close();
++  hatchWaitSessionEnd();
+ }
+ 
+ std::string MercurySession::getCountryCode() {
+@@ -200,8 +219,21 @@
+   response.fail = true;
+ 
+   // Fail all callbacks
+-  for (auto& it : this->callbacks) {
+-    it.second(response);
++  // HATCH PATCH: each one is taken out of the map before it is called: a track that goes away meanwhile
++  // unregisters its request, and upstream's loop then stood on an erased entry. The requests for audio keys
++  // are failed too (upstream forgot them, and their tracks waited for ever); without any data, which tells
++  // the track that the answer was lost, not refused.
++  while (!this->callbacks.empty()) {
++    auto it = this->callbacks.begin();
++    auto callback = it->second;
++    this->callbacks.erase(it);
++    callback(response);
++  }
++  while (!this->audioKeyCallbacks.empty()) {
++    auto it = this->audioKeyCallbacks.begin();
++    auto callback = it->second;
++    this->audioKeyCallbacks.erase(it);
++    callback(false, {});
+   }
+ 
+   // Fail all subscriptions
+@@ -251,6 +283,11 @@
+   CSPOT_LOG(debug, "Executing Mercury Request, type %s",
+             RequestTypeMap[method].c_str());
+ 
++  // HATCH PATCH: a GET (a track's metadata) without a connection throws before anything is stored: the track
++  // stays QUEUED and the queue's task asks again. Upstream swallowed it, and the answer never came.
++  if (method == RequestType::GET && (isReconnecting || !this->shanConn))
++    throw std::runtime_error("not connected");
++
+   // Encode header
+   pbPutString(uri, tempMercuryHeader.uri);
+   pbPutString(RequestTypeMap[method], tempMercuryHeader.method);
+@@ -306,7 +343,12 @@
+   this->sequenceId += 1;
+ 
+   try {
+-    this->shanConn->sendPacket(
++    // HATCH PATCH: shanConn is null between two reconnect attempts (a whole network outage); upstream
++    // dereferenced it, and a volume change on the device was enough to crash.
++    auto sc = this->shanConn;
++    if (isReconnecting || !sc)
++      throw std::runtime_error("not connected");
++    sc->sendPacket(
+         static_cast<std::underlying_type<RequestType>::type>(method),
+         sequenceIdBytes);
+   } catch (...) {
+@@ -319,6 +361,12 @@
+ uint32_t MercurySession::requestAudioKey(const std::vector<uint8_t>& trackId,
+                                          const std::vector<uint8_t>& fileId,
+                                          AudioKeyCallback audioCallback) {
++  // HATCH PATCH: as in executeSubscription(), shanConn is null between two reconnect attempts. Thrown before
++  // anything is stored: the track stays in KEY_REQUIRED and the queue's task asks again.
++  auto hatchConn = this->shanConn;
++  if (isReconnecting || !hatchConn)
++    throw std::runtime_error("not connected");
++
+   auto buffer = fileId;
+ 
+   // Store callback
+@@ -338,7 +386,7 @@
+   // Used for broken connection detection
+   // this->lastRequestTimestamp = timeProvider->getSyncedTimestamp();
+   try {
+-    this->shanConn->sendPacket(
++    hatchConn->sendPacket(
+         static_cast<uint8_t>(RequestType::AUDIO_KEY_REQUEST_COMMAND), buffer);
+   } catch (...) {
+     // @TODO: Handle disconnect
+--- a/cspot/src/SpircHandler.cpp
++++ b/cspot/src/SpircHandler.cpp
+@@ -1,3 +1,4 @@
++#include <atomic>
+ #include "SpircHandler.h"
+ 
+ #include <cstdint>      // for uint8_t
+@@ -21,6 +22,11 @@
+ 
+ using namespace cspot;
+ 
++// HATCH PATCH: the last play (0) or pause (1) pressed since the track now loading was asked for, or -1. Loading takes
++// about four seconds, and what was decided at its start (a paused hand-over stays paused) used to overrule a play
++// pressed meanwhile: the app showed it playing, and the Hatch stayed silent.
++static std::atomic<int> hatchPressed{-1};
++
+ SpircHandler::SpircHandler(std::shared_ptr<cspot::Context> ctx) {
+   this->playbackState = std::make_shared<PlaybackState>(ctx);
+   this->trackQueue = std::make_shared<cspot::TrackQueue>(ctx, playbackState);
+@@ -33,6 +39,11 @@
+ 
+   auto trackLoadedCallback = [this](std::shared_ptr<QueuedTrack> track,
+                                     bool paused = false) {
++    // HATCH PATCH: play or pause pressed while this track was loading (see hatchPressed)
++    const int pressed = hatchPressed.exchange(-1);
++    if (pressed >= 0)
++      paused = pressed == 1;
++
+     playbackState->setPlaybackState(paused ? PlaybackState::State::Paused
+                                            : PlaybackState::State::Playing);
+     playbackState->updatePositionMs(track->requestedPosition);
+@@ -185,8 +196,16 @@
+ 
+       playbackState->setActive(true);
+ 
++      // HATCH PATCH: playback that is handed over paused stays paused (upstream always started playing:
++      // picking the device in the app was enough to make it sound). librespot does the same.
++      const bool hatchStartPaused =
++          playbackState->remoteFrame.state.has_status &&
++          playbackState->remoteFrame.state.status == PlayStatus_kPlayStatusPause;
++
+       playbackState->updatePositionMs(playbackState->remoteFrame.position);
+-      playbackState->setPlaybackState(PlaybackState::State::Playing);
++      playbackState->setPlaybackState(hatchStartPaused
++                                          ? PlaybackState::State::Paused
++                                          : PlaybackState::State::Playing);
+ 
+       playbackState->syncWithRemote();
+ 
+@@ -197,7 +216,8 @@
+       this->notify();
+ 
+       // Stop the current track, if any
+-      trackPlayer->resetState();
++      hatchPressed = -1;  // HATCH PATCH
++      trackPlayer->resetState(hatchStartPaused);  // HATCH PATCH
+       break;
+     }
+     case MessageType_kMessageTypeReplace: {
+@@ -249,6 +269,7 @@
+   bool skipped = trackQueue->skipTrack(dir);
+ 
+   // Reset track state
++  hatchPressed = -1;  // HATCH PATCH
+   trackPlayer->resetState(!skipped);
+ 
+   // send NEXT or PREV event only when successful
+@@ -283,6 +304,7 @@
+ }
+ 
+ void SpircHandler::setPause(bool isPaused) {
++  hatchPressed = isPaused ? 1 : 0;  // HATCH PATCH
+   if (isPaused) {
+     CSPOT_LOG(debug, "External pause command");
+     playbackState->setPlaybackState(PlaybackState::State::Paused);
+--- a/cspot/src/TrackPlayer.cpp
++++ b/cspot/src/TrackPlayer.cpp
+@@ -1,3 +1,4 @@
++#include <atomic>  // HATCH PATCH
+ #include "TrackPlayer.h"
+ 
+ #include <mutex>        // for mutex, scoped_lock
+@@ -51,7 +52,7 @@
+ TrackPlayer::TrackPlayer(std::shared_ptr<cspot::Context> ctx,
+                          std::shared_ptr<cspot::TrackQueue> trackQueue,
+                          EOFCallback eof, TrackLoadedCallback trackLoaded)
+-    : bell::Task("cspot_player", 48 * 1024, 5, 1) {
++    : bell::Task("cspot_player", 48 * 1024, -2, 0)  /* HATCH PATCH: decoder on core 0 just above the other Spotify tasks (was +5 on core 1, the main loop's core) */ {
+   this->ctx = ctx;
+   this->eofCallback = eof;
+   this->trackLoaded = trackLoaded;
+@@ -68,23 +69,43 @@
+   };
+ }
+ 
++// HATCH PATCH: upstream's task held a std::mutex from start to end, and stop() locked it to wait for the end.
++// A FreeRTOS task gives an inherited priority back only when it holds no mutex at all, so whatever priority
++// the task once inherited (the Wi-Fi task, priority 23, waits for the shared crypto hardware now and then)
++// stayed for good: the decoder and the fetches ran above the speaker task and stalled it. A flag instead.
++static std::atomic<bool> hatchPlayerAlive{false};
++
++// HATCH PATCH: true while the player has nothing to decode because the track it needs is not loaded yet.
++// The queue then loads that track at once (TrackQueue.cpp, stepLoadCDNUrl()).
++static std::atomic<bool> hatchPlayerWaiting{false};
++bool hatch_cspot_player_waiting() {
++  return hatchPlayerWaiting;
++}
++static void hatchWaitPlayerEnd() {
++  while (hatchPlayerAlive)
++    BELL_SLEEP_MS(10);
++  BELL_SLEEP_MS(20);  // bell's task wrapper reads the object once more after runTask() has returned
++}
++
+ TrackPlayer::~TrackPlayer() {
+   isRunning = false;
+   resetState();
+-  std::scoped_lock lock(runningMutex);
++  hatchWaitPlayerEnd();
+ }
+ 
+ void TrackPlayer::start() {
+   if (!isRunning) {
+     isRunning = true;
+-    startTask();
++    hatchPlayerAlive = true;  // HATCH PATCH: set here, not in the task, so that stop() cannot come first
++    if (!startTask())
++      hatchPlayerAlive = false;
+   }
+ }
+ 
+ void TrackPlayer::stop() {
+   isRunning = false;
+   resetState();
+-  std::scoped_lock lock(runningMutex);
++  hatchWaitPlayerEnd();  // HATCH PATCH
+ }
+ 
+ void TrackPlayer::resetState(bool paused) {
+@@ -109,18 +130,28 @@
+ }
+ 
+ void TrackPlayer::runTask() {
+-  std::scoped_lock lock(runningMutex);
++  // HATCH PATCH: no mutex held for the task's life (see hatchPlayerAlive above)
++  struct HatchAlive {
++    ~HatchAlive() {
++      hatchPlayerWaiting = false;
++      hatchPlayerAlive = false;
++    }
++  } hatchAlive;
+ 
+   std::shared_ptr<QueuedTrack> track, newTrack = nullptr;
+ 
+   int trackOffset = 0;
+   bool eof = false;
+   bool endOfQueueReached = false;
++  std::shared_ptr<QueuedTrack> hatchPrevTrack;  // HATCH PATCH: see the catch below
++  int hatchUnanswered = 0;        // HATCH PATCH: waits of 5 s in a row for a request without an answer
++  bool hatchAnnounced = false;    // HATCH PATCH: a track of this session has been reported as loaded
+ 
+   while (isRunning) {
+     // Ensure we even have any tracks to play
+     if (!this->trackQueue->hasTracks() ||
+         (!pendingReset && endOfQueueReached && trackQueue->isFinished())) {
++      hatchPlayerWaiting = false;  // HATCH PATCH
+       this->trackQueue->playableSemaphore->twait(300);
+       continue;
+     }
+@@ -150,30 +181,69 @@
+         track = nullptr;
+       }
+ 
++      hatchPlayerWaiting = false;  // HATCH PATCH
+       BELL_SLEEP_MS(100);
+       continue;
+     }
+ 
++    hatchPrevTrack = track;  // HATCH PATCH
+     track = newTrack;
+ 
+     inFuture = trackOffset > 0;
+ 
+     if (track->state != QueuedTrack::State::READY) {
+-      track->loadedSemaphore->twait(5000);
++      hatchPlayerWaiting = true;  // HATCH PATCH
++      // HATCH PATCH: in slices, so that a skip or a new playlist does not wait for a track nobody wants any more
++      for (int i = 0; i < 25 && isRunning && !pendingReset &&
++                      track->state != QueuedTrack::State::READY &&
++                      track->state != QueuedTrack::State::FAILED;
++           i++)
++        track->loadedSemaphore->twait(200);
++      if (pendingReset || !isRunning)
++        continue;
++
++      if (track->state == QueuedTrack::State::PENDING_META ||
++          track->state == QueuedTrack::State::PENDING_KEY) {
++        // Spotify has not answered on a working connection. Lost requests are repeated (MercurySession.cpp,
++        // failAllPending()); this is the limit for what is left: 20 s, then the next track.
++        if (++hatchUnanswered >= 4) {
++          CSPOT_LOG(error, "No answer about this track for 20 s");
++          track->expire();
++        }
++      } else {
++        hatchUnanswered = 0;
++      }
+ 
+       if (track->state != QueuedTrack::State::READY) {
++        // HATCH PATCH: only a track that has FAILED is skipped. One that is still loading (slow network, no
++        // token yet) comes up again; upstream skipped it after 5 s, and after it every track behind it.
++        if (track->state != QueuedTrack::State::FAILED) {
++          track = hatchPrevTrack;
++          continue;
++        }
++        hatchPlayerWaiting = false;
++        hatchUnanswered = 0;
+         CSPOT_LOG(error, "Track failed to load, skipping it");
+         this->eofCallback();
+         continue;
+       }
+     }
++    hatchPlayerWaiting = false;  // HATCH PATCH
++    hatchUnanswered = 0;
+ 
+     CSPOT_LOG(info, "Got track ID=%s", track->identifier.c_str());
+ 
+     currentSongPlaying = true;
+ 
++    bool hatchFailed = false;
+     {
+-      std::scoped_lock lock(playbackMutex);
++      // HATCH PATCH: upstream locked playbackMutex here for the whole track. Nothing else ever takes it,
++      // and holding it kept an inherited priority for the length of the track (see hatchPlayerAlive).
++
++      // HATCH PATCH: opening the stream does a TLS handshake and two requests, and throws when the
++      // network is away. Upstream let that end the task (and the program). Here the same track is
++      // tried again a few times, then skipped.
++      try {
+ 
+       currentTrackStream = track->getAudioFile();
+ 
+@@ -184,9 +254,14 @@
+         continue;
+       }
+ 
+-      if (trackOffset == 0 && pendingSeekPositionMs == 0) {
++      // HATCH PATCH: upstream reported no track while a seek was waiting. For the first track of a session
++      // that left the receiver silent: nothing had told it that playback had begun.
++      if (trackOffset == 0 && (pendingSeekPositionMs == 0 || !hatchAnnounced)) {
++        if (pendingSeekPositionMs > 0)
++          track->requestedPosition = pendingSeekPositionMs;
+         this->trackLoaded(track, startPaused);
+         startPaused = false;
++        hatchAnnounced = true;
+       }
+ 
+       int32_t r =
+@@ -257,6 +332,30 @@
+       // always move back to LOADING (ensure proper seeking after last track has been loaded)
+       currentTrackStream = nullptr;
+       track->loading = false;
++
++      } catch (const std::exception& e) {
++        CSPOT_LOG(error, "Track stream failed: %s", e.what());
++        hatchFailed = true;
++      } catch (...) {
++        CSPOT_LOG(error, "Track stream failed");
++        hatchFailed = true;
++      }
++      if (hatchFailed) {
++        currentTrackStream = nullptr;
++        track->loading = false;
++      }
++    }
++
++    if (hatchFailed) {
++      // The same track again, for as long as it takes. Skipping it would leave the queue one track behind
++      // (a track counts as played when its audio is heard, and this one never is). If the network stays
++      // away, the receiver ends the session by itself (the watchdog in hatch_spotify_cspot.cc).
++      eof = false;
++      if (!pendingReset) {
++        track = hatchPrevTrack;  // the same track comes up again
++        BELL_SLEEP_MS(3000);
++      }
++      continue;
+     }
+ 
+     if (eof) {
+@@ -273,7 +372,16 @@
+   if (this->currentTrackStream == nullptr) {
+     return 0;
+   }
+-  return this->currentTrackStream->readBytes((uint8_t*)ptr, nmemb * size);
++  // HATCH PATCH: called from the decoder, which is C: an exception must not travel through it. A read
++  // that fails (the audio file's own reconnect did not help) ends the track like its end would.
++  try {
++    return this->currentTrackStream->readBytes((uint8_t*)ptr, nmemb * size);
++  } catch (const std::exception& e) {
++    CSPOT_LOG(error, "Audio read failed: %s", e.what());
++  } catch (...) {
++    CSPOT_LOG(error, "Audio read failed");
++  }
++  return 0;
+ }
+ 
+ size_t TrackPlayer::_vorbisClose() {
+--- a/cspot/src/TrackQueue.cpp
++++ b/cspot/src/TrackQueue.cpp
+@@ -1,3 +1,4 @@
++#include <atomic>  // HATCH PATCH
+ #include "TrackQueue.h"
+ #include <pb_decode.h>
+ 
+@@ -9,6 +10,8 @@
+ #include "AccessKeyFetcher.h"
+ #include "BellTask.h"
+ #include "CDNAudioFile.h"
++#include "BellUtils.h"  // HATCH PATCH: BELL_SLEEP_MS
++#include "esp_timer.h"  // HATCH PATCH
+ #include "CSpotContext.h"
+ #include "HTTPClient.h"
+ #include "Logger.h"
+@@ -22,6 +25,9 @@
+ #endif
+ #include "protobuf/metadata.pb.h"
+ 
++bool hatch_cspot_buffer_low();      // HATCH PATCH: hatch_spotify_cspot.cc
++bool hatch_cspot_player_waiting();  // HATCH PATCH: TrackPlayer.cpp
++
+ using namespace cspot;
+ namespace TrackDataUtils {
+ bool countryListContains(char* countryList, const char* country) {
+@@ -246,13 +252,20 @@
+     std::mutex& trackListMutex,
+     std::shared_ptr<bell::WrappedSemaphore> updateSemaphore) {
+   // Request audio key
++  // HATCH PATCH: PENDING_KEY is set before the request, not after it: the answer comes in another task. A
++  // request that was lost with the connection (no data) is made again; upstream left the track waiting.
++  state = State::PENDING_KEY;
++  try {
+   this->pendingAudioKeyRequest = ctx->session->requestAudioKey(
+       trackId, fileId,
+       [this, &trackListMutex, updateSemaphore](
+           bool success, const std::vector<uint8_t>& audioKey) {
+         std::scoped_lock lock(trackListMutex);
+ 
+-        if (success) {
++        if (!success && audioKey.empty()) {  // HATCH PATCH
++          if (state == State::PENDING_KEY)
++            state = State::KEY_REQUIRED;
++        } else if (success) {
+           CSPOT_LOG(info, "Got audio key");
+           this->audioKey =
+               std::vector<uint8_t>(audioKey.begin() + 4, audioKey.end());
+@@ -265,19 +278,40 @@
+         }
+         updateSemaphore->give();
+       });
+-
+-  state = State::PENDING_KEY;
++  } catch (...) {
++    state = State::KEY_REQUIRED;
++    throw;
++  }
+ }
+ 
++// HATCH PATCH: the wait after a request for a track's download address that did not get through (see
++// stepLoadCDNUrl()). One queue at a time; its constructor clears the two.
++static int64_t hatchCdnNextTryUs = 0;
++static uint32_t hatchCdnWaitMs = 0;
++
+ void QueuedTrack::stepLoadCDNUrl(const std::string& accessKey) {
+   if (accessKey.size() == 0) {
+     // Wait for access key
+     return;
+   }
++  if (esp_timer_get_time() < hatchCdnNextTryUs) {  // HATCH PATCH
++    return;
++  }
++  // HATCH PATCH: a track the player is not waiting for is loaded only when the audio buffer can pay for the
++  // TLS handshake (see the task's priority in the constructor below).
++  if (!hatch_cspot_player_waiting() && hatch_cspot_buffer_low()) {
++    return;
++  }
+ 
+   // Request CDN URL
+   CSPOT_LOG(info, "Received access key, fetching CDN URL...");
+ 
++  // HATCH PATCH: upstream had one try block around the request and the reading of its answer, and any
++  // failure made the track FAILED for good: one TLS handshake that did not get through, and the track was
++  // skipped (two in a row, and the player found nothing more to play). Now a request that did not get
++  // through leaves the track as it is and is made again after a wait that doubles from 1 s to 30 s. Only an
++  // answer without an address fails the track.
++  std::string hatchAnswer;
+   try {
+ 
+     std::string requestUrl = string_format(
+@@ -290,15 +324,26 @@
+                         {"Authorization", "Bearer " + accessKey})});
+ 
+     // Wait for response
+-    std::string_view result = req->body();
++    hatchAnswer = std::string(req->body());
++  } catch (...) {
++    hatchCdnWaitMs =
++        hatchCdnWaitMs == 0 ? 1000 : (hatchCdnWaitMs >= 15000 ? 30000 : hatchCdnWaitMs * 2);
++    hatchCdnNextTryUs = esp_timer_get_time() + (int64_t)hatchCdnWaitMs * 1000;
++    CSPOT_LOG(error, "Cannot fetch CDN URL: no answer; next try in %d s",
++              (int)(hatchCdnWaitMs / 1000));
++    return;
++  }
++  hatchCdnWaitMs = 0;
++  hatchCdnNextTryUs = 0;
+ 
++  try {
+ #ifdef BELL_ONLY_CJSON
+-    cJSON* jsonResult = cJSON_Parse(result.data());
++    cJSON* jsonResult = cJSON_Parse(hatchAnswer.c_str());
+     cdnUrl = cJSON_GetArrayItem(cJSON_GetObjectItem(jsonResult, "cdnurl"), 0)
+                  ->valuestring;
+     cJSON_Delete(jsonResult);
+ #else
+-    auto jsonResult = nlohmann::json::parse(result);
++    auto jsonResult = nlohmann::json::parse(hatchAnswer);
+     cdnUrl = jsonResult["cdnurl"][0];
+ #endif
+ 
+@@ -333,6 +378,13 @@
+                           updateSemaphore](MercurySession::Response& res) {
+     std::scoped_lock lock(trackListMutex);
+ 
++    if (res.fail) {  // HATCH PATCH: lost with the connection: ask again (upstream: FAILED for good)
++      if (state == State::PENDING_META)
++        state = State::QUEUED;
++      updateSemaphore->give();
++      return;
++    }
++
+     if (res.parts.size() == 0) {
+       // Invalid metadata, cannot proceed
+       state = State::FAILED;
+@@ -355,17 +407,39 @@
+ 
+     updateSemaphore->give();
+   };
+-  // Execute the request
+-  pendingMercuryRequest = ctx->session->execute(
+-      MercurySession::RequestType::GET, requestUrl, responseHandler);
+-
+   // Set the state to pending
+-  state = State::PENDING_META;
++  state = State::PENDING_META;  // HATCH PATCH: before the request (see stepLoadAudioFile)
++
++  // Execute the request
++  try {
++    pendingMercuryRequest = ctx->session->execute(
++        MercurySession::RequestType::GET, requestUrl, responseHandler);
++  } catch (...) {
++    state = State::QUEUED;
++    throw;
++  }
+ }
+ 
++// HATCH PATCH (as in TrackPlayer.cpp): upstream's task held a std::mutex from start to end, and stop() locked it to wait for the end.
++// A FreeRTOS task gives an inherited priority back only when it holds no mutex at all, so whatever priority
++// the task once inherited (the Wi-Fi task, priority 23, waits for the shared crypto hardware now and then)
++// stayed for good: the decoder and the fetches ran above the speaker task and stalled it. A flag instead.
++static std::atomic<bool> hatchQueueAlive{false};
++
+ TrackQueue::TrackQueue(std::shared_ptr<cspot::Context> ctx,
+                        std::shared_ptr<cspot::PlaybackState> state)
+-    : bell::Task("CSpotTrackQueue", 1024 * 32, 2, 1),
++    // HATCH PATCH: priority 3 on core 0, which is the decoder's priority and core: while this task does a
++    // TLS handshake (for the token, and for each track's address) the two share the core tick by tick.
++    //  - Upstream: priority 7 on core 1, the main loop's core, where a handshake stopped the main loop for
++    //    up to 0.7 s.
++    //  - Until 2026-12-21: priority 2 on core 0, below the decoder. The decoder uses the whole core while it
++    //    fills the audio buffer after a start, a skip or a seek; a handshake then took more than 10 s,
++    //    Spotify's server hung up, and the next track never loaded.
++    //  - Tried that day: core 1 at the main loop's priority. The handshake then ran beside a stream that had
++    //    just started, and the music had a gap of 0.6 s there (two of six starts).
++    // Sharing the core costs the decoder about a second of audio per handshake: stepLoadCDNUrl() waits for
++    // the buffer to hold that before it loads a track nobody is waiting for.
++    : bell::Task("CSpotTrackQueue", 1024 * 32, -2, 0),
+       playbackState(state),
+       ctx(ctx) {
+   accessKeyFetcher = std::make_shared<cspot::AccessKeyFetcher>(ctx);
+@@ -379,8 +453,13 @@
+   pbTrack = Track_init_zero;
+   pbEpisode = Episode_init_zero;
+ 
++  hatchCdnNextTryUs = 0;  // HATCH PATCH
++  hatchCdnWaitMs = 0;
++
+   // Start the task
+-  startTask();
++  hatchQueueAlive = true;  // HATCH PATCH: set here, not in the task, so that stopTask() cannot come first
++  if (!startTask())
++    hatchQueueAlive = false;
+ };
+ 
+ TrackQueue::~TrackQueue() {
+@@ -400,16 +479,23 @@
+   return TrackInfo{};
+ }
+ 
++
+ void TrackQueue::runTask() {
++  // HATCH PATCH: no mutex held for the task's life (see hatchQueueAlive above)
++  struct HatchAlive {
++    ~HatchAlive() { hatchQueueAlive = false; }
++  } hatchAlive;
+   isRunning = true;
+ 
+-  std::scoped_lock lock(runningMutex);
+-
+   std::deque<std::shared_ptr<QueuedTrack>> trackQueue;
+ 
+   while (isRunning) {
+     processSemaphore->twait(100);
+ 
++    // HATCH PATCH: a failed TLS handshake or HTTP request throws. Upstream let that end the task (and
++    // with exceptions uncaught, the program); here the step is tried again a little later.
++    try {
++
+     // Make sure we have the newest access key
+     accessKey = accessKeyFetcher->getAccessKey();
+ 
+@@ -426,9 +512,23 @@
+ 
+     for (auto& track : trackQueue) {
+       if (track) {
++        const bool hatchWasReady = track->state == QueuedTrack::State::READY;
+         this->processTrack(track);
++        // HATCH PATCH: the player starts on a track the moment it is READY. The track after it waits for the
++        // next pass (100 ms), when the player no longer says that it is waiting; else its TLS handshake ran
++        // beside the start of the stream, and a skip took six seconds instead of four.
++        if (!hatchWasReady && track->state == QueuedTrack::State::READY)
++          break;
+       }
+     }
++
++    } catch (const std::exception& e) {
++      CSPOT_LOG(error, "Track queue: %s; trying again", e.what());
++      BELL_SLEEP_MS(2000);
++    } catch (...) {
++      CSPOT_LOG(error, "Track queue: unknown error; trying again");
++      BELL_SLEEP_MS(2000);
++    }
+   }
+ }
+ 
+@@ -436,7 +536,9 @@
+   if (isRunning) {
+     isRunning = false;
+     processSemaphore->give();
+-    std::scoped_lock lock(runningMutex);
++    while (hatchQueueAlive)  // HATCH PATCH
++      BELL_SLEEP_MS(10);
++    BELL_SLEEP_MS(20);  // bell's task wrapper reads the object once more after runTask() has returned
+   }
+ }
+ 
+--- a/cspot/bell/main/io/HTTPClient.cpp
++++ b/cspot/bell/main/io/HTTPClient.cpp
+@@ -79,6 +79,11 @@
+     prevbuflen = httpBufferAvailable;
+     httpBufferAvailable += socketStream.gcount();
+ 
++    // HATCH PATCH: when the server has closed the connection nothing is read. Upstream then wrote two
++    // bytes in front of the buffer and looped for ever.
++    if (socketStream.gcount() == 0 || httpBufferAvailable < 2)
++      throw std::runtime_error("Connection closed");
++
+     // Restore delimiters
+     memcpy(httpBuffer.data() + httpBufferAvailable - 2, "\r\n", 2);
+ 
+--- a/cspot/bell/main/io/TLSSocket.cpp
++++ b/cspot/bell/main/io/TLSSocket.cpp
+@@ -1,5 +1,8 @@
+ #include "TLSSocket.h"
+ 
++#include <sys/socket.h>  // HATCH PATCH: setsockopt
++#include <sys/time.h>
++
+ #include <mbedtls/ctr_drbg.h>     // for mbedtls_ctr_drbg_free, mbedtls_ctr_...
+ #include <mbedtls/entropy.h>      // for mbedtls_entropy_free, mbedtls_entro...
+ #include <mbedtls/net_sockets.h>  // for mbedtls_net_connect, mbedtls_net_free
+@@ -43,8 +46,15 @@
+                                  std::to_string(port).c_str(),
+                                  MBEDTLS_NET_PROTO_TCP)) != 0) {
+     BELL_LOG(error, "http_tls", "failed! connect returned %d\n", ret);
++    throw std::runtime_error("TLS connect failed");  // HATCH PATCH: upstream went on with no socket
+   }
+ 
++  // HATCH PATCH: no read or write waits longer than this. Upstream had no timeout: a connection that died
++  // without a word (Wi-Fi drop) blocked its task for ever.
++  struct timeval hatchTimeout = {15, 0};
++  setsockopt(server_fd.fd, SOL_SOCKET, SO_RCVTIMEO, &hatchTimeout, sizeof(hatchTimeout));
++  setsockopt(server_fd.fd, SOL_SOCKET, SO_SNDTIMEO, &hatchTimeout, sizeof(hatchTimeout));
++
+   if ((ret = mbedtls_ssl_config_defaults(&conf, MBEDTLS_SSL_IS_CLIENT,
+                                          MBEDTLS_SSL_TRANSPORT_STREAM,
+                                          MBEDTLS_SSL_PRESET_DEFAULT)) != 0) {

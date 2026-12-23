@@ -1,0 +1,3 @@
+[submodule "components/hatch_rest/cspot"]
+	path = components/hatch_rest/cspot
+	url = https://github.com/feelfreelinux/cspot.git

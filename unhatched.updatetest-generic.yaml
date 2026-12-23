@@ -1,0 +1,32 @@
+# Test build, never released: the release image (unhatched.factory.yaml: no credentials, MAC-suffixed name, the visible
+# Firmware update entity, the request buffer that fits GitHub's redirect) under another version, so that its update
+# check finds the published release "available" and its Install button fetches and installs that release from GitHub:
+# the update flow of a tester's unit, end to end. For the maintainer's unit with nobody near it:
+#  - its Wi-Fi settings must have been stored for release images first (hatch-rest.updatetest.yaml, tests/device/
+#    wifiseed.h; the log line `RESULT: Wi-Fi settings for a release image are stored and read back`);
+#  - a dead-man (tests/device/deadman.h): unless `Keep This Build` is pressed within six minutes of a boot, the unit
+#    boots the build it ran before.
+# The published image it installs has no dead-man; by then the stored Wi-Fi settings are proven by this build.
+# Afterwards the full build goes back on with `esphome upload hatch-rest.yaml --file builds/<its image>`.
+packages:
+  release: !include unhatched.factory.yaml
+
+esphome:
+  build_path: build/hatch-rest-updatetest-generic
+  project:
+    name: auntiepickle.unhatched
+    version: "0.1.1-alpha.5-updatetest"
+  includes:
+    - tests/device/deadman.h
+
+interval:
+  - interval: 10s
+    then:
+      - lambda: deadman::check();
+
+button:
+  - platform: template
+    name: Keep This Build
+    entity_category: diagnostic
+    on_press:
+      - lambda: deadman::keep();

@@ -44,6 +44,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          submodules: recursive   # components/hatch_rest/cspot (Spotify on the device) and its own submodules
       - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
@@ -73,7 +75,9 @@ jobs:
         with:
           python-version: "3.14"   # matches the Home Assistant release the tests resolve to
       - name: Install the Home Assistant test harness
-        run: pip install pytest-homeassistant-custom-component
+        # Pinned: the harness does not pin habluetooth, and habluetooth 10 dropped a function the harness patches
+        # (every test then fails in its fixture). Raise both together.
+        run: pip install "pytest-homeassistant-custom-component==0.13.375" "habluetooth==7.1.2"
       - name: Integration tests
         run: python -m pytest -q
 

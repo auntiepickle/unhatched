@@ -2,6 +2,7 @@
 """Release test rows D2 (every stock Sound starts) and D8 (every Display mode is accepted), from the laptop over the
 native API at volume 0.10. The listening part of each row (pitch, what the display shows) still needs a person at
 the device. Restores Sound, Display and volume afterwards. Reads the key from secrets.yaml, never prints it.
+The Rest sounds only: the stock library's loops are sweeptest.py's (`sweeptest.py loops`).
 Usage: scripts/release-test/devicetest.py [logfile]   (HATCH_HOST overrides the address)"""
 import asyncio, os, re, sys, time
 from aioesphomeapi import APIClient, LogLevel
@@ -10,6 +11,7 @@ REPO = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 KEY = re.search(r'^api_encryption_key:\s*"?([^"\n]+)"?', open(f'{REPO}/secrets.yaml').read(), re.M).group(1)
 HOST = os.environ.get('HATCH_HOST', '192.168.1.4')
 TEST_VOL = 0.10
+REST_SOUNDS = ('Water', 'White Noise', 'Ocean', 'Rain', 'Wind', 'Crickets', 'Heartbeat', 'Dryer', 'Birds', 'Brahms', 'Twinkle', 'Rock-a-bye')
 LOG = open(sys.argv[1] if len(sys.argv) > 1 else '/dev/stdout', 'a')
 def log(*a):
     s = time.strftime('%H:%M:%S') + ' ' + ' '.join(str(x) for x in a); print(s); LOG.write(s + '\n'); LOG.flush()
@@ -55,8 +57,9 @@ async def main():
     assert await wait_for('Media', lambda v: v[1] == TEST_VOL, 5), 'volume did not change'
     try:
         # D2: every stock Sound starts from the card and reports its format
+        c.select_command(key['Sound'], 'Off'); await wait_for('Now Playing', lambda v: v == 'idle', 10)   # the one already looping would not start again
         for s in sounds:
-            if s == 'Off': continue
+            if s not in REST_SOUNDS: continue
             t0 = time.monotonic(); c.select_command(key['Sound'], s)
             ok = await wait_for('Now Playing', lambda v: v == f'loop|{s}', 10)
             # The old loop fades out first (about 4 s), then the new file starts: wait for its log line.

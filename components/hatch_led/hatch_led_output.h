@@ -3,7 +3,8 @@
 #include <atomic>
 #include <cmath>
 
-#include "esp_timer.h"
+#include "hal/ledc_ll.h"
+#include "soc/ledc_struct.h"
 
 #include "esphome/components/light/light_output.h"
 #include "esphome/components/light/light_state.h"
@@ -16,8 +17,8 @@
 //   out = colour * ( k + (1 - k) * intensity^G )        colour stays LINEAR, the curve is on intensity only
 //
 // with G = 2.0 and a per-channel floor k, so the lowest brightness is still visibly on. The result
-// (0..1) goes to the four float outputs, whose max_power carries the limit of each channel
-// (R 1/2, G 3/8, B 1/4, W 1/4 of full duty) - those are the limits for these LEDs.
+// (0..1) is scaled by the four outputs' max_power, the limit of each channel (R 1/2, G 3/8, B 1/4, W 1/4 of
+// full duty) - those are the limits for these LEDs - and written to the LEDC channels in 1/16 steps.
 //
 // ESPHome's generic rgbw light instead applies gamma 2.8 to colour*brightness with no floor, which made
 // 15 % look like 1 % and crushed the weaker component of every mixed colour.
@@ -40,13 +41,30 @@ class HatchLightOutput final : public light::LightOutput, public Component {
 
   void setup_state(light::LightState *state) override { this->state_ = state; }
 
+  // The LEDC channels (high-speed group, unhatched.yaml order; light.py checks the outputs are those channels).
+  void set_channels(uint8_t r, uint8_t g, uint8_t b, uint8_t w) {
+    this->chan_[0] = r; this->chan_[1] = g; this->chan_[2] = b; this->chan_[3] = w;
+  }
+
+  // After the LEDC outputs (HARDWARE), before the light state (HARDWARE - 1), which writes the first state.
+  float get_setup_priority() const override { return setup_priority::HARDWARE - 0.5f; }
+
   void setup() override {
-    esp_timer_create_args_t a{};
-    a.callback = &HatchLightOutput::dither_tick_;
-    a.arg = this;
-    a.dispatch_method = ESP_TIMER_TASK;
-    a.name = "hatch_dither";
-    esp_timer_create(&a, &this->timer_);
+    instance_ = this;
+    this->ready_ = true;
+    this->apply_();
+  }
+
+  // While an update installs, it owns the LEDs (components/hatch_rest/hatch_ota.h): this driver writes nothing until
+  // hold(false), so the update's writes never run beside this driver's (rc.6 crashed in an update with the light
+  // dimly lit, its dither timer writing on the other core:). There is no timer any more; every
+  // write comes from the main loop, as the update's do. hold(false) writes the light's current levels again at once.
+  static void hold(bool h) {
+    held_ = h;
+    auto *self = instance_;
+    if (self == nullptr || h) return;
+    for (int c = 0; c < 4; c++) self->last_[c] = UINT32_MAX;   // the update wrote the channels: write all four again
+    self->apply_();
   }
 
   void write_state(light::LightState *state) override {
@@ -66,24 +84,8 @@ class HatchLightOutput final : public light::LightOutput, public Component {
     this->target_[1] = this->map_(g, i, with_blue ? 273.0f : 238.0f);
     this->target_[2] = this->map_(b, i, 405.0f);
     this->target_[3] = this->map_(w, i, 355.0f);
-    // The dither timer may be mid-update; wait for it (it holds the flag for a few microseconds at most).
-    for (int k = 0; this->busy_.exchange(true) && k < 500; k++) delayMicroseconds(4);
-    this->apply_();
-    this->busy_ = false;
+    this->apply_();                                    // held: keeps the targets, written after the update
   }
-
-  // Low levels are only a few dozen duty steps of 4095, so one step is a visible jump (3-5 %). While any
-  // channel is that low, a 1 kHz timer alternates between the two neighbouring steps (first-order sigma-delta,
-  // far above flicker frequencies), which gives fractional steps and smooth dimming. It used to run the whole
-  // main loop flat out (HighFrequencyLoopRequester); with an effect and animations that took a full core at
-  // inherited priority 18-23 and starved audio decoding.
-  static void dither_tick_(void *arg) {
-    auto *self = static_cast<HatchLightOutput *>(arg);
-    if (self->busy_.exchange(true)) return;            // write_state is updating; the next tick catches up
-    self->apply_();
-    self->busy_ = false;
-  }
-  float get_setup_priority() const override { return setup_priority::HARDWARE; }
 
   // Extra multiplier (0..1) on the light output, for effects that want to dim the LEDs without
   // touching the light's state (Audio Reactive). 1.0 = no change.
@@ -106,37 +108,51 @@ class HatchLightOutput final : public light::LightOutput, public Component {
     return out < lowest ? lowest : out;
   }
 
+  // Low levels are only a few dozen duty steps of 4095, so one step is a visible jump (3-5 %). The LEDC duty
+  // register has four fraction bits below the 12-bit step (ESP32 TRM, LEDC_HSCHn_DUTY_REG: "the least four bits ...
+  // represent the decimal part"): the hardware lengthens k of every 16 PWM periods by one step, so the output averages
+  // n + k/16 steps, repeating at 19531 / 16 = 1.2 kHz, far above flicker. ESP-IDF's ledc_set_duty() always writes
+  // those bits as zero, so this driver writes the channel registers itself (the same sequence as
+  // ledc_set_duty_with_hpoint() + ledc_update_duty(), keeping ESPHome's hpoint) and the outputs only keep their
+  // max_power (the limit of each channel). History of the smoothing: the main loop ran flat out
+  // (HighFrequencyLoopRequester), which starved audio decoding (#21); then a 1 kHz esp_timer alternated whole
+  // steps, which on core 0 slowed the card's MP3 decoder below real time with the light dim (#55); rc.7's task on
+  // core 1 instead came with stream-start stalls of the main loop up to 3 s (#56). Now nothing runs between writes.
   void apply_() {
+    if (!this->ready_ || held_) return;
     output::FloatOutput *outs[4] = {this->red_, this->green_, this->blue_, this->white_};
-    bool need = false;
     for (int c = 0; c < 4; c++) {
-      const float cap = outs[c]->get_max_power();     // the limit; the output applies it
-      const float counts = this->target_[c] * cap * MAX_DUTY;
-      if (counts <= 0.0f || counts >= DITHER_BELOW || cap <= 0.0f) {
-        this->acc_[c] = 0.0f;
-        outs[c]->set_level(this->target_[c]);
-        continue;
-      }
-      need = true;
-      float n = floorf(counts);
-      this->acc_[c] += counts - n;
-      if (this->acc_[c] >= 1.0f) { this->acc_[c] -= 1.0f; n += 1.0f; }
-      float level = n / (cap * MAX_DUTY);             // pre-cap level that lands exactly on duty step n
-      outs[c]->set_level(level > 1.0f ? 1.0f : level);
-    }
-    if (need != this->dithering_ && this->timer_ != nullptr) {
-      this->dithering_ = need;
-      if (need) esp_timer_start_periodic(this->timer_, 1000); else esp_timer_stop(this->timer_);
+      const float cap = outs[c]->get_max_power();     // the limit of each channel
+      float sixteenths = roundf(this->target_[c] * cap * MAX_DUTY * 16.0f);
+      const float most = floorf(cap * MAX_DUTY) * 16.0f;
+      if (!(sixteenths >= 0.0f)) sixteenths = 0.0f;   // also NaN: never an undefined cast into the register
+      if (sixteenths > most) sixteenths = most;
+      const auto duty = static_cast<uint32_t>(sixteenths);
+      if (duty == this->last_[c]) continue;
+      write_duty_(this->chan_[c], duty);
+      this->last_[c] = duty;
     }
   }
 
+  // One channel: duty in 1/16 steps (register bits 24:4 = steps, 3:0 = sixteenths). Waits for a previous update to
+  // latch first (duty_start clears at the end of the PWM period, about 51 us); bounded, since a stopped LEDC timer
+  // would never clear it.
+  static void write_duty_(uint8_t channel, uint32_t duty) {
+    auto &ch = LEDC.channel_group[LEDC_HIGH_SPEED_MODE].channel[channel];
+    for (int k = 0; ch.conf1.duty_start && k < 120; k++) delayMicroseconds(1);
+    ch.duty.duty = duty;
+    ledc_ll_set_fade_param(&LEDC, LEDC_HIGH_SPEED_MODE, static_cast<ledc_channel_t>(channel), 1, 1, 0, 1);
+    ch.conf0.sig_out_en = 1;
+    ch.conf1.duty_start = 1;
+  }
+
   static constexpr float MAX_DUTY = 4095.0f;          // 12-bit LEDC
-  static constexpr float DITHER_BELOW = 400.0f;       // above ~10 % duty one step is < 0.25 %: not visible
   float target_[4] = {0, 0, 0, 0};
-  float acc_[4] = {0, 0, 0, 0};
-  bool dithering_{false};
-  esp_timer_handle_t timer_{nullptr};
-  std::atomic<bool> busy_{false};
+  uint32_t last_[4] = {UINT32_MAX, UINT32_MAX, UINT32_MAX, UINT32_MAX};
+  uint8_t chan_[4] = {0, 1, 2, 3};
+  bool ready_{false};
+  static inline std::atomic<bool> held_{false};
+  static inline HatchLightOutput *instance_{nullptr};
 
   output::FloatOutput *red_{nullptr};
   output::FloatOutput *green_{nullptr};

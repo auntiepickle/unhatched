@@ -50,6 +50,7 @@ jobs:
       - uses: actions/checkout@v5
         with:
           ref: ${{ steps.tag.outputs.tag }}
+          submodules: recursive   # components/hatch_rest/cspot (Spotify on the device) and its own submodules
 
       - uses: actions/setup-python@v6
         with:

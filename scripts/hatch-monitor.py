@@ -30,7 +30,10 @@ async def once():
         if 'MediaPlayer' in type(s).__name__: v = (s.state.name, round(getattr(s, 'volume', 0) or 0, 2)); n = 'media'
         elif n == 'Uptime':                          # compare across reconnects too (a power-up drops the API)
             now = time.time()
-            if UP[0] is not None and v + 120 < UP[0] + (now - UP[1]): p('REBOOTED / POWERED UP (uptime %.0f s)' % v)
+            # A reboot shows as uptime going backwards, or as less uptime than the time since the last reading. (Until
+            # 11-14 this compared against the last reading plus wall time, and a stale reading delivered after the
+            # laptop woke up looked like a reboot: false flags on 11-07, 11-10 and 11-14, uptime proving no reboot.)
+            if UP[0] is not None and (v + 5 < UP[0] or v + 120 < now - UP[1]): p('REBOOTED / POWERED UP (uptime %.0f s)' % v)
             UP[0], UP[1] = v, now; return
         elif n == 'Loop Time':
             if v and v > 200: p('loop stall', v, 'ms')
@@ -43,7 +46,7 @@ async def once():
     c.subscribe_states(on)
     def lg(m):
         t = re.sub(r'\x1b\[[0-9;]*m', '', m.message.decode(errors='ignore'))
-        if t.startswith(('[W]', '[E]')) or 'hatch_card' in t or 'hatch_sd' in t or 'media_player.pipeline' in t: p('log', t[:220])
+        if t.startswith(('[W]', '[E]')) or 'hatch_card' in t or 'hatch_sd' in t or 'media_player.pipeline' in t or 'story_light' in t: p('log', t[:220])
     c.subscribe_logs(lg, log_level=4)
     while c._connection and c._connection.is_connected: await asyncio.sleep(2)
     raise ConnectionError('dropped')

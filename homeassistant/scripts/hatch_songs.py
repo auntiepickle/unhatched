@@ -133,6 +133,9 @@ PLAY = '''        - variables:
                 message: >-
                   Song "{{ label }}" did not start from the SD card{{ '' if card_ok else ' (not on the card)' }}.
                   Not streaming: {{ 'night' if night else 'Hatch state not fresh' }}.
+                data:
+                  url: /dashboard-wip/nursery
+                  clickAction: /dashboard-wip/nursery
             - stop: "Song did not start from the card; no stream (night or stale Hatch state)"
         - if: "{{ not via_card }}"
           then:

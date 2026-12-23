@@ -1,0 +1,55 @@
+# Test build, never released: the maintainer's unit (hatch-rest.yaml) plus stream diagnostics (tests/device/streamdiag.h):
+#  - #56: "Main loop held N ms; core 1 ran: ..." warnings, and a switch that puts the stream reader back where ESPHome
+#    puts it (any core, priority 5) for an A/B against the 0.1.1 placement (core 0, priority 4);
+#  - #60: a button that drops the stream's connection as a network failure would, and a count of comebacks.
+# Driver: scripts/release-test/streamtest.py (rows AB, D1-D3).
+packages:
+  unit: !include hatch-rest.yaml
+
+esphome:
+  project:
+    name: auntiepickle.unhatched
+    version: "0.1.1-dev.7-streamtest"
+  includes:
+    - tests/device/streamdiag.h
+
+interval:
+  - interval: 1ms          # every pass of the main loop
+    then:
+      - lambda: |-
+          streamdiag::start();
+          streamdiag::beat();
+
+switch:
+  - platform: template
+    id: reader_core0
+    name: Reader On Core 0
+    entity_category: diagnostic
+    restore_mode: ALWAYS_ON
+    lambda: 'return esphome::speaker::hatch_reader_on_core0;'
+    turn_on_action:
+      - lambda: 'esphome::speaker::hatch_reader_on_core0 = true;'
+    turn_off_action:
+      - lambda: 'esphome::speaker::hatch_reader_on_core0 = false;'
+
+button:
+  - platform: template
+    id: cut_stream
+    name: Test Cut Stream
+    entity_category: diagnostic
+    on_press:
+      - lambda: 'esphome::speaker::hatch_test_cut_stream = true;'
+
+sensor:
+  - platform: template
+    name: Stream Comebacks
+    entity_category: diagnostic
+    accuracy_decimals: 0
+    update_interval: 2s
+    lambda: 'return (float) esphome::speaker::hatch_stream_reconnects;'
+  - platform: template
+    name: Loop Holds
+    entity_category: diagnostic
+    accuracy_decimals: 0
+    update_interval: 2s
+    lambda: 'return (float) streamdiag::holds;'

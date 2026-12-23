@@ -1,0 +1,51 @@
+# Test build, never released: the maintainer's unit (hatch-rest.yaml, the full build with its credentials) plus a check
+# of the update path against the real GitHub release. It can never install the release image, which has no credentials
+# and would take this unit off its Wi-Fi and its Home Assistant link:
+#  - the release's update entity, hidden (`internal`: not in the API, not on the web page, so nobody and nothing can
+#    press Install). It checks GitHub about a minute after boot, as on a release unit, and logs what it found
+#    (`[update...]` lines; "Failed to fetch manifest" is the fault of the too-small request buffer);
+#  - a button, `Update Download Test`, that fetches the manifest and downloads the release's update image the way the
+#    updater does (tests/device/updatetest.h), checks the MD5 against the manifest and writes nothing. The result is one
+#    log line starting `RESULT:`.
+# Procedure: Sound Off, flash by day, wait for the hidden entity's check in the log, press the button, read the result,
+# flash the normal build back (builds/ keeps the exact image the unit ran before).
+packages:
+  unit: !include hatch-rest.yaml
+
+esphome:
+  build_path: build/nursery-hatch-updatetest   # keeps the normal build's directory, and its image, untouched
+  project:
+    name: auntiepickle.unhatched
+    version: "0.1.1-alpha.5-updatetest"         # differs from the release's version: the check must say "available"
+  includes:
+    - tests/device/updatetest.h
+    - tests/device/wifi_seed.gen.h              # ESPHome copies only the files listed here into the build
+    - tests/device/wifiseed.h                   # needs tests/device/wifi_seed.gen.h: run tests/device/gen_wifi_seed.py
+  on_boot:
+    - priority: -100
+      then:
+        # Stores this unit's Wi-Fi settings where a release image looks for them (see wifiseed.h), so that
+        # unhatched.updatetest-generic.yaml and the published image can follow this build with nobody near the unit.
+        - lambda: wifiseed::store();
+
+# Defining `update:` here brings the release package's own entity back (hatch-rest.yaml's `update: !remove` no longer
+# applies), visible and with its Install button: it is removed by id. BEFORE EVERY FLASH of this build, check that
+# `esphome config hatch-rest.updatetest.yaml` shows exactly one update entity and that it says `internal: true`.
+update:
+  - id: !remove firmware_update
+  - platform: http_request
+    id: firmware_release_check
+    name: Firmware Release Check
+    internal: true
+    source: https://github.com/auntiepickle/unhatched/releases/latest/download/unhatched.manifest.json
+    update_interval: 24h
+
+button:
+  - platform: template
+    name: Update Download Test
+    entity_category: diagnostic
+    on_press:
+      - lambda: |-
+          wifiseed::store();   // again, so that its result can be read: at boot nobody is connected to the log yet
+          updatetest::run(id(http_client),
+                          "https://github.com/auntiepickle/unhatched/releases/latest/download/unhatched.manifest.json");

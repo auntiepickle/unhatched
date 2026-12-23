@@ -28,6 +28,20 @@ Two ways to run it:
   hardware), 128 kbps MP3, which is light on a weak Wi-Fi link. A new listener gets the last 6 s first, so the
   Hatch starts with a full buffer. Gaps are filled with silence, so the connection never starves. `GET /status`
   reports the track and the player state.
+- **Dead sessions:** librespot 0.8.0 doesn't notice when its connection to Spotify closes (about once a day here)
+  until a request fails, and that request stops playback: the next play is skipped, or a story ends early when the
+  next track preloads. The bridge watches librespot's log, and when the connection has closed while nothing plays it
+  restarts librespot (after 30 s, so a sign-in in progress can finish; at most once a minute, backing off), so the next
+  play starts on a live session. `GET /status`
+  shows `session_dead_s` until then, and `session_up_s` once librespot has signed in again.
+  While something plays it is left alone. `GET /status` also reports `spirc_fault_s` (seconds since librespot's
+  Connect task last shut down unexpectedly) and `position` (the play position from librespot's events), so a
+  controller can tell a fault from a parent moving playback elsewhere and resume a story where it stopped (the
+  household's Home Assistant automation does; it is not in this repository's export yet). `position` comes from
+  the event hook's timestamps, so it can run a little ahead: resume a few seconds earlier than it says. The bridge
+  sets `RUST_LOG` to librespot's default plus `librespot_core::session=debug`, because a keep-alive timeout is only
+  logged at debug level; don't override `RUST_LOG` unless you keep that.
+- Tests: `python3 -m unittest runtime/spotify/test_spotify_bridge.py` (log-line handling, the play position, the hook).
 - `spotify_event.py` is librespot's event hook. It records the current track for the bridge and posts every
   player event to a Home Assistant webhook.
 - **Kid-safe:** tracks Spotify marks explicit play as silence (`HATCH_BLOCK_EXPLICIT=1`, the default), and Home
@@ -79,6 +93,9 @@ A webhook automation (id from `secrets.env`, `local_only: true`) receives `{"eve
 - **`track_changed`:** update the now-playing text ("Spotify: name, artists"); if `explicit_blocked`, notify.
 - **`paused`, `stopped`, `end_of_track`, `session_disconnected`:** wait 20 s (an automation in `restart` mode, so
   `playing` cancels it), then stop the Hatch's media player and bring back the remembered `Sound` loop.
+  librespot also sends `session_disconnected` when a request hits a dead session (#57); if the bridge's
+  `spirc_fault_s` is a few seconds old at that moment, it was a fault, not a parent moving playback elsewhere, and a
+  story can be resumed from `position` instead of stopped.
 - **Volume:** the Spotify app's slider sets the Hatch's own volume (Home Assistant maps `volume_changed`,
   0..65535, to the Hatch's media player volume). librespot sends float samples and the bridge undoes its software
   volume (`HATCH_SYNC_VOLUME=1`), so the slider acts once, on the Hatch, without losing resolution. The bridge adds

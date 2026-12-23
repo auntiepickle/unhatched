@@ -1,7 +1,10 @@
 # Hatch-related automations cut from automations.yaml (merge into yours)
 - id: '1677531112001'
   alias: Nursery Nap Time Automation
-  description: 'Nursery double-press / Bed Time: Hatch Water sound starts first, then Galaxy Sleepy Glow, nap scene, kitchen off; 5 min later sleep mode + first floor off + lullaby (re-asserts Water). Device steps continue on error so one flaky light can''t stop the sound.'
+  description: 'Nursery double-press / Bed Time: Hatch Water sound starts first, then
+    Galaxy Sleepy Glow, nap scene, kitchen off; 5 min later sleep mode + first floor
+    off + lullaby (re-asserts Water). Device steps continue on error so one flaky
+    light can''t stop the sound.'
   triggers:
   - domain: mqtt
     device_id: <DEVICE_ID>
@@ -15,7 +18,8 @@
     trigger: device
   conditions: []
   actions:
-  - alias: Room Theme off first (lamp + floods off, never the last song colour; night wins)
+  - alias: Room Theme off first (lamp + floods off, never the last song colour; night
+      wins)
     if: "{{ states.script.room_theme_night is not none }}"   # only with extras/room_theme.yaml (a missing script is None)
     then:
     - action: script.room_theme_night
@@ -26,11 +30,16 @@
   - alias: 'Hatch light: no effect at bedtime'
     action: script.hatch_light_calm
     continue_on_error: true
-  - alias: 'Hatch: never interrupt a story/stream/card story or song — wait until it is over (up to 1 h; 2026-10-08: a card story is not seen by the speaker state)'
-    wait_template: '{{ states(''media_player.nursery_hatch_speaker'') not in [''playing'', ''announcing'', ''buffering''] and not (is_state(''binary_sensor.nursery_hatch_sd_sound_playing'', ''on'') and states(''input_text.nursery_hatch_now_playing'').split(''/'')[0] in [''stories'', ''themes'']) }}'
+  - alias: 'Hatch: never interrupt a story/stream/card story or song — wait until
+      it is over (up to 1 h; 2026-10-08: a card story is not seen by the speaker state)'
+    wait_template: '{{ states(''media_player.nursery_hatch_speaker'') not in [''playing'',
+      ''announcing'', ''buffering''] and not (is_state(''binary_sensor.nursery_hatch_sd_sound_playing'',
+      ''on'') and states(''input_text.nursery_hatch_now_playing'').split(''/'')[0]
+      in [''stories'', ''themes'']) }}'
     timeout: 01:00:00
     continue_on_timeout: true
-  - alias: 'Hatch: Water from the SD card (lossless loop; keeps playing if Wi-Fi/HA drop)'
+  - alias: 'Hatch: Water from the SD card (lossless loop; keeps playing if Wi-Fi/HA
+      drop)'
     action: select.select_option
     continue_on_error: true
     target:
@@ -38,16 +47,21 @@
     data:
       option: Water
   - delay: 00:00:05
-  - alias: 'Hatch: card only, never a stream (the parent 2026-10-09: "make it from the card"; at 19:43 a stale-state MP3 fallback killed the card loop). Not playing after 15 s: select it once more, then tell the parent'
+  - alias: 'Hatch: card only, never a stream (the parent 2026-10-09: "make it from the
+      card"; at 19:43 a stale-state MP3 fallback killed the card loop). Not playing
+      after 15 s: select it once more, then tell the parent'
     continue_on_error: true
     if:
     - condition: template
-      value_template: '{{ not (is_state(''select.nursery_hatch_sound'', ''Water'') and is_state(''binary_sensor.nursery_hatch_sd_sound_playing'', ''on'')) }}'
+      value_template: '{{ not (is_state(''select.nursery_hatch_sound'', ''Water'')
+        and is_state(''binary_sensor.nursery_hatch_sd_sound_playing'', ''on'')) }}'
     then:
     - delay: 00:00:10
     - if:
       - condition: template
-        value_template: '{{ not (is_state(''select.nursery_hatch_sound'', ''Water'') and is_state(''binary_sensor.nursery_hatch_sd_sound_playing'', ''on'')) }}'
+        value_template: '{{ not (is_state(''select.nursery_hatch_sound'', ''Water'')
+          and is_state(''binary_sensor.nursery_hatch_sd_sound_playing'', ''on''))
+          }}'
       then:
       - action: select.select_option
         continue_on_error: true
@@ -58,14 +72,22 @@
       - delay: 00:00:20
       - if:
         - condition: template
-          value_template: '{{ not (is_state(''select.nursery_hatch_sound'', ''Water'') and is_state(''binary_sensor.nursery_hatch_sd_sound_playing'', ''on'')) }}'
+          value_template: '{{ not (is_state(''select.nursery_hatch_sound'', ''Water'')
+            and is_state(''binary_sensor.nursery_hatch_sd_sound_playing'', ''on''))
+            }}'
         then:
         - action: notify.mobile_app_PHONE
           continue_on_error: true
           data:
             title: Nursery Hatch
-            message: 'Water did not start from the SD card (sound {{ states(''select.nursery_hatch_sound'') }}, SD playing {{ states(''binary_sensor.nursery_hatch_sd_sound_playing'') }}). Not streaming; check the Hatch.'
-  - alias: 'Hatch: clock display off for the night (the parent 2026-10-01; back on at 06:00 by automation)'
+            message: Water did not start from the SD card (sound {{ states('select.nursery_hatch_sound')
+              }}, SD playing {{ states('binary_sensor.nursery_hatch_sd_sound_playing')
+              }}). Not streaming; check the Hatch.
+            data:
+              url: /dashboard-wip/nursery
+              clickAction: /dashboard-wip/nursery
+  - alias: 'Hatch: clock display off for the night (the parent 2026-10-01; back on at 06:00
+      by automation)'
     action: switch.turn_off
     continue_on_error: true
     target:
@@ -131,11 +153,16 @@
   triggers: []
   conditions: []
   actions:
-  - alias: 'Hatch: never interrupt a story/stream/card story or song — wait until it is over (up to 1 h; 2026-10-08: a card story is not seen by the speaker state)'
-    wait_template: '{{ states(''media_player.nursery_hatch_speaker'') not in [''playing'', ''announcing'', ''buffering''] and not (is_state(''binary_sensor.nursery_hatch_sd_sound_playing'', ''on'') and states(''input_text.nursery_hatch_now_playing'').split(''/'')[0] in [''stories'', ''themes'']) }}'
+  - alias: 'Hatch: never interrupt a story/stream/card story or song — wait until
+      it is over (up to 1 h; 2026-10-08: a card story is not seen by the speaker state)'
+    wait_template: '{{ states(''media_player.nursery_hatch_speaker'') not in [''playing'',
+      ''announcing'', ''buffering''] and not (is_state(''binary_sensor.nursery_hatch_sd_sound_playing'',
+      ''on'') and states(''input_text.nursery_hatch_now_playing'').split(''/'')[0]
+      in [''stories'', ''themes'']) }}'
     timeout: 01:00:00
     continue_on_timeout: true
-  - alias: 'Hatch: Water from the SD card (lossless loop; keeps playing if Wi-Fi/HA drop)'
+  - alias: 'Hatch: Water from the SD card (lossless loop; keeps playing if Wi-Fi/HA
+      drop)'
     action: select.select_option
     continue_on_error: true
     target:
@@ -143,16 +170,21 @@
     data:
       option: Water
   - delay: 00:00:05
-  - alias: 'Hatch: card only, never a stream (the parent 2026-10-09: "make it from the card"; at 19:43 a stale-state MP3 fallback killed the card loop). Not playing after 15 s: select it once more, then tell the parent'
+  - alias: 'Hatch: card only, never a stream (the parent 2026-10-09: "make it from the
+      card"; at 19:43 a stale-state MP3 fallback killed the card loop). Not playing
+      after 15 s: select it once more, then tell the parent'
     continue_on_error: true
     if:
     - condition: template
-      value_template: '{{ not (is_state(''select.nursery_hatch_sound'', ''Water'') and is_state(''binary_sensor.nursery_hatch_sd_sound_playing'', ''on'')) }}'
+      value_template: '{{ not (is_state(''select.nursery_hatch_sound'', ''Water'')
+        and is_state(''binary_sensor.nursery_hatch_sd_sound_playing'', ''on'')) }}'
     then:
     - delay: 00:00:10
     - if:
       - condition: template
-        value_template: '{{ not (is_state(''select.nursery_hatch_sound'', ''Water'') and is_state(''binary_sensor.nursery_hatch_sd_sound_playing'', ''on'')) }}'
+        value_template: '{{ not (is_state(''select.nursery_hatch_sound'', ''Water'')
+          and is_state(''binary_sensor.nursery_hatch_sd_sound_playing'', ''on''))
+          }}'
       then:
       - action: select.select_option
         continue_on_error: true
@@ -163,14 +195,22 @@
       - delay: 00:00:20
       - if:
         - condition: template
-          value_template: '{{ not (is_state(''select.nursery_hatch_sound'', ''Water'') and is_state(''binary_sensor.nursery_hatch_sd_sound_playing'', ''on'')) }}'
+          value_template: '{{ not (is_state(''select.nursery_hatch_sound'', ''Water'')
+            and is_state(''binary_sensor.nursery_hatch_sd_sound_playing'', ''on''))
+            }}'
         then:
         - action: notify.mobile_app_PHONE
           continue_on_error: true
           data:
             title: Nursery Hatch
-            message: 'Water did not start from the SD card (sound {{ states(''select.nursery_hatch_sound'') }}, SD playing {{ states(''binary_sensor.nursery_hatch_sd_sound_playing'') }}). Not streaming; check the Hatch.'
-  - alias: 'Hatch: clock display off for the night (the parent 2026-10-01; back on at 06:00 by automation)'
+            message: Water did not start from the SD card (sound {{ states('select.nursery_hatch_sound')
+              }}, SD playing {{ states('binary_sensor.nursery_hatch_sd_sound_playing')
+              }}). Not streaming; check the Hatch.
+            data:
+              url: /dashboard-wip/nursery
+              clickAction: /dashboard-wip/nursery
+  - alias: 'Hatch: clock display off for the night (the parent 2026-10-01; back on at 06:00
+      by automation)'
     action: switch.turn_off
     continue_on_error: true
     target:
@@ -196,11 +236,23 @@
     data: {}
     target:
       entity_id: light.nursery_power_strip_l4
-  - alias: 'Hatch: never interrupt a story/stream/card story or song — wait until it is over (up to 1 h; 2026-10-08: a card story is not seen by the speaker state)'
-    wait_template: '{{ states(''media_player.nursery_hatch_speaker'') not in [''playing'', ''announcing'', ''buffering''] and not (is_state(''binary_sensor.nursery_hatch_sd_sound_playing'', ''on'') and states(''input_text.nursery_hatch_now_playing'').split(''/'')[0] in [''stories'', ''themes'']) }}'
+  - alias: Hello Kitty lamp on as Neon (follows the cloud lamp, the parent 2026-11-09)
+    action: light.turn_on
+    continue_on_error: true
+    target:
+      entity_id: light.hello_kitty_lamp
+    data:
+      effect: Neon
+  - alias: 'Hatch: never interrupt a story/stream/card story or song — wait until
+      it is over (up to 1 h; 2026-10-08: a card story is not seen by the speaker state)'
+    wait_template: '{{ states(''media_player.nursery_hatch_speaker'') not in [''playing'',
+      ''announcing'', ''buffering''] and not (is_state(''binary_sensor.nursery_hatch_sd_sound_playing'',
+      ''on'') and states(''input_text.nursery_hatch_now_playing'').split(''/'')[0]
+      in [''stories'', ''themes'']) }}'
     timeout: 01:00:00
     continue_on_timeout: true
-  - alias: 'Hatch: Ocean from the SD card (lossless loop; keeps playing if Wi-Fi/HA drop)'
+  - alias: 'Hatch: Ocean from the SD card (lossless loop; keeps playing if Wi-Fi/HA
+      drop)'
     action: select.select_option
     continue_on_error: true
     target:
@@ -208,16 +260,21 @@
     data:
       option: Ocean
   - delay: 00:00:05
-  - alias: 'Hatch: card only, never a stream (the parent 2026-10-09: "make it from the card"; at 19:43 a stale-state MP3 fallback killed the card loop). Not playing after 15 s: select it once more, then tell the parent'
+  - alias: 'Hatch: card only, never a stream (the parent 2026-10-09: "make it from the
+      card"; at 19:43 a stale-state MP3 fallback killed the card loop). Not playing
+      after 15 s: select it once more, then tell the parent'
     continue_on_error: true
     if:
     - condition: template
-      value_template: '{{ not (is_state(''select.nursery_hatch_sound'', ''Ocean'') and is_state(''binary_sensor.nursery_hatch_sd_sound_playing'', ''on'')) }}'
+      value_template: '{{ not (is_state(''select.nursery_hatch_sound'', ''Ocean'')
+        and is_state(''binary_sensor.nursery_hatch_sd_sound_playing'', ''on'')) }}'
     then:
     - delay: 00:00:10
     - if:
       - condition: template
-        value_template: '{{ not (is_state(''select.nursery_hatch_sound'', ''Ocean'') and is_state(''binary_sensor.nursery_hatch_sd_sound_playing'', ''on'')) }}'
+        value_template: '{{ not (is_state(''select.nursery_hatch_sound'', ''Ocean'')
+          and is_state(''binary_sensor.nursery_hatch_sd_sound_playing'', ''on''))
+          }}'
       then:
       - action: select.select_option
         continue_on_error: true
@@ -228,13 +285,20 @@
       - delay: 00:00:20
       - if:
         - condition: template
-          value_template: '{{ not (is_state(''select.nursery_hatch_sound'', ''Ocean'') and is_state(''binary_sensor.nursery_hatch_sd_sound_playing'', ''on'')) }}'
+          value_template: '{{ not (is_state(''select.nursery_hatch_sound'', ''Ocean'')
+            and is_state(''binary_sensor.nursery_hatch_sd_sound_playing'', ''on''))
+            }}'
         then:
         - action: notify.mobile_app_PHONE
           continue_on_error: true
           data:
             title: Nursery Hatch
-            message: 'Ocean did not start from the SD card (sound {{ states(''select.nursery_hatch_sound'') }}, SD playing {{ states(''binary_sensor.nursery_hatch_sd_sound_playing'') }}). Not streaming; check the Hatch.'
+            message: Ocean did not start from the SD card (sound {{ states('select.nursery_hatch_sound')
+              }}, SD playing {{ states('binary_sensor.nursery_hatch_sd_sound_playing')
+              }}). Not streaming; check the Hatch.
+            data:
+              url: /dashboard-wip/nursery
+              clickAction: /dashboard-wip/nursery
   - action: input_boolean.turn_off
     metadata: {}
     data: {}

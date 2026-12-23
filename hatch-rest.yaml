@@ -15,6 +15,8 @@
 substitutions:
   name: nursery-hatch
   friendly_name: Nursery Hatch
+  # The Spotify bridge on the Home Assistant host already shows up as "Nursery Hatch" in the Spotify app.
+  spotify_name: Nursery Hatch Direct
   ha_url: !secret ha_url
   components_source: components   # build from this checkout
   timezone: America/Los_Angeles   # yours, in IANA form (Europe/Berlin, ...)

@@ -6,6 +6,90 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+- **The device's own page** (`www/hatch-config.js`) replaces ESPHome's built-in one: the lamp as the light switch, in the
+  colour and brightness of the real one; sounds, scenes, volume; a schedule with a picture of the day; updates; Wi-Fi and
+  Spotify status. Every command goes by the entity's name, a failed one is reported, and the page does not redraw under
+  the user's fingers. `tests/webui` tests it against a stand-in and on a device.
+- **`Time Zone`** (text, a POSIX rule kept in flash), which the page can set from the phone, and **`Firmware Version`**.
+- **Spotify on the device itself (alpha):** the Hatch is a Spotify Connect speaker with no server and no Home
+  Assistant. An app on the same network sees it in its device list (the device's name; `spotify_name` sets
+  another), logs it in when it is picked (Premium account), and the Hatch fetches and decodes the music itself:
+  Vorbis 160 kbit/s, converted to the speaker's 48 kHz mono. Play, pause, skip, seek and volume work from the
+  app; the Hatch's `Volume` and the app's slider follow each other; whatever starts last has the speaker (Spotify
+  stops the sound loop, a sound pauses Spotify); a session handed over paused stays paused. `Now Playing` shows
+  `spotify|Title - Artist`; the new diagnostic sensor `Spotify Connect` shows `starting`, `ready`, `connected`,
+  `playing` or `off-after-crash`. The receiver announces its client id, which the Spotify apps of December 2026
+  need before Spotify lets a speaker fetch music. Tested on one unit with a desktop app, not yet by ear; see
+  [docs/spotify.md](docs/spotify.md). The receiver is [cspot](https://github.com/feelfreelinux/cspot) (a git
+  submodule: clone with `--recurse-submodules`), with fixes of ours in `components/cspot_lib/cspot_patched`.
+- **Story Light** (#62): while a story plays (any stream, such as a Spotify story: the Hatch can't tell a story
+  stream from a song; a card file under `Playtime/stories/`; or a stock-library track played with `Card Play`) and the light is on with no effect, the light swells gently with the voice: it rests below its
+  set level in the quiet and rises to it, never above, when someone speaks. Unlike `Audio Reactive` and `Beat` it
+  also runs at night (clock display off), because it only dims and moves slowly. It scales the LEDs only, so the
+  light's state in Home Assistant never changes; a light that is off stays off (switched off mid-story it fades out
+  from where it is), and a real effect wins. New entities: `Story Light` (switch, on by default) and `Story Light
+  Depth` (number, 40 %, at most 60 %).
+- **Everything on the stock card plays** (0.1.1-dev.1): the card also carries the audio of Hatch's other products,
+  about 117 hours that the firmware could not play (44.1 kHz WAV plays at half speed; the rest is MP3). The card
+  player now decodes MP3 and converts 44.1 kHz to 48 kHz on a decoder task on the second core, so the files play from
+  the card where they are, with no copy and no stream. `Sound` lists the 129 other sleep sounds after the twelve
+  Rest sounds (`scripts/stock_sounds.py` generates the list from the card listing); `Card Play` takes paths in the
+  stock folders; Home Assistant gets them as story collections, with toot and
+  resume. Plain WAVs (the Rest sounds, the `/Playtime` library) still play exactly as before. Card MP3s and 44.1 kHz
+  files now also play in real time with the light dimly lit (#55, fixed in 0.1.1-dev.5; see Changed).
+- `tests/host/run.sh`: the decoder built on a PC against the firmware's own MP3 and resampler sources, checked for
+  pitch, length, offsets, seamless loops and clicks.
+- **`Volume`** (0.1.1-dev.7): the speaker's volume as a number entity. The device's own web page shows no media
+  player, so without Home Assistant the volume could only be set with the buttons; now the page has a slider and the
+  REST API takes `POST /number/Volume/set?value=45`. It follows the speaker whoever changes the volume.
+- **A first-run page** (`static/index.html`, the browser installer): five steps from an open Hatch to a working one
+  with no Home Assistant, the install button in its place, the version it installs, and a plain statement when no
+  release is published yet. `scripts/preview-install-page.sh` serves it locally with a locally built image.
+
+### Changed
+- **Bluetooth is only up while there is no Wi-Fi.** It is used for Wi-Fi setup alone and held about 40 KB of the
+  ESP32's internal RAM. It now starts when no network is stored, or when the stored one has been out of reach for
+  three minutes, and stops two minutes after Wi-Fi is back. A config that uses Bluetooth for something else sets
+  `bluetooth_for_setup_only: "false"` and `esp32_ble: enable_on_boot: true`, as `hatch-rest-ble.yaml` does.
+- **The light's fine dimming steps come from the LED hardware** (#55, 0.1.1-dev.5): the light driver writes the
+  four fraction bits of each LED channel's duty register itself (1/16 of a step; the hardware lengthens that share
+  of 16 PWM periods by one step) instead of alternating whole steps from a 1 kHz timer on the first core. Nothing
+  runs between light changes any more, so the card decoder keeps its core: with the light dim a 94.12 s card MP3
+  plays in 94.3 s (before: 99.0 s, running dry at the end), and stream starts with the light dim stay in 0.1.0's
+  range. The brightness levels are the same as before. The configuration check now also requires the four light
+  outputs to be LEDC channels 0-3 in colour order, not inverted, with no `min_power` or `power_supply`, `max_power`
+  set and at most its limit, and a frequency that gives 12-bit duty (9766-19531 Hz; a configuration with
+  another frequency built before and is now refused). `unhatched.yaml` sets all of this.
+- `hatch_rest` refuses a configuration without a `hatch_led` light, with a clear message: updates take over that
+  light's LEDs (#54). Configuration check only; the firmware is unchanged.
+- **The stream reader runs on the first core** (#56, 0.1.1-dev.6), one priority step below the decoder. It was free
+  to run on the main loop's core and, while a stream filled its buffer, could hold the clock, buttons and light for
+  up to about half a second at a stream start.
+- Spotify bridge: optional `SPOTIFY_LOCK_USER` (the only account the bridge may run as; another account's sign-in is
+  undone) and `SPOTIFY_DISCOVERY=off` (no Spotify Connect discovery on the local network: only the stored account can
+  use the Hatch). Both off by default. The audio stream carries an `icy-name` header, which marks it as live.
+
+### Fixed
+- **Updates from GitHub:** the HTTP client's send buffer (512 bytes) was too small for the address GitHub redirects a
+  release download to, so the `Firmware` entity could not check or install. Now 2048; proven on a device.
+- Spotify: quick repeated skips, requests lost while the connection is rebuilt, a seek before the first track has opened,
+  and the next track's request competing with the start of the one just picked.
+- **A short network drop no longer ends a story** (#60, 0.1.1-dev.6): a stream from a file (with a length, such as a
+  story from Home Assistant's `/local`) that drops picks up at the same byte with an HTTP Range request, and a live
+  MP3 stream (the Spotify bridge, internet radio) is opened again. The device tries for a minute; meanwhile the audio
+  pauses and the speaker stays "playing", so Home Assistant doesn't take the drop for the end of the story. Streams
+  through Home Assistant's proxy end as before (opening one again would start it over).
+- Spotify bridge (#61): librespot exiting by itself froze the play position as "playing"; the idle heal could kill a
+  sign-in in progress (it now waits 30 s); the event hook did nothing when started without stderr; a malformed event
+  time could break `/status` or the thread that restarts librespot; a track title could fake a sign-in in the log
+  matching. With `runtime/spotify/test_spotify_bridge.py`.
+
+### Upgrading
+- From 0.1.0 or later: nothing to do.
+- From 0.1.0-rc.6 (testers): turn the light off before updating. With the light dimly lit, rc.6's update feedback
+  can crash the update; the Hatch then restarts on rc.6, unharmed (#54). Earlier builds had no update feedback.
+
 ## [0.1.0] - 2026-11-XX
 
 First public release. ESPHome 2026.7.4 (ESP-IDF) on a Hatch Rest 2nd gen (HBREST2). Everything below has been on
@@ -19,7 +103,7 @@ page and schedule for use without Home Assistant. Tested on one unit; the Rest+ 
 - **Streams ride out a slow link** (rc.4 to rc.6): Home Assistant sends streams as Opus (about a sixth of FLAC's
   data), the Hatch buffers about 6 s before a stream starts and pauses to refill instead of stuttering (logged), and
   the decoder runs on the second CPU core so the clock, buttons and light never wait for it.
-- **Update feedback** (rc.6): while an update installs, the light breathes blue and the clock shows a spinner beside
+- **Update feedback** (rc.6, reworked in rc.8): while an update installs, the light breathes blue and the clock shows a spinner beside
   the percentage; after the update reboot a short chime plays in the daytime.
 - **Install from the browser** (`unhatched.factory.yaml`): a release image with no Wi-Fi password, API key or OTA
   password inside. CI builds it and attaches it to each GitHub release; the install page at
@@ -106,6 +190,7 @@ page and schedule for use without Home Assistant. Tested on one unit; the Rest+ 
 - Playtime show voices: Chatterbox for the storyteller and the kid, Kokoro for phonics.
 
 ### Fixed
+- An update no longer crashes when the light is dimly lit (rc.8, #54): the update feedback's LEDC hardware fade raced the light's dither on the other core. The light driver now lets go of the LEDs while an update installs, and the breathing runs on its own timer.
 - Selecting `Sound = Off` within a few seconds of picking another sound no longer leaves the new sound looping; a
   switch no longer fails with `Parent bus is busy` and a one-second gap (#43).
 - A `Card Ack` for an item that another `Card Play` or `STOP` replaced is no longer lost to the API's 100 ms state batch (#42).
@@ -114,6 +199,17 @@ page and schedule for use without Home Assistant. Tested on one unit; the Rest+ 
 - Spotify bridge: dropping a stalled listener no longer blocks under the lock (the whole bridge froze ~25 s and ended
   a story); listeners may lag up to 60 s and catch up. The receiver advertises only the LAN address; the event hook
   runs from an executable copy; volume is linear at 100 % with librespot's softvol undone (was ~-24 dB).
+- Spotify bridge: when librespot's connection to Spotify closes while nothing plays, the bridge restarts librespot,
+  so the next play doesn't hit the dead session (librespot 0.8.0 only finds out when a request fails, and that request
+  stops playback: a story was skipped, another cut short; #57). `GET /status` adds `session_dead_s`, `session_up_s`,
+  `spirc_fault_s` and the play `position`, so a controller can retry a start or resume a story after such a fault.
+- Spotify event hook: a failed webhook printed its error into librespot's stdout, which is the audio pipe, and the
+  rest of the stream played as noise; the hook now writes nothing there (#58).
+- Playtime show: started while a loop sound (Water) was playing, it quit a few seconds in, taking the loop that was on
+  before for a sound someone chose; and its first item now starts within about 2 s (it waited 1.6 s for the light
+  effect, which now follows while the item plays). Release test P1.
+- Story lists: a podcast episode in a "Hatch…" Spotify playlist keeps its kind (`:episode`), so it is no longer
+  asked for as a track that doesn't exist (#59).
 - OOM abort after Card Sync (rc16), "Parent bus is busy" on card start (rc17), task watchdog from UART
   logging (rc18), card full at 8.2 GB (rc19).
 - A streamed item that stays PLAYING after a reader error now stops itself after 10 s (rc21, backstop; #38).
@@ -145,6 +241,12 @@ Open issues a user can meet.
 - No sound-level calibration at the pillow has been done; set the volume by ear and start low (#3).
 - Spotify: a toot during a Spotify story does nothing (#40); direct mode (the bridge without Home Assistant) has
   only been tested against a simulated device (#41).
+- Spotify: a story can still end early when librespot's connection dies while it plays; the bridge reports it
+  (`spirc_fault_s`, `position`), but the automation that resumes the story is in the maintainer's Home Assistant,
+  not in this release's export (#57).
+- A short network drop ends a stream: a story stops and the sound loop comes back (#60).
+- When a stream starts, the clock, buttons and light can pause for a fraction of a second (up to about half a
+  second in testing) while the Hatch fills its buffer; the sound is not affected (#56).
 - `Custom` display animations generated by `scripts/ai-display-art.py` with a local language model are hit and
   miss (#6).
 - The Bluetooth proxy variant (`hatch-rest-ble.yaml`) compiles but has not been soaked (#2).

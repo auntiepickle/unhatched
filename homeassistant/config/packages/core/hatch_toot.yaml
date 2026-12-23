@@ -73,7 +73,10 @@ hatch_toot:
             np: "{{ states('input_text.nursery_hatch_now_playing') }}"
             np_file: "{{ np.split('|')[0] if '|' in np else '' }}"
             np_start: "{{ (np.split('|')[1] | float(0)) if '|' in np else 0 }}"
-            item_ok: "{{ np_start > 0 and '..' not in np_file and np_file is match('^(stories|themes)/[a-z0-9_./-]+\\.flac$') }}"
+            # stories/card:<path> = the stock card's own audio (2026-12-09 stock-library deploy), resumed by its path on the card
+            item_ok: >-
+              {{ np_start > 0 and '..' not in np_file and (np_file is match('^(stories|themes)/[a-z0-9_./-]+\\.flac$')
+                 or np_file is match('^stories/card:[A-Za-z_]+/[\\w. -]+\\.(mp3|wav)$')) }}
             card_item: "{{ sd_on and item_ok }}"
             starting: >-
               {{ expand('script.hatch_play_song', 'script.hatch_play_songs', 'script.hatch_play_story', 'script.hatch_play_next_story')
@@ -98,7 +101,7 @@ hatch_toot:
                     entity_id: input_boolean.nursery_hatch_toot_hold
                 - variables:
                     pos: "{{ [0, now().timestamp() - np_start - 1] | max | round(1) }}"
-                    path: "{{ np_file[:-5] }}.wav"
+                    path: "{{ np_file[13:] if np_file.startswith('stories/card:') else np_file[:-5] ~ '.wav' }}"
                 - action: text.set_value
                   continue_on_error: true
                   target:

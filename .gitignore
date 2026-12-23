@@ -40,3 +40,7 @@ runtime/spotify/state/
 runtime/spotify/cache/
 runtime/spotify/docker-compose.yml
 builds/
+
+# Generated NVS restore image — contains device secrets, never commit
+*.gen.h
+scripts/ble_ota/nvs_image.gen.h

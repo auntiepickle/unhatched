@@ -11,6 +11,8 @@
 #include "esphome/components/audio/audio.h"
 #include "esphome/core/log.h"
 #include <cmath>
+#include "hatch_sd_producer.h"   // MP3 and 44.1 kHz WAV from the stock folders (decoder task + resampler)
+#include "stock_sounds.h"        // stock_sound_path(): file paths for the card's other loops
 
 
 // ---- Audio level tap (for the audio-reactive light effects and the Talk face) ------------------
@@ -127,6 +129,7 @@ inline bool mount() {
 
 struct Player {
   FILE *f = nullptr;
+  bool proc = false;                                 // this track runs through the producer (MP3 / 44.1 kHz WAV)
   long data_start = 0, data_len = 0, remaining = 0;
   uint8_t buf[4096];
   size_t have = 0, off = 0;
@@ -157,6 +160,7 @@ struct Player {
 
   void stop(esphome::speaker::Speaker *spk) {
     if (f) { fclose(f); f = nullptr; }
+    if (proc) { producer.halt(); proc = false; }
     if (playing) { spk->stop(); ESP_LOGI(TAG, "stopped"); }
     playing = false; have = off = 0; path.clear();
     fading_out = fade_done = draining = stop_sent = false; next_path.clear(); gain = 0.0f;
@@ -169,6 +173,7 @@ struct Player {
     if (!mount()) { error = "no-card"; return false; }
     f = fopen(path.c_str(), "rb");
     if (!f) { ESP_LOGE(TAG, "cannot open %s", path.c_str()); error = "not-found"; return false; }
+    if (ends_with_ci(path, ".mp3")) return start_mp3(spk, path, play_once);
     uint8_t h[12];
     if (fread(h, 1, 12, f) != 12 || memcmp(h, "RIFF", 4) != 0 || memcmp(h + 8, "WAVE", 4) != 0) { ESP_LOGE(TAG, "not a WAV: %s", path.c_str()); stop(spk); return false; }
     uint16_t fmt = 0, ch = 0, bits = 0; uint32_t rate = 0; bool got_fmt = false;
@@ -194,6 +199,14 @@ struct Player {
     if (data_len <= 0 || data_len > fsize - data_start) data_len = fsize - data_start;   // truncated or streamed WAV: clamp to the file
     data_len -= data_len % (ch * 2);                 // whole frames only
     if (data_len < ch * 2 || rate == 0) { ESP_LOGE(TAG, "empty or invalid WAV"); stop(spk); return false; }
+    if (rate % 11025 == 0) {                           // 44.1 kHz family: plays at half speed directly
+      long skip = offset_s > 0 ? (long) (offset_s * rate) * ch * 2 : 0;
+      if (!producer.begin(f, false, data_start, data_len, skip, rate, ch, !play_once)) {
+        error = producer.err ? producer.err : "no-memory"; stop(spk); return false;
+      }
+      f = nullptr; proc = true;
+      return started(spk, path, play_once, ch, data_len / (double) (rate * ch * 2), "WAV", rate);
+    }
     remaining = data_len; have = off = 0; loops = 0;
     if (offset_s > 0) {                                // resume part-way (toot / pause in Playtime)
       long skip = (long) (offset_s * rate) * ch * 2; if (skip >= data_len) skip = data_len - ch * 2;
@@ -205,6 +218,39 @@ struct Player {
     playing = true; this->path = path; rate_ = rate; ch_ = ch; gain = 0.0f; track_gain = once ? 0.5f : stock_gain(path, ch);
     error = nullptr;
     ESP_LOGI(TAG, "playing %s: %u Hz, %u ch, %ld bytes (%.1f s), %s", path.c_str(), (unsigned) rate, ch, data_len, data_len / (double) (rate * ch * 2), once ? "once" : "looping");
+    return true;
+  }
+
+  // MP3 (stock files): probe the first frame here so a bad file fails at once, then hand the file to the producer.
+  // An offset seeks by the first frame's bitrate (exact for the stock files, which are constant-bitrate).
+  bool start_mp3(esphome::speaker::Speaker *spk, const std::string &path, bool play_once) {
+#if defined(HATCH_SD_MP3) && defined(HATCH_SD_RESAMPLE)
+    Mp3Info mi;
+    if (!mp3_probe(f, mi)) { ESP_LOGE(TAG, "no MP3 frames in %s", path.c_str()); error = "bad-mp3"; stop(spk); return false; }
+    fseek(f, 0, SEEK_END); long len = ftell(f) - mi.audio_start;
+    long skip = start_offset > 0 ? (long) (start_offset * mi.kbps * 125.0f) : 0;
+    if (skip > len) skip = len;
+    if (!producer.begin(f, true, mi.audio_start, len, skip, mi.rate, mi.ch, !play_once)) {
+      error = producer.err ? producer.err : "no-memory"; stop(spk); return false;
+    }
+    f = nullptr; proc = true;
+    return started(spk, path, play_once, mi.ch, mi.kbps ? len / (mi.kbps * 125.0) : 0, "MP3", mi.rate);
+#else
+    ESP_LOGE(TAG, "MP3 playback not built in: %s", path.c_str()); error = "unsupported"; stop(spk); return false;
+#endif
+  }
+  // Common start for producer tracks: 48 kHz mono out, same fades and gains as a plain WAV.
+  bool started(esphome::speaker::Speaker *spk, const std::string &p, bool play_once, uint16_t src_ch, double secs,
+               const char *kind, uint32_t src_rate) {
+    remaining = 0; have = off = 0; loops = 0;
+    spk->set_audio_stream_info(esphome::audio::AudioStreamInfo(16, 1, OUT_RATE));
+    hatch_level::reset();
+    once = play_once; fade_s = once ? 0.03f : FADE_S;
+    playing = true; this->path = p; rate_ = OUT_RATE; ch_ = 1; gain = 0.0f;
+    track_gain = once ? 0.5f : stock_gain(p, src_ch);
+    error = nullptr;
+    ESP_LOGI(TAG, "playing %s: %s %u Hz, %u ch -> 48 kHz mono (%.1f s), %s", p.c_str(), kind, (unsigned) src_rate, src_ch, secs,
+             once ? "once" : "looping");
     return true;
   }
 
@@ -224,6 +270,24 @@ struct Player {
   // Play a file once from the start (or offset), replacing whatever the card is playing without a fade.
   bool play_once(esphome::speaker::Speaker *spk, const std::string &p, float offset_s = 0.0f) { return start(spk, p, true, offset_s); }
 
+  // Gain ramp (per sample, so there are no steps): towards 1 normally, towards 0 while fading out.
+  void apply_gain(size_t bytes) {
+    int16_t *s = (int16_t *) buf; size_t n = bytes / 2;
+    if (gain < 1.0f || fading_out) {
+      const float step = 1.0f / (fade_s * (float) rate_ * (float) ch_);
+      for (size_t k = 0; k < n; k++) {
+        gain += fading_out ? -step : step;
+        if (gain > 1.0f) gain = 1.0f;
+        if (gain < 0.0f) gain = 0.0f;
+        s[k] = (int16_t) ((float) s[k] * gain * track_gain);
+      }
+      if (fading_out && gain <= 0.0f) fade_done = true;
+    } else {
+      const int32_t q = (int32_t) (track_gain * 32768.0f);       // steady state: fixed-point, no float per sample
+      for (size_t k = 0; k < n; k++) s[k] = (int16_t) (((int32_t) s[k] * q) >> 15);
+    }
+  }
+
   // Called from the main loop every few ms: top up the speaker's buffer, rewind at the end (seamless loop).
   void pump(esphome::speaker::Speaker *spk) {
     if (!playing) return;
@@ -236,38 +300,38 @@ struct Player {
       }
       std::string nxt = next_path;
       if (f) { fclose(f); f = nullptr; }
+      if (proc) { producer.halt(); proc = false; }
       playing = false; draining = fading_out = fade_done = stop_sent = false; next_path.clear(); path.clear(); have = off = 0;
       ESP_LOGI(TAG, "faded out");
       if (!nxt.empty()) start(spk, nxt);
       return;
     }
-    if (!f) return;
+    if (!f && !proc) return;
     for (int i = 0; i < 6; i++) {
       if (off >= have && fade_done) { spk->finish(); draining = true; stop_sent = false; drain_since = esphome::millis(); return; }
-      if (off >= have) {
+      if (off >= have && proc) {                     // producer track: take what the task has decoded
+        // State first: END/FAIL are stored after the task's last write, so an empty read after seeing them really
+        // means the track is over (read first, and a last block written in between looked like a failure).
+        int st = producer.state.load();
+        have = producer.ring.read(buf, sizeof(buf)); off = 0;
+        if (have == 0) {
+          if (st == Producer::END && once) { fade_done = true; finished = true; continue; }
+          if (st == Producer::FAIL || st == Producer::END) {
+            error = producer.err ? producer.err : "read";
+            ESP_LOGE(TAG, "card decode failed (%s), stopping", error);
+            stop(spk); read_error = true; return;
+          }
+          return;                                    // nothing decoded yet: come back next tick
+        }
+        apply_gain(have);
+      } else if (off >= have) {
         if (remaining <= 0 && once) { fade_done = true; finished = true; continue; }   // end of a play-once file: drain and stop
         if (remaining <= 0) { fseek(f, data_start, SEEK_SET); remaining = data_len; loops++; }
         size_t want = remaining < (long) sizeof(buf) ? (size_t) remaining : sizeof(buf);
         have = fread(buf, 1, want, f); off = 0;
-        if (have == 0) { ESP_LOGE(TAG, "read error, stopping"); stop(spk); read_error = true; return; }
+        if (have == 0) { ESP_LOGE(TAG, "read error, stopping"); stop(spk); read_error = true; error = "read"; return; }
         remaining -= (long) have;
-        // Gain ramp (per sample, so there are no steps): towards 1 normally, towards 0 while fading out.
-        {
-          int16_t *s = (int16_t *) buf; size_t n = have / 2;
-          if (gain < 1.0f || fading_out) {
-            const float step = 1.0f / (fade_s * (float) rate_ * (float) ch_);
-            for (size_t k = 0; k < n; k++) {
-              gain += fading_out ? -step : step;
-              if (gain > 1.0f) gain = 1.0f;
-              if (gain < 0.0f) gain = 0.0f;
-              s[k] = (int16_t) ((float) s[k] * gain * track_gain);
-            }
-            if (fading_out && gain <= 0.0f) fade_done = true;
-          } else {
-            const int32_t q = (int32_t) (track_gain * 32768.0f);       // steady state: fixed-point, no float per sample
-            for (size_t k = 0; k < n; k++) s[k] = (int16_t) (((int32_t) s[k] * q) >> 15);
-          }
-        }
+        apply_gain(have);
       }
       size_t w = spk->play(buf + off, have - off);
       if (w > 0) hatch_level::push(buf + off, w, ch_);

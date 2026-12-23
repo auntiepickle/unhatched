@@ -35,9 +35,9 @@ room_theme:
       timeout: 5
 
     # 2026-10-04 the parent (via the laptop): the nebula should MOVE with the song. rtp.bat (palette drift; renamed from rt.bat because OBK caches scripts by file name) lives on the
-    # device (~/scripts/galaxy_themes/room/rtp.bat, kept by galaxy_theme.py since it is not p_*): smoothstep
+    # device (~/projects/tuya-flash-kit/themes/room/rtp.bat, kept by galaxy_theme.py since it is not p_*): smoothstep
     # C0 -> C1 -> C2 -> C3 -> C0 forever; ch30-41 colours (0.1 % units), ch42 1000/N, ch43 N, ch44 step ms, ch45 counter.
-    # ch30-49 belong to Room Theme.
+    # ch30-49 belong to Room Theme. ch60 = 1 marks "a theme runs since boot" for the galaxy theme tool's resume (2026-11-05).
     playtime_status_quick:
       url: http://127.0.0.1:8098/status
       method: GET
@@ -45,7 +45,7 @@ room_theme:
     nursery_galaxy_pulse:
       url: >-
         {% set ns = namespace(cmd='backlog stopAllScripts') %}{% for v in c %}{% set ns.cmd = ns.cmd ~ '; setChannel ' ~ (30 + loop.index0) ~ ' ' ~ v %}{% endfor -%}
-        http://192.0.2.135/cm?cmnd={{ (ns.cmd ~ '; setChannel 42 ' ~ inv ~ '; setChannel 43 ' ~ n ~ '; setChannel 44 ' ~ ms ~ '; startScript rtp.bat') | urlencode }}
+        http://192.0.2.135/cm?cmnd={{ (ns.cmd ~ '; setChannel 42 ' ~ inv ~ '; setChannel 43 ' ~ n ~ '; setChannel 44 ' ~ ms ~ '; startScript rtp.bat; setChannel 60 1') | urlencode }}
       method: GET
       timeout: 5
 

@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>harness</title>
+</head>
+<body>
+<script src="options.js"></script>
+<script>
+// Review harness: emulates what ESPHome 2026.7.4's web_server sends and accepts (read from the build tree),
+// then drives the page with scripted taps. Parameters come in the URL hash:
+//   s=fresh|empty|demoish     scenario (initial entity state)
+//   api=name|oid|fail|hang    name = real 2026.7.4 (URL segment must equal the entity NAME), oid = also accept object ids
+//   light=off|rgb|white       light state
+//   upd=unknown|none|avail    update entity state
+//   mod=1                     load the script as type=module (as ESPHome's index does)
+//   steps=a|b|c               tab:Sounds, text:<exact text>, has:<substring>, sel:<css>, wait:<ms>, sse:drop|all|<id>, type:<css>=<text>, scroll:<y>, ls:<key>=<json>
+//   log=1                     replace the page with the collected log at the end (use with --dump-dom)
+const P = new URLSearchParams(decodeURIComponent(location.hash.slice(1)));
+const scenario = P.get('s') || 'fresh';
+const apiMode = P.get('api') || 'name';
+const LOG = [];
+function log(...a) { LOG.push(a.map(x => typeof x === 'string' ? x : JSON.stringify(x)).join(' ')); }
+window.addEventListener('error', e => log('JS ERROR:', e.message, '@', (e.filename || '').split('/').pop() + ':' + e.lineno));
+window.addEventListener('unhandledrejection', e => log('UNHANDLED REJECTION:', String(e.reason && e.reason.message || e.reason)));
+
+try { localStorage.clear(); } catch (e) { log('localStorage unavailable', String(e)); }
+(P.getAll('ls') || []).forEach(kv => { const i = kv.indexOf('='); localStorage.setItem(kv.slice(0, i), kv.slice(i + 1)); });
+
+// ---- entity table (unhatched.yaml, release image) ----
+const E = [];
+function oid(name) { return name.toLowerCase().replace(/[^a-z0-9]+/g, '_'); }
+function ent(domain, name, st, all) { const e = { domain, name, oid: oid(name), st: st || {}, all: all || {} }; E.push(e); return e; }
+const sw = (name, on) => ent('switch', name, { value: on, state: on ? 'ON' : 'OFF' });
+const lightMode = P.get('light') || 'off';
+const LIGHT = ent('light', 'Light',
+  lightMode === 'white' ? { value: 'ON', effect: 'None', effect_index: 0, effect_count: 2, color_mode: 'white', state: 'ON', brightness: 77, color: { w: 255 }, white_value: 255 }
+  : lightMode === 'rgb' ? { value: 'ON', effect: 'None', effect_index: 0, effect_count: 2, color_mode: 'rgb', state: 'ON', brightness: 38, color: { r: 255, g: 77, b: 140 } }
+  : { value: 'OFF', effect: 'None', effect_index: 0, effect_count: 2, color_mode: 'rgb', state: 'OFF', brightness: 255, color: { r: 255, g: 255, b: 255 } },
+  { effects: ['None', 'Audio Reactive', 'Beat'] });
+sw('Schedule', false); sw('Clock Display', true); sw('Story Light', true); sw('LED Power Enable', true); sw('Amp Enable', false);
+['Restart', 'Card Sync', 'Card Sync Stop', 'Play Spotify'].forEach(n => ent('button', n));
+['Volume Up Button', 'Brightness Up Button', 'Nightlight Button', 'Volume Down Button', 'Brightness Down Button', 'SD Sound Playing', 'Connect Button', 'Touch Ring']
+  .forEach(n => ent('binary_sensor', n, { value: false, state: 'OFF' }));
+ent('event', 'Gesture', {});
+ent('time', 'Bedtime', { value: '19:30:00', state: '19:30:00' });
+ent('time', 'Wake Time', { value: '06:30:00', state: '06:30:00' });
+const ts = (n, v) => ent('text_sensor', n, { value: v, state: v });
+ts('Card Sync Status', ''); ts('Card Ack', ''); const NOWP = ts('Now Playing', 'idle'); ts('Reset Reason', 'Power On Reset'); ts('Firmware Version', '0.1.1-alpha.4');
+const SPOT = ts('Spotify Connect', 'ready');
+const se = (n, v, u) => ent('sensor', n, { value: v, state: v + ' ' + u }, { uom: u });
+se('Heap Free', 61234, 'B'); se('Heap Max Block', 31744, 'B'); se('Loop Time', 9, 'ms'); se('PSRAM Free', 3412345, 'B');
+se('WiFi Signal', -71, 'dBm'); se('Uptime', 95, 's');
+const tx = (n, v) => ent('text', n, { value: v, state: v }, { min_length: 0, max_length: 120, pattern: '', mode: 0 });
+tx('Display Text', 'HELLO BABY'); tx('Card Play', ''); tx('Time Zone', ''); tx('Echo', ''); tx('Display Message', '');
+tx('Display Art', '7E000000/400;5C000000/90;00630000/120;007E0000/400;00005C00/90;00006300/120;0000007E/400'); tx('Spotify URL', '');
+const nu = (n, v, u) => ent('number', n, { value: String(v), state: v + (u ? ' ' + u : '') }, { min_value: '0', max_value: '100', step: '1', mode: 2 });
+const VOL = nu('Volume', 40, '%'); nu('Reactive Smoothing', 80); nu('Reactive Depth', 35); nu('Story Light Depth', 40); nu('Ticker Speed', 350, 'ms');
+nu('Beat Sensitivity', 50); nu('Beat Decay', 150, 'ms');
+const sel = (n, v, opt) => ent('select', n, { value: v, state: v }, { option: opt });
+sel('Face', 'Talk', ['Talk', 'Surprised', 'Happy', 'Wink']);
+sel('Display', 'Clock', ['Clock', 'Bunny', 'Ticker', 'Text', 'Talk', 'Custom', 'Zzz', 'Twinkle', 'Moon', 'Sunrise', 'Rain', 'Waves', 'Fish', 'Heartbeat', 'Snake', 'Peekaboo', 'Pac-Man', 'Fireworks', 'Dance', 'Equalizer']);
+sel('Bedtime Sound', 'Water', window.BED_OPTS);
+const SOUND = sel('Sound', 'Off', window.SOUND_OPTS);
+const upd = P.get('upd') || 'unknown';
+const FW = ent('update', 'Firmware',
+  upd === 'avail' ? { value: '0.1.1-alpha.5', state: 'UPDATE AVAILABLE' } : upd === 'none' ? { value: '0.1.1-alpha.4', state: 'NO UPDATE' } : { value: '', state: 'UNKNOWN' },
+  upd === 'unknown' ? { current_version: '', title: '', summary: '', release_url: '' }
+    : { current_version: '0.1.1-alpha.4', title: 'Unhatched', summary: 'Spotify on the device itself.', release_url: 'https://example.invalid/release' });
+
+function payload(e, all) {
+  const base = { id: e.domain + '-' + e.oid, name_id: e.domain + '/' + e.name };
+  if (all) Object.assign(base, { domain: e.domain, name: e.name, icon: '', entity_category: 0 });
+  Object.assign(base, e.st);
+  if (all) Object.assign(base, e.all);
+  return base;
+}
+
+// ---- EventSource mock ----
+let sseCb = null, sseErr = null, sseOpen = 0, sseBytes = 0;
+class MockES {
+  constructor(url) { sseOpen++; log('EventSource open #' + sseOpen, url); this.readyState = 1; if (scenario !== 'empty') setTimeout(dumpAll, 150); }
+  addEventListener(t, cb) { if (t === 'state') sseCb = cb; if (t === 'ping') setTimeout(() => cb({ data: JSON.stringify({ title: 'Hatch Rest', comment: '', ota: true, log: true, lang: 'en' }) }), 100); }
+  set onerror(fn) { sseErr = fn; }
+  close() { log('EventSource close'); }
+}
+window.EventSource = MockES;
+function send(obj) { const s = JSON.stringify(obj); sseBytes += s.length + 20; if (sseCb) sseCb({ data: s }); }
+function dumpAll() { const before = sseBytes; E.forEach(e => send(payload(e, true))); log('SSE full dump:', E.length, 'entities,', sseBytes - before, 'bytes'); }
+function emit(e) { send(payload(e, false)); }
+
+// ---- fetch mock ----
+let reqs = 0;
+window.fetch = function (url, opts) {
+  reqs++;
+  const u = new URL(String(url), 'http://device.invalid/');
+  const method = (opts && opts.method) || 'GET';
+  const path = u.pathname.replace(/^\/+/, '/');
+  const respond = (status, body) => { log(method, path + u.search, '->', status); return Promise.resolve(new Response(body || '', { status })); };
+  if (apiMode === 'fail') { log(method, path + u.search, '-> network error'); return Promise.reject(new TypeError('Failed to fetch')); }
+  if (apiMode === 'hang') { log(method, path + u.search, '-> (no answer)'); return new Promise(() => {}); }
+  if (path === '/card-list') return respond(200, JSON.stringify([{ name: 'Downloaded', type: 'dir', size: 0 }, { name: 'Rest_Sounds', type: 'dir', size: 0 }, { name: 'RestMini_Sounds', type: 'dir', size: 0 }, { name: 'Restore_Sounds', type: 'dir', size: 0 }, { name: 'Sleep_Sounds', type: 'dir', size: 0 }, { name: 'System Volume Information', type: 'dir', size: 0 }]));
+  if (path === '/sound-path') { const n = u.searchParams.get('name'); return window.SOUND_OPTS.indexOf(n) > 12 ? respond(200, JSON.stringify({ path: 'Sleep_Sounds/x.wav' })) : respond(404, '{"error":"not found"}'); }
+  if (path === '/card-file') return respond(404, 'not found');
+  if (path === '/spotify_info') return respond(200, JSON.stringify({ status: 101, remoteName: 'Hatch in the app' }));
+  if (path === '/wifiscan' || path === '/wifisave') return respond(404, '');
+  const seg = path.split('/').filter(Boolean).map(decodeURIComponent);
+  if (method !== 'POST' || seg.length !== 3) return respond(404);
+  const [domain, id, action] = seg;
+  const e = E.find(x => x.domain === domain && (x.name === id || (apiMode === 'oid' && x.oid === id)));
+  if (!e) return respond(404);
+  const q = u.searchParams;
+  if (domain === 'select' && action === 'set') { e.st.value = e.st.state = q.get('option'); if (e === SOUND) { NOWP.st.value = NOWP.st.state = e.st.value === 'Off' ? 'idle' : 'loop|' + e.st.value; setTimeout(() => emit(NOWP), 250); } }
+  else if (domain === 'number' && action === 'set') { e.st.value = q.get('value'); e.st.state = q.get('value'); }
+  else if (domain === 'switch') { const on = action === 'turn_on'; e.st.value = on; e.st.state = on ? 'ON' : 'OFF'; }
+  else if (domain === 'time' && action === 'set') { e.st.value = e.st.state = q.get('value'); }
+  else if (domain === 'text' && action === 'set') { e.st.value = e.st.state = q.get('value'); }
+  else if (domain === 'light') {
+    const on = action === 'turn_on'; e.st.state = e.st.value = on ? 'ON' : 'OFF';
+    if (q.get('brightness')) e.st.brightness = Math.min(255, Number(q.get('brightness')));
+    if (q.get('r')) { e.st.color_mode = 'rgb'; e.st.color = { r: +q.get('r'), g: +q.get('g'), b: +q.get('b') }; delete e.st.white_value; }
+    if (q.get('white_value')) { e.st.color_mode = 'white'; e.st.color = { w: 255 }; e.st.white_value = 255; }
+    if (q.get('effect')) e.st.effect = q.get('effect');
+  } else if (domain === 'update' && action === 'install') { e.st.state = 'INSTALLING'; }
+  setTimeout(() => emit(e), 120);
+  return respond(200);
+};
+
+// ---- steps ----
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function clickEl(el, what) { if (!el) { log('STEP FAILED: nothing to click for', what); return; } el.dispatchEvent(new MouseEvent('click', { bubbles: true })); }
+function byText(t, exact) {
+  const all = [...document.querySelectorAll('#hatch-setup button, #hatch-setup [style*="cursor: pointer"]')];
+  return all.find(el => exact ? el.textContent.trim() === t : el.textContent.includes(t));
+}
+async function run() {
+  await sleep(1200);
+  for (const st of (P.get('steps') || '').split('|').filter(Boolean)) {
+    const i = st.indexOf(':'); const k = st.slice(0, i), v = st.slice(i + 1);
+    try {
+      if (k === 'tab') clickEl([...document.querySelectorAll('#hatch-setup button')].filter(b => b.textContent.trim() === v).pop(), st);
+      else if (k === 'text') clickEl(byText(v, true), st);
+      else if (k === 'has') clickEl(byText(v, false), st);
+      else if (k === 'sel') clickEl(document.querySelector(v), st);
+      else if (k === 'wait') await sleep(Number(v));
+      else if (k === 'scroll') window.scrollTo(0, Number(v));
+      else if (k === 'sse') { if (v === 'drop') { log('SSE dropped'); if (sseErr) sseErr(new Event('error')); } else if (v === 'all') dumpAll(); else emit(E.find(e => e.domain + '-' + e.oid === v)); }
+      else if (k === 'type') { const j = v.lastIndexOf('='); const el = document.querySelector(v.slice(0, j)); if (!el) log('STEP FAILED: no input', st); else { el.focus(); el.value = v.slice(j + 1); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); } }
+      else if (k === 'focusinfo') { const a = document.activeElement; log('FOCUS:', a ? a.tagName + (a.placeholder ? '[' + a.placeholder + ']' : '') + ' value=' + JSON.stringify(a.value) : 'none'); }
+      else if (k === 'count') log('COUNT', v, document.querySelectorAll(v).length);
+      else if (k === 'textof') log('TEXT', v, JSON.stringify((document.querySelector(v) || {}).innerText || null));
+    } catch (e) { log('STEP ERROR', st, String(e)); }
+    await sleep(350);
+  }
+  log('total requests', reqs, '| SSE opens', sseOpen, '| SSE bytes', sseBytes);
+  if (P.get('log')) {
+    const txt = document.querySelector('#hatch-setup') ? document.querySelector('#hatch-setup').innerText : '(no #hatch-setup)';
+    document.body.innerHTML = '';
+    const pre = document.createElement('pre'); pre.id = 'harness-log'; pre.textContent = LOG.join('\n') + '\n---- PAGE TEXT ----\n' + txt; document.body.appendChild(pre);
+  }
+}
+
+const s = document.createElement('script');
+if (P.get('mod')) s.type = 'module';
+s.src = '../../www/hatch-config.js';
+s.onerror = () => log('script failed to load');
+document.body.appendChild(s);
+run();
+</script>
+</body>
+</html>
