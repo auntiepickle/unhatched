@@ -302,7 +302,7 @@ final class AppModel {
 
     /// The open iPhone Duo has room for both: the lamp on one half, all tools on the other. "Full screen" still puts them away.
     func unfolded(_ isOpen: Bool) {
-        isUnfolded = isOpen
+        if isUnfolded != isOpen { isUnfolded = isOpen }
         if isOpen, panel == nil { panel = lastPanel }
     }
 

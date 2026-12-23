@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # test-on.sh "iPhone Duo" iphone-duo: runs the built tests on one simulator, and puts its pictures into pictures/<slug>.
+# ONLY=testLampAndLight takes one test alone.
 # For .github/workflows/ios.yml, after build-for-testing with -derivedDataPath build, and with the stand-in Hatch on port 8080.
 set -euo pipefail
 device=$1 slug=$2
@@ -25,8 +26,12 @@ trap 'xcrun simctl shutdown "$udid" || true' EXIT
 passed=0
 xcodebuild test-without-building -project ios/Unhatched.xcodeproj -scheme Unhatched \
   -destination "platform=iOS Simulator,id=$udid" -derivedDataPath build \
-  -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 240 \
+  ${ONLY:+"-only-testing:UnhatchedUITests/UnhatchedUITests/$ONLY"} -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 240 \
   -resultBundlePath "$result" | xcbeautify --renderer github-actions || passed=$?
+
+# What the app has written down about its layout.
+xcrun simctl spawn "$udid" log show --last 90m --style compact --predicate 'subsystem == "io.github.auntiepickle.unhatched"' \
+  > "$pictures/app-log.txt" || true
 
 # simctl cannot fold the iPhone Duo, but it takes pictures of each of its screens (1 = outside, 3 = inside).
 if [[ "$slug" == iphone-duo ]]; then

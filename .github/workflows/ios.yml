@@ -22,6 +22,8 @@ defaults:
 env:
   DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
   NSUnbufferedIO: "YES"
+  # "(quick)" in the commit's message: only one test, on the iPhone Duo.
+  ONLY: ${{ contains(github.event.head_commit.message, '(quick)') && 'testStartsWhileItPlays' || '' }}
 
 jobs:
   app:
@@ -76,13 +78,13 @@ jobs:
           if-no-files-found: warn
 
       - name: Build for a real iPhone
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && env.ONLY == '' }}
         run: |
           xcodebuild archive -project ios/Unhatched.xcodeproj -scheme Unhatched -destination 'generic/platform=iOS' \
             -archivePath build/Unhatched.xcarchive CODE_SIGNING_ALLOWED=NO | xcbeautify --renderer github-actions
 
       - name: Pack
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && env.ONLY == '' }}
         run: |
           mkdir Payload
           cp -R build/Unhatched.xcarchive/Products/Applications/Unhatched.app Payload/
@@ -91,7 +93,7 @@ jobs:
           unzip -l Unhatched-unsigned.ipa
 
       - name: Upload the app file
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && env.ONLY == '' }}
         uses: actions/upload-artifact@v7
         with:
           name: Unhatched-unsigned
@@ -100,11 +102,11 @@ jobs:
           compression-level: 0
 
       - name: Test on iPhone 17e
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && env.ONLY == '' }}
         run: ios/ci/test-on.sh "iPhone 17e" iphone-17e
 
       - name: Upload the pictures of iPhone 17e
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && env.ONLY == '' }}
         uses: actions/upload-artifact@v7
         with:
           name: pictures-iphone-17e
@@ -112,11 +114,11 @@ jobs:
           if-no-files-found: warn
 
       - name: Test on iPhone 18 Pro Max
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && env.ONLY == '' }}
         run: ios/ci/test-on.sh "iPhone 18 Pro Max" iphone-18-pro-max
 
       - name: Upload the pictures of iPhone 18 Pro Max
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && env.ONLY == '' }}
         uses: actions/upload-artifact@v7
         with:
           name: pictures-iphone-18-pro-max

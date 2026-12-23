@@ -7,6 +7,7 @@ struct MusicScreen: View {
     @Environment(AppModel.self) private var model
     /// What the Hatch is called in the Spotify app. That is not always its own name.
     @State private var receiver = ""
+    @State private var isSigningOut = false
 
     private var status: String { device.state.value(ID.receiver) }
     private var reply: ShelfReply? { model.shelf?.reply }
@@ -33,6 +34,16 @@ struct MusicScreen: View {
         return Section {
             Text(words.name).foregroundStyle(Color.bright)
             if let login = reply?.login { FactRow(name: "Online playlists", value: login ? "Signed in" : "Not signed in") }
+            if reply?.login == true {
+                Button("Sign the Hatch out") { isSigningOut = true }
+                    .accessibilityIdentifier("sign-out")
+                    .confirmationDialog("Sign the Hatch out of Spotify?", isPresented: $isSigningOut, titleVisibility: .visible) {
+                        Button("Sign out") { Task { await model.shelf?.signOut() } }
+                        Button("Stay signed in", role: .cancel) {}
+                    } message: {
+                        Text("Online playlists stop working until you sign it in again. That only works on the Hatch's own Wi-Fi, not over a VPN.")
+                    }
+            }
         } header: {
             Text("Spotify").textCase(nil)
         } footer: {
@@ -44,12 +55,12 @@ struct MusicScreen: View {
 
     private var signingIn: some View {
         Section {
-            Points(["Turn the volume down.", "On this Wi-Fi, open the Spotify app and play anything.", "Tap the speaker icon and pick \"\(hatch)\"."],
+            Points(["Turn the volume down.", "On the Hatch's own Wi-Fi, open the Spotify app and play anything.", "Tap the speaker icon and pick \"\(hatch)\"."],
                    isNumbered: true)
         } header: {
             Text("Sign the Hatch in").textCase(nil)
         } footer: {
-            Text("Once is enough. You need Spotify Premium.")
+            Text("Once is enough. You need Spotify Premium. It doesn't work over a VPN: the Spotify app can't find the Hatch there.")
         }
         .asRows()
     }

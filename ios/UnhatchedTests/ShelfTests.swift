@@ -345,6 +345,17 @@ final class ShelfTests: XCTestCase {
         XCTAssertEqual(shelf.line, "Until you stop it", "Something else plays now")
     }
 
+    /// The Hatch still says "signed in" in its first answer.
+    func testSigningOut() async {
+        await open(Answer.new())
+        XCTAssertEqual(shelf.reply?.login, true)
+        way.set("do=forget", Answer.new())
+        way.set("GET /playlists", Answer.new().replacingOccurrences(of: #""login":true"#, with: #""login":false"#))
+        await shelf.signOut()
+        XCTAssertEqual(way.posts, ["do=forget"])
+        XCTAssertEqual(shelf.reply?.login, false)
+    }
+
     func testAListThatHasChanged() async {
         await open(Answer.new())
         await shelf.showRows(of: piano)

@@ -1,4 +1,5 @@
 import SwiftUI
+import os
 
 /// Where the lamp stands, and where the page beside it or below it, for any window and any place of iOS's bars. Arithmetic
 /// only. Everything is measured from the corner of the whole window, because the lamp lies above the pages.
@@ -134,15 +135,70 @@ extension Pose.Room {
     }
 }
 
+extension Pose.Room {
+    /// Before iOS has said how large a page is, there can be numbers in it that are none.
+    var isKnown: Bool { numbers.allSatisfy { $0.isFinite } && window.width > 0 && window.height > 0 }
+
+    /// The same to the eye. Less than half a point is iOS's rounding.
+    func isClose(to other: Pose.Room) -> Bool {
+        let mine = numbers, others = other.numbers
+        return mine.count == others.count && zip(mine, others).allSatisfy { abs($0 - $1) < 0.5 }
+    }
+
+    private var numbers: [CGFloat] {
+        [window.width, window.height] + ([free] + folds).flatMap { [$0.minX, $0.minY, $0.width, $0.height] }
+    }
+}
+
+/// What a page has told of its room. The page draws itself anew for each new room, and iOS then measures it again, so this has
+/// to come to an end: the same room is told once, and one that jumps to and fro only until it is clear that it does.
+@MainActor
+final class RoomMemory {
+    private static let log = Logger(subsystem: "io.github.auntiepickle.unhatched", category: "room")
+    private var last: Pose.Room?
+    private var recent: [(room: Pose.Room, at: TimeInterval)] = []
+
+    /// The room to go by now, or nil when nothing has changed.
+    func take(_ new: Pose.Room, at now: TimeInterval = ProcessInfo.processInfo.systemUptime) -> Pose.Room? {
+        guard new.isKnown else { return nil }
+        if let last, last.isClose(to: new) { return nil }
+        recent.removeAll { now - $0.at > 1 }
+        if recent.filter({ $0.room.isClose(to: new) }).count >= 2 {
+            // The smaller one fits in both cases.
+            guard let last, new.free.width * new.free.height < last.free.width * last.free.height else { return nil }
+            Self.log.notice("jumps to and fro, stays with \(String(describing: new), privacy: .public)")
+        } else {
+            recent.append((new, now))
+            #if DEBUG
+            Self.log.notice("\(String(describing: new), privacy: .public)")
+            #endif
+        }
+        last = new
+        return new
+    }
+}
+
+private struct RoomReader: ViewModifier {
+    let action: (Pose.Room) -> Void
+    @State private var memory = RoomMemory()
+
+    func body(content: Content) -> some View {
+        // As large as iOS lets the page be, whatever stands in it: what the page does with its room must not change the room.
+        content
+            .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)
+            .background {
+                Color.clear
+                    .onGeometryChange(for: Pose.Room.self, of: { Pose.Room($0) }) { new in
+                        if let room = memory.take(new) { action(room) }
+                    }
+                    .ignoresSafeArea(.keyboard)
+            }
+    }
+}
+
 extension View {
     /// Tells what iOS's bars leave for this page, whatever the keyboard covers of it for a while.
-    func onRoomChange(_ action: @escaping (Pose.Room) -> Void) -> some View {
-        background {
-            Color.clear
-                .onGeometryChange(for: Pose.Room.self, of: { Pose.Room($0) }) { new in action(new) }
-                .ignoresSafeArea(.keyboard)
-        }
-    }
+    func onRoomChange(_ action: @escaping (Pose.Room) -> Void) -> some View { modifier(RoomReader(action: action)) }
 
     /// Tells how high this is.
     func onHeightChange(_ action: @escaping (CGFloat) -> Void) -> some View {

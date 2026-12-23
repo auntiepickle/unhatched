@@ -578,6 +578,16 @@ final class Shelf {
         if !take(outcome) { complain(problem(outcome)) }
     }
 
+    /// The Hatch forgets the login that it keeps for online playlists. Its receiver does that a moment after it has answered.
+    func signOut() async {
+        let outcome = await ask("POST", "/playlists", form: [("do", "forget")])
+        guard take(outcome) else { return complain(problem(outcome)) }
+        for _ in 0..<8 where reply?.login == true {
+            try? await Task.sleep(for: pause)
+            await read()
+        }
+    }
+
     /// nil: the bedtime sound plays at bedtime. It plays as long as the last one was set to.
     func setBedtime(_ id: String?) {
         let list = BedtimeList(id: id ?? "", minutes: reply?.minutes ?? BedtimeList.usual)

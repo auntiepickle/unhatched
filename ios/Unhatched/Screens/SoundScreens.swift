@@ -176,6 +176,7 @@ private struct PlaylistLine: View {
                 Text(list.name).fontWeight(isOn ? .semibold : .regular).foregroundStyle(Color.bright)
                 Text(isOn && shelf.isStarting ? "Starting..." : list.detail).font(.subheadline).foregroundStyle(Color.dim)
             }
+            .multilineTextAlignment(.leading)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())

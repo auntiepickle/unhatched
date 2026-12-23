@@ -183,6 +183,26 @@ final class UnhatchedUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(element("lamp").frame.height, 159)
     }
 
+    /// Each way to start, while the Hatch plays already. The app once measured its home without end then, and never showed it.
+    @MainActor
+    func testStartsWhileItPlays() {
+        launch(home)
+        waitForLamp()
+        if app.buttons["Play"].firstMatch.exists { app.buttons["Play"].firstMatch.tap() }
+        waitFor(app.buttons["Stop"].firstMatch)
+        launch(home)
+        waitForLamp()
+        picture("starts-while-it-plays")
+        launch(home + ["-testOpen", "sound"])
+        waitFor(app.buttons["All sounds"].firstMatch)
+        launch(home + ["-testOpen", "settings"])
+        waitFor(app.navigationBars["Settings"])
+        launch(home)
+        waitForLamp()
+        tap(app.buttons["Stop"].firstMatch)
+        waitFor(app.buttons["Play"].firstMatch)
+    }
+
     /// Section 6 of, "Try first": the bars at rest, in a panel and on a screen that was opened, with
     /// a list of where each button is. It reports what iOS does with them and demands only that they are there.
     @MainActor

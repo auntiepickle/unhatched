@@ -18,9 +18,9 @@ struct HomeView: View {
         GeometryReader { window in
             let pose = self.pose(in: window), moment = self.moment
             NavigationStack(path: path) {
-                HomePage(device: device, need: $need) { rooms[.home] = $0 }
+                HomePage(device: device, need: $need) { keep($0, of: .home) }
                     .navigationDestination(for: Screen.self) { screen in
-                        ScreenPage(device: device, screen: screen) { rooms[.screen(screen)] = $0 }
+                        ScreenPage(device: device, screen: screen) { keep($0, of: .screen(screen)) }
                     }
             }
             .overlay {
@@ -31,6 +31,12 @@ struct HomeView: View {
         }
         .onAnyTouch { lastTouch.at = .now }
         .task(id: model.panel) { await restByItself() }
+    }
+
+    /// Only what is new: each change draws the whole home again.
+    private func keep(_ room: Pose.Room, of place: Place) {
+        if let known = rooms[place], known.isClose(to: room) { return }
+        rooms[place] = room
     }
 
     /// A panel that nobody has touched for a while goes away. A screen stays, and on the open iPhone Duo the panel, too.
@@ -132,7 +138,7 @@ private struct HomePage: View {
                 .padding(.horizontal, 20)
                 .padding(.vertical, 4)
                 .frame(maxWidth: 520)
-                .onHeightChange { need = $0 }
+                .onHeightChange { new in if abs(new - need) >= 0.5 { need = new } }
                 .frame(maxWidth: .infinity, minHeight: least)
             }
             .scrollBounceBehavior(.basedOnSize)
