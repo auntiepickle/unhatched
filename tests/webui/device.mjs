@@ -1,8 +1,8 @@
 // Uses the real page of a device in headless Chromium, in real time: node tests/webui/device.mjs http://<ip>/ <folder for pictures>
 // It changes things on the device (volume 5 %, light, sound, bedtime and back): not while a child sleeps next to it.
-import { spawn } from 'node:child_process'; import { mkdtempSync, writeFileSync, mkdirSync } from 'node:fs'; import { tmpdir } from 'node:os';
+import { spawn } from 'node:child_process'; import { writeFileSync, mkdirSync } from 'node:fs'; import { profile } from './profile.mjs';
 const [url, out] = process.argv.slice(2); mkdirSync(out, { recursive: true });
-const c = spawn('chromium', ['--headless', '--disable-gpu', '--no-first-run', `--user-data-dir=${mkdtempSync(tmpdir() + '/cdp-')}`, '--remote-debugging-port=9333', '--window-size=390,844', 'about:blank'], { stdio: 'ignore' });
+const c = spawn('chromium', ['--headless', '--disable-gpu', '--no-first-run', `--user-data-dir=${profile()}`, '--remote-debugging-port=9333', '--window-size=390,844', 'about:blank'], { stdio: 'ignore' });
 const sleep = ms => new Promise(r => setTimeout(r, ms)); let tabs;
 for (let i = 0; i < 40 && !tabs; i++) { await sleep(250); try { tabs = await (await fetch('http://127.0.0.1:9333/json')).json(); } catch {} }
 const ws = new WebSocket(tabs.find(t => t.type === 'page').webSocketDebuggerUrl); await new Promise(r => ws.onopen = r);
@@ -26,9 +26,9 @@ const T0 = Date.now(); await open(); await shot('1-first'); await check('home', 
 await set('.vol', '5'); await check('volume 5 %', '5%');
 await tap("Use this phone's time zone"); await sleep(1500); console.log((await text()).includes('Is the clock right') ? 'FAIL the time zone question stays' : 'ok   time zone taken');
 await press('[title="Bedtime Pink"]'); await sleep(900); await set('.bright', '60'); await sleep(1500); await check('pink at 60 %', '60%'); await shot('2-pink');
-await press('[title="Lavender"]'); await shot('3-lavender'); await press('.tap'); await check('light off by the lamp', /Light\s*Off/); await shot('4-off');
+await press('[title="Lavender"]'); await shot('3-lavender'); await press('.power'); await check('light off by its button', /Light\s*Off/); await shot('4-off');
 await press('.what'); await tap('Basics'); await tap('Water'); await sleep(1500); await check('sound plays, library stays', 'Turn the sound off', 'Nature'); await shot('5-sounds');
-await home(); await check('home names the sound', 'Water', 'Choose another sound'); await press('.play'); await sleep(1500); await check('sound stopped', 'Not playing');
+await home(); await check('home names the sound', 'Water', 'Volume'); await press('.play'); await sleep(1500); await check('sound stopped', 'Not playing');
 await press('[aria-label=Settings]'); await tap('Updates and device'); await check('update screen', 'Installed: '); await shot('6-update');
 await sleep(Math.max(0, 90000 - (Date.now() - T0)));   // an image that restarts in its first minute is undone by the bootloader
 await tap('Restart the Hatch'); await tap('Tap again to restart'); console.log('     restarting'); await sleep(9000); await shot('7-restarting');

@@ -29,7 +29,12 @@ on the device page.
 | Brightness Up / Down Button | `binary_sensor.nursery_hatch_brightness_up_button`, `..._brightness_down_button` | On while pressed. |
 | Nightlight Button | `binary_sensor.nursery_hatch_nightlight_button` | On while pressed. |
 | Touch Ring | `binary_sensor.nursery_hatch_touch_ring` | On while touched. |
-| Connect Button | `binary_sensor.nursery_hatch_connect_button` | Plays a toot on the device (see [gestures.md](gestures.md)). |
+| Connect Button | `binary_sensor.nursery_hatch_connect_button` | The "two arrows" button; does what its Action select says (see [gestures.md](gestures.md)). |
+| Ring Tap / Double Tap / Triple Tap / Hold Action | `select.nursery_hatch_ring_tap_action`, `..._ring_double_tap_action`, `..._ring_triple_tap_action`, `..._ring_hold_action` | What a touch on the ring does. Kept across reboots. |
+| Nightlight Button Action, Connect Button Action | `select.nursery_hatch_nightlight_button_action`, `select.nursery_hatch_connect_button_action` | What those buttons do. Kept across reboots. |
+| Ring At Night | `switch.nursery_hatch_ring_at_night` | Double tap, triple tap and hold also while the clock is dark. |
+| Child Lock | `switch.nursery_hatch_child_lock` | Off at first. The ring and every button do nothing, and the clock says LOC while it is on; the page, the schedule and Home Assistant work on. Wi-Fi setup over Bluetooth needs the lock off, the Hatch's own network does not. Volume - and Brightness - held together for five seconds unlock. |
+| Start Bedtime | `button.nursery_hatch_start_bedtime` | What the schedule does at bedtime, now; also while the schedule is off. |
 | LED Power Enable | `switch.nursery_hatch_led_power_enable` | Configuration entity. Always on; leave it alone. |
 | Amp Enable | `switch.nursery_hatch_amp_enable` | Configuration entity. Driven by the firmware. |
 | Restart | `button.nursery_hatch_restart` | Reboots the device. |

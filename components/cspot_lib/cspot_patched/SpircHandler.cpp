@@ -22,6 +22,9 @@
 
 using namespace cspot;
 
+void hatch_cspot_context(const char* uri);  // HATCH PATCH: hatch_spotify_cspot.cc
+void hatch_cspot_new_queue();               // HATCH PATCH: the same
+
 // HATCH PATCH: the last play (0) or pause (1) pressed since the track now loading was asked for, or -1. Loading takes
 // about four seconds, and what was decided at its start (a paused hand-over stays paused) used to overrule a play
 // pressed meanwhile: the app showed it playing, and the Hatch stayed silent.
@@ -44,6 +47,11 @@ SpircHandler::SpircHandler(std::shared_ptr<cspot::Context> ctx) {
     if (pressed >= 0)
       paused = pressed == 1;
 
+    // HATCH PATCH: a track that is loaded (not one that follows another by itself) is always the head of the queue, so
+    // what is heard next is no step to the next track. Without this, a list changed in the app while its next track was
+    // already decoded made the queue run one ahead, and every track was cut off by the one after it.
+    trackQueue->notifyPending = true;
+
     playbackState->setPlaybackState(paused ? PlaybackState::State::Paused
                                            : PlaybackState::State::Playing);
     playbackState->updatePositionMs(track->requestedPosition);
@@ -52,7 +60,25 @@ SpircHandler::SpircHandler(std::shared_ptr<cspot::Context> ctx) {
 
     // Send playback start event, pause/unpause per request
     sendEvent(EventType::PLAYBACK_START, (int)track->requestedPosition);
-    sendEvent(EventType::PLAY_PAUSE, paused);
+
+    // HATCH PATCH: play or pause pressed since the look above (telling Spotify takes a moment) counts, too. And once more
+    // after the event: setPause() notes a press before it reports it, so whichever of the two comes last reports the press.
+    // Spotify hears of it only then: "playing" must not stand for as long as the network takes.
+    const bool told = paused;
+    int late = hatchPressed.exchange(-1);
+    while (true) {
+      if (late >= 0)
+        paused = late == 1;
+      sendEvent(EventType::PLAY_PAUSE, paused);
+      late = hatchPressed.exchange(-1);
+      if (late < 0 || (late == 1) == paused)
+        break;
+    }
+    if (paused != told) {
+      playbackState->setPlaybackState(paused ? PlaybackState::State::Paused
+                                             : PlaybackState::State::Playing);
+      this->notify();
+    }
   };
 
   this->ctx = ctx;
@@ -88,7 +114,12 @@ void SpircHandler::subscribeToMercury() {
       subscriptionLambda);
 }
 
-void SpircHandler::loadTrackFromURI(const std::string& uri) {}
+// HATCH PATCH: upstream declares this and leaves it empty. Here it takes a whole "load" frame (serialized, as the Spotify app
+// sends one) made by the receiver itself, so that the Hatch can start a playlist without the app.
+void SpircHandler::loadTrackFromURI(const std::string& hatchFrame) {
+  std::vector<uint8_t> data(hatchFrame.begin(), hatchFrame.end());
+  handleFrame(data);
+}
 
 void SpircHandler::notifyAudioEnded() {
   playbackState->updatePositionMs(0);
@@ -101,6 +132,8 @@ void SpircHandler::notifyAudioReachedPlayback() {
 
   // get HEAD track
   auto currentTrack = trackQueue->consumeTrack(nullptr, offset);
+  if (!currentTrack)
+    return;  // HATCH PATCH
 
   // Do not execute when meta is already updated
   if (trackQueue->notifyPending) {
@@ -111,11 +144,17 @@ void SpircHandler::notifyAudioReachedPlayback() {
     // Reset position in queued track
     currentTrack->requestedPosition = 0;
   } else {
-    trackQueue->skipTrack(TrackQueue::SkipDirection::NEXT, false);
+    // HATCH PATCH: the player has passed over the tracks that failed to load, so the queue does, too. Upstream moved on by
+    // one: from then on the app and the page showed the wrong track, and the end of the queue was missed.
+    do {
+      trackQueue->skipTrack(TrackQueue::SkipDirection::NEXT, false);
+      // we moved to next track, re-acquire currentTrack again
+      currentTrack = trackQueue->consumeTrack(nullptr, offset);
+    } while (currentTrack && currentTrack->state == QueuedTrack::State::FAILED &&
+             !trackQueue->isFinished());
     playbackState->updatePositionMs(0);
-
-    // we moved to next track, re-acquire currentTrack again
-    currentTrack = trackQueue->consumeTrack(nullptr, offset);
+    if (!currentTrack)
+      return;
   }
 
   this->notify();
@@ -208,6 +247,7 @@ void SpircHandler::handleFrame(std::vector<uint8_t>& data) {
                                           : PlaybackState::State::Playing);
 
       playbackState->syncWithRemote();
+      hatch_cspot_context(playbackState->remoteFrame.state.context_uri);  // HATCH PATCH
 
       // Update track list in case we have a new one
       trackQueue->updateTracks(playbackState->remoteFrame.state.position_ms,
@@ -218,6 +258,7 @@ void SpircHandler::handleFrame(std::vector<uint8_t>& data) {
       // Stop the current track, if any
       hatchPressed = -1;  // HATCH PATCH
       trackPlayer->resetState(hatchStartPaused);  // HATCH PATCH
+      hatch_cspot_new_queue();                    // HATCH PATCH: after the reset, nothing of the old queue comes any more
       break;
     }
     case MessageType_kMessageTypeReplace: {

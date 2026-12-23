@@ -106,9 +106,9 @@ Some scripts still contain addresses and names from the original bench setup.
 
 ## Release procedure
 
-GitHub `main` is a snapshot branch: the local `publish` branch holds clean snapshots of `master` made by
-`scripts/publish-snapshot.sh` (master's tree without the maintainer-only files, committed with the GitHub account's
-identity), and `git push github publish:main` fast-forwards it. `master` is never pushed. HACS installs from GitHub
+Every branch on GitHub (`main`, `alpha`, `ios/app`) holds snapshots only: `scripts/publish-snapshot.sh` takes a working
+branch's tree without the maintainer-only files, looks for private words in it, and commits it with the GitHub account's
+identity on top of what is public. The working branches and their tags are never pushed. HACS installs from GitHub
 releases, not from tags alone. The maintainer pushes and publishes in person.
 
 1. Run the release test plan on the release candidate. Record every row in
@@ -120,13 +120,12 @@ releases, not from tags alone. The maintainer pushes and publishes in person.
    points at `github://auntiepickle/unhatched@main` for configs that pull the package from GitHub (ESPHome Builder
    adoption), and the checkout builds (`hatch-rest.yaml`, `unhatched.factory.yaml`) override it with `components`. Validate and compile `hatch-rest.yaml`.
 4. Write `docs/release-notes-<version>.md` (the GitHub release body). It lists every known issue from the test run.
-5. Commit on `master`. Run the identifier scan (test plan X1) and `git ls-files` (X2).
-6. Snapshot to the publish branch and tag it there:
+5. Commit on the working branch. Run the identifier scan (test plan X1) and `git ls-files` (X2).
+6. Make the snapshot (it refuses if it finds a private word), publish it and tag it:
    ```sh
-   scripts/publish-snapshot.sh 'Unhatched <version>'
-   git tag -a v<version> publish -m 'Unhatched <version>'
-   git push github publish:main
-   git push github v<version>
+   scripts/publish-snapshot.sh 'Unhatched <version>' stream-retry alpha
+   git push github clean/alpha:alpha
+   git push github clean/alpha:refs/tags/v<version>
    ```
 7. The tag push runs `.github/workflows/release.yml`: it checks that `esphome: project: version` equals the tag,
    compiles `unhatched.factory.yaml` and creates a **draft** release titled `Unhatched <version>` with

@@ -40,6 +40,38 @@ void hatch_spotify_cspot_report_volume(int volume);
 // Another sound source took the speaker: pause playback.
 void hatch_spotify_cspot_request_pause(void);
 
+// Playlists without the Spotify app. The Hatch logs in with the login it keeps when it is asked for something, and leaves
+// again after a quarter of an hour without music.
+enum {
+  HATCH_LIST_IDLE = 0,
+  HATCH_LIST_CONNECTING = 1,
+  HATCH_LIST_LOADING = 2,
+  HATCH_LIST_NO_LOGIN = 3,      // nobody has picked the Hatch in the Spotify app yet, or Spotify no longer takes the login
+  HATCH_LIST_NO_ANSWER = 4,     // Spotify could not be reached
+  HATCH_LIST_EMPTY = 5,         // no tracks: the list is gone, or not for this account
+};
+bool hatch_spotify_cspot_play_list(const char *id);        // false: not a playlist's id, or the receiver is off
+int hatch_spotify_cspot_list_state(void);                  // of the last play_list
+void hatch_spotify_cspot_cancel_list(void);                // something else was chosen before the list began
+void hatch_spotify_cspot_skip(bool forward);
+bool hatch_spotify_cspot_now(char *id, size_t n);          // the playlist that is on, whoever started it (n: 23 or more)
+void hatch_spotify_cspot_stop_after_track(void);           // stop when the track that is playing is over
+bool hatch_spotify_cspot_take_ended(void);                 // true once after the music came to its end by itself (not: paused)
+uint32_t hatch_spotify_cspot_last_audio_ms(void);          // when the speaker last got audio (millis); 0: never
+void hatch_spotify_cspot_want_library(void);               // ask Spotify for the account's playlists
+void hatch_spotify_cspot_give_shelf(const char *ids);      // the ids on the shelf, one after the other
+// What the account's playlists mean for the shelf (hatch_spotify_lists.h: news_for, from_lines); NULL if nothing new since *version.
+// All of them as JSON for the page; NULL if not known. Both are copies in PSRAM (caller frees).
+char *hatch_spotify_cspot_dup_news(uint32_t *version);
+char *hatch_spotify_cspot_dup_account(void);
+
+// The login, as bytes nobody but this component looks into. The main loop keeps them in flash: the receiver's own tasks have
+// their stacks in PSRAM and must not write there. take: a login to keep (0: none, 1: *out has *n bytes, 2: forget the kept one).
+void hatch_spotify_cspot_give_login(const uint8_t *data, size_t n);
+int hatch_spotify_cspot_take_login(uint8_t *out, size_t max, size_t *n);
+bool hatch_spotify_cspot_has_login(void);
+void hatch_spotify_cspot_forget(void);
+
 #ifdef __cplusplus
 }
 #endif

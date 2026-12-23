@@ -13,7 +13,9 @@ device's own microSD card keep playing with no cloud and no Wi-Fi.
 ![ESPHome 2026.7.4](https://img.shields.io/badge/ESPHome-2026.7.4-lightgrey)
 ![framework: esp-idf](https://img.shields.io/badge/framework-esp--idf-lightgrey)
 
-**Trying it as a tester?** Start with [docs/alpha-testing.md](docs/alpha-testing.md). Everything about opening the device and soldering below is for building your own and for recovery.
+**Your Hatch already runs Unhatched?** [The first start](docs/first-start.md): your phone is enough. ·
+**It still runs its own software?** [For testers](docs/alpha-testing.md). ·
+**You build ESPHome yourself?** Read on.
 
 **Status: alpha.** Every subsystem is in nightly use on one unit; the release test records what has been checked and what only the maintainer has listened to. Nothing has been tested on a
 second unit. See [Known issues](#known-issues).
@@ -59,8 +61,8 @@ second unit. See [Known issues](#known-issues).
   Assistant configuration for bedtime, stories, songs and toots. See [docs/home-assistant.md](docs/home-assistant.md),
   [portal/](portal/README.md) and [homeassistant/](homeassistant/README.md).
 - **Install from the browser**: a ready-made image with no credentials inside, flashed from Chrome or Edge at
-  <https://auntiepickle.github.io/unhatched/> over the same four soldered wires; Wi-Fi is entered through the
-  `Hatch-Rest Fallback` hotspot, and the device is then used from its own web page (Home Assistant, if you run it,
+  <https://auntiepickle.github.io/unhatched/> over the same four soldered wires; Wi-Fi is entered on the
+  Hatch's own network (`hatch-rest-` and six letters or numbers), and the device is then used from its own web page (Home Assistant, if you run it,
   discovers it). The page installs the latest published release: before the first one it says so. Or build your
   own with your credentials compiled in.
 - **Updates from the device**: a `Firmware` update entity checks the latest GitHub release once a day and installs it
@@ -89,9 +91,13 @@ Names as defined in [`unhatched.yaml`](unhatched.yaml). More detail and example 
 | Story Light | `switch` | On (default): while a story plays (any stream, since the Hatch can't tell a story from a song; a card file under `Playtime/stories/`; or a stock-library track from `Card Play`) and the light is on with no effect, the light rests a little below its set level and rises to it with the voice; never brighter, never on by itself, also at night. The light's state in Home Assistant does not change. `Story Light Depth` (up to 60 %) sets how far it dips. |
 | Volume Up Button, Volume Down Button | `binary_sensor` | Physical buttons; also change the speaker volume on the device. |
 | Brightness Up Button, Brightness Down Button | `binary_sensor` | Physical buttons; also dim the light on the device. |
-| Nightlight Button | `binary_sensor` | Physical button; toggles a dim warm-white light on the device. |
-| Touch Ring | `binary_sensor` | Touch ring on top; toggles the light on the device. |
-| Connect Button | `binary_sensor` | The "two arrows" button. Plays a toot on the device ([gestures](docs/gestures.md)). |
+| Nightlight Button | `binary_sensor` | Physical button; toggles a dim warm-white light on the device, or what `Nightlight Button Action` says. |
+| Touch Ring | `binary_sensor` | Touch ring on top. What a touch does is chosen with the selects below. |
+| Connect Button | `binary_sensor` | The "two arrows" button. Does what `Connect Button Action` says ([gestures](docs/gestures.md)). |
+| Ring Tap Action, Ring Double Tap Action, Ring Triple Tap Action, Ring Hold Action, Nightlight Button Action, Connect Button Action | `select` | What each touch does ([gestures](docs/gestures.md)). |
+| Ring At Night | `switch` | Off (default): while the clock is dark only the single tap works. |
+| Child Lock | `switch` | Off (default). On: the ring and every button do nothing, and the clock says LOC while it is on. Volume - and Brightness - held together for five seconds unlock. |
+| Start Bedtime | `button` | What the schedule does at bedtime, now; also while the schedule is off. |
 | Gesture | `event` | `tap`, `double_tap`, `triple_tap`, `hold` from the touch ring. |
 | Display | `select` | What the 4-digit display shows: `Clock`, animations, `Ticker`, `Text`, `Talk`, `Custom`. |
 | Display Text, Display Message, Display Art | `text` | Ticker/Text content, a message shown briefly, custom animation frames. |
@@ -141,8 +147,8 @@ same for both, and the backup in step 3 is never skipped.
 4. **A: install from the browser.** With the device still in download mode and the UART adapter plugged in, open
    <https://auntiepickle.github.io/unhatched/> in Chrome or Edge, click Install and pick the adapter's serial port.
    The page erases the flash and writes the release image (`unhatched.factory.yaml`, built and published by CI with
-   each GitHub release). Then release IO0, power-cycle, join the hotspot `Hatch-Rest Fallback` from a phone and enter
-   your Wi-Fi in the captive portal. The device comes up as `hatch-rest-` followed by the last six digits of its MAC
+   each GitHub release). Then release IO0, power-cycle, join the Hatch's own network (`hatch-rest-` and six letters or
+   numbers) from a phone and enter your Wi-Fi on the page that opens. The device comes up as `hatch-rest-` followed by the last six digits of its MAC
    address and Home Assistant discovers it.
    The release image has no API encryption key and no OTA password until you set a key from Home Assistant
    (next step), so install it on a home network you trust. Then skip to step 6.
@@ -186,8 +192,9 @@ same for both, and the backup in step 3 is never skipped.
   produces what was confirmed to sound right: 48 kHz, 16-bit, mono FLAC, high-pass at 150 Hz, peaks around
   -5 dB. Never feed the device 44.1 kHz audio directly ([Known issues](#known-issues)).
 - **Buttons and touch.** Volume buttons change the speaker volume. Brightness buttons dim the light in 10 %
-  steps. The nightlight button toggles warm white at 30 % brightness. A tap on the ring toggles the light;
-  double tap, triple tap and hold are in [docs/gestures.md](docs/gestures.md).
+  steps. The nightlight button toggles warm white at 30 % brightness, and a tap on the ring toggles the light. Those
+  two, double tap, triple tap, hold and the "two arrows" button can be given something else to do:
+  [docs/gestures.md](docs/gestures.md).
 - **Clock.** 12-hour time; shows `----` until the time is synchronised. Use the
   `Clock Display` switch to blank it at night.
 
@@ -199,9 +206,8 @@ The device does not need Home Assistant to be useful.
 
 - **No network at all.** The buttons, the touch gestures, the card sounds and the clock (once it has had the time
   from the network at least once since power-up) work on the device itself.
-- **The device's own web page.** Open `http://<device-ip>/` on your home network. It is ESPHome's web server with
-  every control: `Sound`, the light, `Display`, `Volume`, `Card Play` (plays one library or stock file by its path), the
-  schedule below, and the health sensors. A REST API sits behind it for scripts; it addresses entities by their
+- **The Hatch's own page.** Open `http://hatch-rest-1a2b3c.local`, with your Hatch's name, on your home network: the lamp,
+  sounds, volume, scenes, clock, bedtime and updates. For scripts there is a REST API behind it; it addresses entities by their
   display name, URL-encoded, for example `GET http://<device-ip>/select/Sound` to read the sound and
   `POST http://<device-ip>/select/Sound/set?option=Water` to pick one (`GET /text_sensor/Now%20Playing`,
   `POST /text/Card%20Play/set?value=sfx/toot_flutter.wav` follow the same form). When `web_server: auth:` is set,
@@ -292,7 +298,8 @@ While any update installs, the light breathes blue and the clock shows a spinner
 
 ## Recovery and rollback
 
-- **Bad update:** if the device no longer joins Wi-Fi it opens the `Hatch-Rest Fallback` access point. If
+- **Bad update:** if the device no longer joins Wi-Fi it opens its own network (`hatch-rest-` and six letters or
+  numbers; [the first start](docs/first-start.md)). It does that once each time it starts, so unplug it and plug it in again if the network is not there after two minutes. If
   it does not boot at all, re-attach the UART wires and flash again as in the first flash.
 - **Back to stock:** write your backup to offset 0. This should restore the stock firmware and the cloud identity (the
   maintainer has not performed a rollback on the reference unit; the backup is a byte-for-byte copy of the flash)

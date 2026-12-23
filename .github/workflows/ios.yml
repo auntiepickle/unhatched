@@ -1,0 +1,178 @@
+name: iOS app
+
+# Tests the app on simulators against tests/webui/standin.py and builds an app file without a signature, for sideloading.
+# The two are separate jobs: a red test leaves its pictures, and does not stop the app file from being built.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['ios/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash     # with -e and pipefail: a failing xcodebuild is not hidden by the program that formats its output
+
+env:
+  DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+  NSUnbufferedIO: "YES"
+
+jobs:
+  test:
+    name: Test on ${{ matrix.device }}
+    runs-on: xcode-27
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      max-parallel: 1     # these machines are scarce: a job that waits 15 minutes for one is cancelled
+      matrix:
+        include:
+          - { device: iPhone Duo, slug: iphone-duo }
+          - { device: iPhone 17e, slug: iphone-17e }
+          - { device: iPhone 18 Pro Max, slug: iphone-18-pro-max }
+    env:
+      DEVICE: ${{ matrix.device }}
+      RESULT: build/${{ matrix.slug }}.xcresult
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Make the Xcode project
+        run: |
+          brew install xcodegen
+          xcodegen generate --spec ios/project.yml
+
+      - name: Start the simulator
+        run: |
+          # The newest system that this Xcode knows and that has this phone.
+          udid="$(xcrun simctl list devices available -j | jq -r --arg device "$DEVICE" '
+            [ .devices | to_entries[]
+              | (.key | capture("iOS-(?<major>[0-9]+)-(?<minor>[0-9]+)")) as $v
+              | .value[] | select(.name == $device)
+              | {udid, version: [($v.major | tonumber), ($v.minor | tonumber)]}
+              | select(.version <= [27, 1]) ]
+            | sort_by(.version) | last | .udid // empty')"
+          if [[ -z "$udid" ]]; then
+            echo "::error::This machine has no simulator called $DEVICE"
+            xcrun simctl list devices available
+            exit 1
+          fi
+          echo "UDID=$udid" >> "$GITHUB_ENV"
+          xcrun simctl bootstatus "$udid" -b
+
+      - name: Start the stand-in Hatch
+        run: |
+          nohup python3 tests/webui/standin.py --port 8080 --user hatch --password test --state rgb > standin.log 2>&1 &
+          for _ in {1..30}; do
+            curl -fsS -m 2 -u hatch:test -o /dev/null http://localhost:8080/ && break
+            sleep 1
+          done
+          curl -fsS -m 5 -u hatch:test -o /dev/null http://localhost:8080/ || { cat standin.log; exit 1; }
+
+          # The Mac's own number, so that one test goes over a private address and not over "localhost"; and a Hatch that is
+          # announced on the network. The tests do without either when the machine does not play along.
+          ip="$(ipconfig getifaddr en0 || true)"
+          echo "TEST_RUNNER_HATCH_IP=$ip" >> "$GITHUB_ENV"
+          if [[ -n "$ip" ]]; then
+            nohup dns-sd -P unhatched-test _esphomelib._tcp local 6053 unhatched-test.local "$ip" \
+              project_name=auntiepickle.unhatched "friendly_name=Nursery Hatch" mac=a1b2c3d4e5f6 > dns-sd.log 2>&1 &
+          fi
+
+      - name: Build
+        run: |
+          # Signed for this machine only (project.yml). CODE_SIGNING_ALLOWED=NO would take the Keychain away from the app.
+          xcodebuild build-for-testing -project ios/Unhatched.xcodeproj -scheme Unhatched \
+            -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build | xcbeautify --renderer github-actions
+
+      - name: Test
+        id: test
+        run: |
+          xcodebuild test-without-building -project ios/Unhatched.xcodeproj -scheme Unhatched \
+            -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build \
+            -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 240 \
+            -resultBundlePath "$RESULT" | xcbeautify --renderer github-actions
+
+      # simctl cannot fold the iPhone Duo, but it takes pictures of each of its screens (1 = outside, 3 = inside).
+      - name: Pictures of both screens of the iPhone Duo
+        if: ${{ !cancelled() && steps.test.outcome != 'skipped' && matrix.slug == 'iphone-duo' }}
+        continue-on-error: true
+        run: |
+          mkdir -p pictures
+          xcrun simctl io "$UDID" enumerate | tee pictures/duo-screens.txt || true
+          xcrun simctl ui "$UDID" 2>&1 | tee pictures/simctl-ui.txt || true
+          xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/Unhatched.app
+          xcrun simctl launch --terminate-running-process "$UDID" io.github.auntiepickle.unhatched -testReset -testHost localhost:8080 -testLogin hatch:test
+          sleep 15
+          for screen in 1 3; do xcrun simctl io "$UDID" screenshot --display="$screen" "pictures/simctl-screen-$screen.png" || true; done
+
+      - name: Collect the pictures of the tests
+        if: ${{ !cancelled() && steps.test.outcome != 'skipped' }}
+        run: |
+          mkdir -p pictures
+          xcrun xcresulttool export attachments --path "$RESULT" --output-path exported
+          jq -r '.[].attachments[] | [.exportedFileName, .suggestedHumanReadableName] | @tsv' exported/manifest.json |
+            while IFS=$'\t' read -r file name; do
+              name="$(sed -E 's/_[0-9]+_[0-9A-Fa-f-]{36}//' <<< "$name" | tr -d '":<>|*?/')"      # the upload takes no name with these
+              [[ ! -e "pictures/$name" ]] || name="$file"
+              cp "exported/$file" "pictures/$name"
+            done
+
+      - name: Upload the pictures
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: pictures-${{ matrix.slug }}
+          path: pictures
+          if-no-files-found: warn
+
+      - name: Upload the full results of a failed run
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: results-${{ matrix.slug }}
+          path: |
+            ${{ env.RESULT }}
+            standin.log
+            dns-sd.log
+          if-no-files-found: ignore
+
+  ipa:
+    name: App file without a signature
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Make the Xcode project
+        run: |
+          brew install xcodegen
+          xcodegen generate --spec ios/project.yml
+
+      - name: Build for a real iPhone
+        run: |
+          xcodebuild archive -project ios/Unhatched.xcodeproj -scheme Unhatched -destination 'generic/platform=iOS' \
+            -archivePath build/Unhatched.xcarchive CODE_SIGNING_ALLOWED=NO | xcbeautify --renderer github-actions
+
+      - name: Pack
+        run: |
+          mkdir Payload
+          cp -R build/Unhatched.xcarchive/Products/Applications/Unhatched.app Payload/
+          [[ -d Payload/Unhatched.app/Metadata.appintents ]] || echo "::warning::The app file has no Siri actions in it"
+          zip -q -r -y Unhatched-unsigned.ipa Payload
+          unzip -l Unhatched-unsigned.ipa
+
+      - name: Upload
+        uses: actions/upload-artifact@v7
+        with:
+          name: Unhatched-unsigned
+          path: Unhatched-unsigned.ipa
+          if-no-files-found: error
+          compression-level: 0

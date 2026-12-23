@@ -16,7 +16,7 @@ esphome:
   build_path: build/nursery-hatch-updatetest   # keeps the normal build's directory, and its image, untouched
   project:
     name: auntiepickle.unhatched
-    version: "0.1.1-alpha.5-updatetest"         # differs from the release's version: the check must say "available"
+    version: "0.1.1-alpha.6-updatetest"         # differs from the release's version: the check must say "available"
   includes:
     - tests/device/updatetest.h
     - tests/device/wifi_seed.gen.h              # ESPHome copies only the files listed here into the build

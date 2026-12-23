@@ -7,6 +7,15 @@
 #include "esphome/core/hal.h"
 
 namespace hatch_osd {
+// Everything for the clock's chip goes through here: it takes a frame only after some idle time (3 ms).
+// One that comes too soon is lost, and after a lost brightness frame the clock can stay dark.
+template<typename Uart> void send(Uart *uart, const uint8_t *frame, size_t n) {
+  static uint32_t sent = 0;
+  const uint32_t since = esphome::micros() - sent;
+  if (since < 5000) esphome::delay((5000 - since) / 1000 + 1);
+  uart->write_array(frame, n); uart->flush();
+  sent = esphome::micros();
+}
 static std::string text;            // what to show
 static uint32_t start_ms = 0, until_ms = 0;
 static uint32_t boot_quiet_until = 8000;   // ignore the burst of state restores right after boot

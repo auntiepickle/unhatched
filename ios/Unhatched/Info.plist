@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>CFBundleDisplayName</key>
+	<string>Unhatched</string>
+	<key>CFBundleExecutable</key>
+	<string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleIdentifier</key>
+	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>$(PRODUCT_NAME)</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>$(MARKETING_VERSION)</string>
+	<key>CFBundleVersion</key>
+	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>LSRequiresIPhoneOS</key>
+	<true/>
+	<!-- Only what iOS brings along: https, the login to the Hatch, the Keychain. No encryption of the app's own. -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+
+	<!-- No UIRequiresFullScreen: with it the iPhone Duo would not give the app all of its inner screen. -->
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+		<key>UISceneConfigurations</key>
+		<dict/>
+	</dict>
+	<key>UISupportedInterfaceOrientations</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationPortraitUpsideDown</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
+	<!-- The page's dark ground, #16141b, so that nothing flashes white between the launch screen and the page. -->
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>Ground</string>
+	</dict>
+	<key>UIUserInterfaceStyle</key>
+	<string>Dark</string>
+
+	<!-- A long press on the icon. Older firmware's page has no row that opens the app's own settings. -->
+	<key>UIApplicationShortcutItems</key>
+	<array>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>app-settings</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>App settings</string>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>gearshape</string>
+		</dict>
+	</array>
+
+	<!-- "Turn on the Hatch light": Siri takes this name for the app as well as "Unhatched". -->
+	<key>INAlternativeAppNames</key>
+	<array>
+		<dict>
+			<key>INAlternativeAppName</key>
+			<string>Hatch</string>
+			<key>INAlternativeAppNamePronunciationHint</key>
+			<string>hatch</string>
+		</dict>
+	</array>
+
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_esphomelib._tcp</string>
+	</array>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Unhatched finds your Hatch on your home network and talks to it there.</string>
+
+	<!--
+		Plain http, to the home network only.
+		- The Hatch has no certificate, so its page and its commands go over http.
+		- NSAllowsLocalNetworking lets http through to names that end in .local and to names without a dot. Apple's page
+		  on it also lists IP addresses, but adds that since iOS 17 those need an entry in NSExceptionDomains, which
+		  takes ranges since then. So the private IPv4 ranges stand below, and nothing else: http to an address or a
+		  name on the internet is still refused, and so is a name of the router's own, like hatch.lan.
+		- WKWebView needs no key of its own (NSAllowsArbitraryLoadsInWebContent would open the whole web): WebKit gives
+		  its network process a copy of these same rules (_CFNetworkCopyATSContext in WebProcessPoolCocoa.mm).
+		- iOS 16 and older allow all of this without any entry; the app starts at iOS 17.
+	-->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+		<key>NSExceptionDomains</key>
+		<dict>
+			<key>10.0.0.0/8</key>
+			<dict>
+				<key>NSExceptionAllowsInsecureHTTPLoads</key>
+				<true/>
+			</dict>
+			<key>172.16.0.0/12</key>
+			<dict>
+				<key>NSExceptionAllowsInsecureHTTPLoads</key>
+				<true/>
+			</dict>
+			<key>192.168.0.0/16</key>
+			<dict>
+				<key>NSExceptionAllowsInsecureHTTPLoads</key>
+				<true/>
+			</dict>
+			<key>169.254.0.0/16</key>
+			<dict>
+				<key>NSExceptionAllowsInsecureHTTPLoads</key>
+				<true/>
+			</dict>
+		</dict>
+	</dict>
+</dict>
+</plist>

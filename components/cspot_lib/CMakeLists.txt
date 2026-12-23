@@ -20,7 +20,7 @@ file(GLOB PROTO_SRCS "${CMAKE_CURRENT_SOURCE_DIR}/gen/protobuf/*.pb.c")
 file(GLOB BELL_UTIL_SRCS "${BELL_ROOT}/main/utilities/*.cpp" "${BELL_ROOT}/main/utilities/*.c")
 file(GLOB BELL_IO_SRCS "${BELL_ROOT}/main/io/*.cpp" "${BELL_ROOT}/main/io/*.c")
 # Two of bell's files likewise (same README).
-list(FILTER BELL_IO_SRCS EXCLUDE REGEX "/main/io/(HTTPClient|TLSSocket)\\.cpp$")
+list(FILTER BELL_IO_SRCS EXCLUDE REGEX "/main/io/(HTTPClient|TLSSocket|URLParser)\\.cpp$")
 file(GLOB BELL_PATCHED_SRCS "${CMAKE_CURRENT_SOURCE_DIR}/bell_patched/*.cpp")
 list(APPEND BELL_IO_SRCS ${BELL_PATCHED_SRCS})
 file(GLOB BELL_ESP_SRCS "${BELL_ROOT}/main/platform/esp/*.cpp")
@@ -116,6 +116,7 @@ target_compile_definitions(${COMPONENT_LIB} PUBLIC
     PB_ENABLE_MALLOC
     FMT_HEADER_ONLY
     BELL_CODEC_VORBIS
+    BELL_DISABLE_REGEX
     USE_DEFAULT_STDLIB=1
     TARGET_OS_IPHONE=0
     ESP_PLATFORM

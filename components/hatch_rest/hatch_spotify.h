@@ -73,6 +73,7 @@ struct Player {
   uint32_t pushed = 0, played_base = 0, since = 0, stall_played = 0, stall_since = 0;
   uint8_t buf[1920];                            // 20 ms
   size_t have = 0, off = 0;
+  bool other_was_active = false;
   void (*on_audio)(const uint8_t *, size_t) = nullptr;   // light sync (hatch_level::push)
 
   bool owns_speaker() const { return st == TAKING || st == ACTIVE || st == LINGER; }
@@ -105,6 +106,9 @@ struct Player {
   Action tick(esphome::speaker::Speaker *spk, bool other_active) {
     const bool playing = hatch_spotify_cspot_state() == HATCH_SPOTIFY_PLAYING;
     const uint32_t now = esphome::millis();
+    // Something else begins while a playlist is on its way: the later choice counts.
+    if (other_active && !other_was_active) hatch_spotify_cspot_cancel_list();
+    other_was_active = other_active;
     switch (st) {
       case IDLE:
         if (playing) { st = TAKING; since = now; return TAKE; }
