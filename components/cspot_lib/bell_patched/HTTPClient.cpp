@@ -1,6 +1,8 @@
 #include "HTTPClient.h"
 
 #include <string.h>   // for memcpy
+#include <cstdlib>    // for strtoul
+#include <string>     // for getline
 #include <algorithm>  // for transform
 #include <cassert>    // for assert
 #include <cctype>     // for tolower
@@ -73,6 +75,12 @@ void HTTPClient::Response::readResponseHeaders() {
   this->httpBufferAvailable = 0;
 
   while (1) {
+    // HATCH PATCH: room for a line of 2 KB, whatever came before. Upstream had 1 KB for all of them together, which
+    // open.spotify.com's answers do not fit into.
+    if (httpBufferAvailable > 16 * 1024)
+      throw std::runtime_error("Response too large");
+    if (httpBuffer.size() < httpBufferAvailable + 2048)
+      httpBuffer.resize(httpBufferAvailable + 2048);
     socketStream.getline((char*)httpBuffer.data() + httpBufferAvailable,
                          httpBuffer.size() - httpBufferAvailable);
 
@@ -107,6 +115,7 @@ void HTTPClient::Response::readResponseHeaders() {
   }
 
   this->responseHeaders = {};
+  this->responseHeaders.push_back({":status", std::to_string(status)});  // HATCH PATCH: nobody could ask for it
 
   // Headers have benen read
   for (int headerIndex = 0; headerIndex < numHeaders; headerIndex++) {
@@ -164,9 +173,30 @@ size_t HTTPClient::Response::totalLength() {
 }
 
 void HTTPClient::Response::readRawBody() {
+  // HATCH PATCH: an answer in chunks (no length up front) was read as empty.
+  if (!hasContentSize && rawBody.empty() && header("transfer-encoding").find("chunked") != std::string_view::npos) {
+    std::string line;
+    while (std::getline(socketStream, line)) {
+      const size_t size = strtoul(line.c_str(), nullptr, 16), have = rawBody.size();
+      if (size == 0 || size > 600 * 1024 - have) {
+        if (size) rawBody.clear();
+        break;
+      }
+      rawBody.resize(have + size);
+      socketStream.read((char*)rawBody.data() + have, size);
+      if ((size_t)socketStream.gcount() != size) {
+        rawBody.clear();
+        break;
+      }
+      std::getline(socketStream, line);
+    }
+    return;
+  }
   if (contentSize > 0 && rawBody.size() == 0) {
     rawBody = std::vector<uint8_t>(contentSize);
     socketStream.read((char*)rawBody.data(), contentSize);
+    if ((size_t)socketStream.gcount() != contentSize)
+      rawBody.clear();  // HATCH PATCH: half an answer is none
   }
 }
 

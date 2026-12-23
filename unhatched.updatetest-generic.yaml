@@ -15,7 +15,7 @@ esphome:
   build_path: build/hatch-rest-updatetest-generic
   project:
     name: auntiepickle.unhatched
-    version: "0.1.1-alpha.5-updatetest"
+    version: "0.1.1-alpha.6-updatetest"
   includes:
     - tests/device/deadman.h
 

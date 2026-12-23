@@ -554,7 +554,7 @@ std::shared_ptr<QueuedTrack> TrackQueue::consumeTrack(
   if (prevTrack == nullptr) {
     offset = 0;
 
-    return preloadedTracks[0];
+    return preloadedTracks.empty() ? nullptr : preloadedTracks[0];  // HATCH PATCH: upstream did not look
   }
 
   // if (currentTracksIndex + preloadedTracks.size() >= currentTracks.size()) {

@@ -1,0 +1,43 @@
+<!doctype html><html lang=en><head><meta charset=UTF-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Wi-Fi for your Hatch</title><link rel=icon href=data:>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{max-width:440px;margin:0 auto;padding:20px 20px 40px;background:#16141b;color:#f3eff7;font:16px/1.45 system-ui,-apple-system,sans-serif}
+h1{margin:0 0 6px;font-size:23px;line-height:1.25}p{margin:0 0 14px;color:#b9b1c1}b{color:#f3eff7;overflow-wrap:anywhere}
+#nets{margin:0 0 14px;border-radius:16px;overflow:hidden;background:#ffffff0f}#nets:empty{display:none}
+#nets button{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:8px 16px;border:0;border-top:1px solid #ffffff14;background:none;color:inherit;font:inherit;text-align:left;overflow-wrap:anywhere}#nets button:first-child{border-top:0}
+#nets [aria-pressed=true]{background:#f3eff7;color:#16141b;font-weight:600}
+i{flex:none;display:flex;align-items:flex-end;gap:2px;height:14px}i s{width:4px;border-radius:1px;background:currentColor}i s.no{opacity:.25}
+label{display:block;margin:0 0 4px}
+input{width:100%;height:48px;margin:0 0 14px;padding:0 14px;border:1px solid #ffffff40;border-radius:14px;background:#ffffff0f;color:inherit;font:inherit}
+.pw{position:relative}.pw input{padding-right:76px}.pw button{position:absolute;top:0;right:0;width:68px;height:48px;border:0;background:none;color:#b9b1c1;font:inherit}
+.go{width:100%;height:52px;border:0;border-radius:16px;background:#f3eff7;color:#16141b;font:600 17px system-ui,-apple-system,sans-serif}
+:focus-visible{outline:2px solid #fff;outline-offset:2px}[hidden]{display:none!important}
+</style></head><body>
+<form id=f><h1>Put your Hatch on your Wi-Fi</h1>
+<p>This Hatch is called <b class=n>hatch-rest</b>. Take a screenshot: that name is its address, too.</p>
+<p id=how role=status>Looking for Wi-Fi networks...</p><div id=nets></div>
+<label for=s>Wi-Fi name</label><input id=s maxlength=32 required autocapitalize=off autocorrect=off autocomplete=off spellcheck=false>
+<label for=p>Password</label><div class=pw><input id=p type=password maxlength=64 autocapitalize=off autocorrect=off autocomplete=off spellcheck=false><button type=button id=show aria-pressed=false>Show</button></div>
+<button class=go>Connect</button></form>
+<div id=done hidden><h1 tabindex=-1>Now look at the Hatch</h1>
+<p>It tries your Wi-Fi now. When its clock shows a time, it worked. The hour may still be wrong.</p>
+<p>This network goes away then, and your phone goes back to your own Wi-Fi. Open this address there:</p><p><b>http://<span class=n>hatch-rest</span>.local</b></p>
+<p>Is this network still there after two minutes? Then the password was wrong, or the network is 5 GHz only. The Hatch needs 2.4 GHz.</p><button class=go type=button id=again>Try again</button></div>
+<script>
+const $=q=>document.querySelector(q);let tries=0;
+const pick=name=>{$('#s').value=name;mark();$('#p').focus()},mark=()=>document.querySelectorAll('#nets button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.n===$('#s').value));
+async function look(){
+  let d;try{d=await(await fetch('/config.json')).json()}catch{}
+  if(d){document.querySelectorAll('.n').forEach(e=>e.textContent=d.name);
+    const best=new Map();for(const a of d.aps.slice(1))if(a.ssid&&a.ssid!==d.name&&!(best.get(a.ssid)>=a.rssi))best.set(a.ssid,a.rssi);
+    $('#nets').replaceChildren(...[...best].sort((a,b)=>b[1]-a[1]).map(([n,r])=>{const b=document.createElement('button'),i=document.createElement('i');b.type='button';b.dataset.n=n;b.onclick=()=>pick(n);
+      i.ariaHidden=true;[4,8,11,14].forEach((h,k)=>{const s=document.createElement('s');s.style.height=h+'px';if(k&&r<[0,-80,-70,-60][k])s.className='no';i.append(s)});b.append(i,n);return b}));mark();
+    if(best.size){$('#how').textContent='Tap your home Wi-Fi and type its password. The Hatch needs a 2.4 GHz network.';return}}
+  if(++tries<8)setTimeout(look,2500);else $('#how').textContent='No Wi-Fi found yet. Type the name of yours, or load this page again.';
+}
+look();$('#s').oninput=mark;
+$('#show').onclick=e=>{const hide=$('#p').type==='text';$('#p').type=hide?'password':'text';e.target.textContent=hide?'Show':'Hide';e.target.setAttribute('aria-pressed',!hide)};
+$('#f').onsubmit=e=>{e.preventDefault();$('#f').hidden=true;$('#done').hidden=false;$('#done h1').focus();scrollTo(0,0);
+  fetch('/wifisave?ssid='+encodeURIComponent($('#s').value)+'&psk='+encodeURIComponent($('#p').value)).catch(()=>{})};
+$('#again').onclick=()=>{$('#done').hidden=true;$('#f').hidden=false;$('#p').focus()};
+</script></body></html>

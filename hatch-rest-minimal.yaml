@@ -97,7 +97,6 @@ wifi:
   password: !secret wifi_password
   power_save_mode: none          # avoids audio stream stutter
   ap:
-    ssid: "Hatch-Rest Fallback"
     password: !secret ap_password
 
 captive_portal:

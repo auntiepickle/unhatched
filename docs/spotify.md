@@ -17,6 +17,27 @@ check the volume before you pick it.
 
 You need a Premium account. Spotify does not let free accounts play to Connect speakers of this kind.
 
+## Playlists that start from the Hatch
+
+The web page can show your playlists beside the Hatch's own sounds and start them without the Spotify app: from Sounds, from
+the quick controls over the lamp, from a scene, or at bedtime.
+
+- **Sign the Hatch in once.** Pick it in the Spotify app as described above. From then on it keeps that login, also after a
+  power cut, and connects by itself when a playlist is started. "Sign the Hatch out of Spotify" (Playlists, at the bottom)
+  forgets it.
+- **Add a playlist** by its link (in the Spotify app: the three dots, Share, Copy link), or pick it from your own playlists.
+- **Playlists whose name starts with "Hatch"** ("Hatch: Bedtime Stories", "Hatch Christmas") show up by themselves, without
+  that first word. The Hatch looks when you open "Choose from your Spotify" and when you pick it in the app.
+- **At bedtime** a playlist can take the place of the sound, for 15 to 90 minutes or to its end. The story that is on may
+  finish; then the bedtime sound takes over. If Spotify cannot be reached within a minute, or the
+  music stops for 20 seconds on the way, the bedtime sound starts instead; after a power cut it is the bedtime sound that comes
+  back. Only a pause by hand stays quiet.
+- The first hundred tracks of a playlist are played, in their order. One that Spotify cannot deliver is passed over. It takes ten to thirty seconds until one starts.
+
+The login is kept in the Hatch's flash, not encrypted: somebody who has the device in their hands and reads its memory can get
+it. To make it worthless, change your password or use "Sign out everywhere" on your Spotify account page. Anyone who can open
+the Hatch's web page can start the playlists that are on it and see the names of yours.
+
 ## What to expect
 
 - **One sound at a time.** Starting Spotify stops the sound loop, a story or a stream (`Sound` shows `Off`).
@@ -28,8 +49,8 @@ You need a Premium account. Spotify does not let free accounts play to Connect s
   really starts.
 - **`Now Playing`** shows `spotify|Title - Artist`; **`Spotify Connect`** (a diagnostic sensor) shows
   `starting`, `ready`, `connected` or `playing`.
-- **After a restart of the Hatch** it is ready again about a minute and a half after power-up. It does not keep
-  your login: pick it again in the app. Apps on the same network always see it; an app on another network only
+- **After a restart of the Hatch** it is ready again about a minute and a half after power-up. It keeps the login
+  for the playlists on its own page; to play from the app, pick it there again. Apps on the same network always see it; an app on another network only
   sees it while it is logged in.
 - **Anyone on your network can play to it,** as with any Connect speaker that is found on the network.
 

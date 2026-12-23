@@ -1,0 +1,169 @@
+name: iOS app to TestFlight
+
+# Signs the app and sends it to App Store Connect, where TestFlight hands it to the testers. Only by hand, and only with
+# the account owner's key, which is kept in the GitHub environment "testflight" (docs: ios/TESTFLIGHT.md).
+# GitHub shows the button "Run workflow" only for workflows that are on the default branch; a push to ios/testflight does the same.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['ios/testflight']
+
+permissions:
+  contents: read
+  actions: read       # to take the finished app of an earlier run
+
+concurrency:
+  group: testflight
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  NSUnbufferedIO: "YES"
+
+# Macs are scarce, and a job that finds none within 15 minutes is dropped, with the approval it had. So the owner is asked last:
+# find:       has this very app been built before? Then it is not built again.
+# build:      without a signature, on a Mac with Xcode 27. No approval needed.
+# rehearsal:  opens the finished app on the kind of Mac that signs it, without any key. No approval needed.
+# testflight: signs and uploads, after the approval. The key exists in this job only.
+jobs:
+  find:
+    name: Look for the finished app
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.look.outputs.run }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=Unhatched-archive&per_page=20" --jq '.artifacts[]
+              | select(.expired | not) | select(.workflow_run.head_branch == "ios/testflight")
+              | [.workflow_run.id, .workflow_run.head_sha] | @tsv' |
+            while read -r run sha; do
+              if git cat-file -e "$sha^{commit}" 2>/dev/null &&
+                 git diff --quiet "$sha" HEAD -- ios/Unhatched ios/project.yml components/hatch_rest/lamp.pack; then
+                echo "Run $run has built this app already."
+                echo "run=$run" >> "$GITHUB_OUTPUT"
+                break
+              fi
+            done
+
+  build:
+    name: Build without a signature
+    needs: find
+    if: ${{ needs.find.outputs.run == '' }}
+    runs-on: xcode-27
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Make the Xcode project
+        run: |
+          brew install xcodegen
+          xcodegen generate --spec ios/project.yml
+
+      - name: Build
+        run: |
+          xcodebuild archive -project ios/Unhatched.xcodeproj -scheme Unhatched -destination 'generic/platform=iOS' \
+            -archivePath build/Unhatched.xcarchive CODE_SIGNING_ALLOWED=NO \
+            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" | xcbeautify --renderer github-actions
+          tar -C build -czf Unhatched.xcarchive.tar.gz Unhatched.xcarchive      # keeps permissions and links, which artifacts lose
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Unhatched-archive
+          path: Unhatched.xcarchive.tar.gz
+          if-no-files-found: error
+          retention-days: 3
+
+  rehearsal:
+    name: Rehearse without the key
+    needs: [find, build]
+    if: ${{ !cancelled() && needs.find.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
+    runs-on: macos-26-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: Unhatched-archive
+          run-id: ${{ needs.find.outputs.run || github.run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Unpack
+        run: |
+          mkdir -p build
+          tar -C build -xzf Unhatched.xcarchive.tar.gz
+          xcodebuild -version
+
+      - name: Export without an account
+        run: |
+          plutil -p build/Unhatched.xcarchive/Info.plist
+          printf '%s' '{"method":"app-store-connect","destination":"export","signingStyle":"automatic","teamID":"AAAAAAAAAA"}' > build/try.json
+          plutil -convert xml1 -o build/try.plist build/try.json
+          # It cannot succeed without an account. What it says shows whether this Xcode takes the app at all.
+          xcodebuild -exportArchive -archivePath build/Unhatched.xcarchive -exportPath build/try -exportOptionsPlist build/try.plist 2>&1 | tee try.log || true
+          grep -qiE 'no accounts|no account for team|no profiles for|no signing certificate' try.log ||
+            { echo "::error::This Xcode stopped at something else than the missing account"; exit 1; }
+
+  testflight:
+    name: Sign and upload
+    needs: [find, rehearsal]
+    if: ${{ !cancelled() && needs.rehearsal.result == 'success' }}
+    runs-on: macos-26-intel
+    environment: testflight
+    timeout-minutes: 45
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: Unhatched-archive
+          run-id: ${{ needs.find.outputs.run || github.run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Unpack
+        run: |
+          mkdir -p build
+          tar -C build -xzf Unhatched.xcarchive.tar.gz
+          xcodebuild -version
+
+      # The key is in the environment of this step only, and in a file that goes away with it.
+      - name: Sign and upload
+        env:
+          ASC_KEY: ${{ secrets.ASC_KEY }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          for name in ASC_KEY ASC_KEY_ID ASC_ISSUER_ID TEAM_ID; do
+            [[ -n "${!name}" ]] || { echo "::error::The secret for $name is missing in the environment testflight"; exit 1; }
+          done
+          key="$RUNNER_TEMP/AuthKey.p8"
+          trap 'rm -f "$key"' EXIT
+          (umask 077; printf '%s\n' "$ASC_KEY" > "$key")
+          cat > build/export.plist <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>teamID</key><string>$TEAM_ID</string>
+            <key>testFlightInternalTestingOnly</key><true/>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath build/Unhatched.xcarchive -exportPath build/export \
+            -exportOptionsPlist build/export.plist -allowProvisioningUpdates \
+            -authenticationKeyPath "$key" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"

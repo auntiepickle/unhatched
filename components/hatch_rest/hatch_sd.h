@@ -105,6 +105,19 @@ inline float current() {
 extern "C" void hatch_audio_tap(const uint8_t *data, size_t len, uint8_t channels) { hatch_level::push(data, len, channels); }
 
 namespace hatch_sd {
+// The file of a Sound option, relative to the card's root; nullptr for "Off" and unknown names.
+inline const char *sound_path(const std::string &name) {
+  static const struct { const char *name, *path; } REST[] = {      // the twelve sounds of the Rest itself
+    {"Water", "Rest_Sounds/WAV/002_waterstreamsmallclose16.wav"}, {"White Noise", "Rest_Sounds/WAV/003_pinknoise16.wav"},
+    {"Ocean", "Rest_Sounds/WAV/005_oceanwaves16.wav"}, {"Rain", "Rest_Sounds/WAV/007_rain16.wav"},
+    {"Wind", "Rest_Sounds/WAV/006_wind16.wav"}, {"Crickets", "Rest_Sounds/WAV/010_crickets16.wav"},
+    {"Heartbeat", "Rest_Sounds/WAV/001_heartbeat.wav"}, {"Dryer", "Rest_Sounds/WAV/004_dryerclothes16.wav"},
+    {"Birds", "Rest_Sounds/WAV/009_birdschorus16.wav"}, {"Brahms", "Rest_Sounds/WAV/011_brahms16.wav"},
+    {"Twinkle", "Rest_Sounds/WAV/013_twinkle16.wav"}, {"Rock-a-bye", "Rest_Sounds/WAV/014_rockabye16.wav"}};
+  for (const auto &s : REST) if (name == s.name) return s.path;
+  return stock_sound_path(name);
+}
+
 static const char *const TAG = "hatch_sd";
 static sdmmc_card_t *card = nullptr;
 static bool mounted = false;

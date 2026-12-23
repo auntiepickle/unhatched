@@ -1,0 +1,61 @@
+# The Xcode project, made by XcodeGen: `xcodegen generate --spec ios/project.yml`. The .xcodeproj itself is not kept.
+name: Unhatched
+options:
+  deploymentTarget:
+    iOS: "17.0"
+  developmentLanguage: en
+settings:
+  base:
+    SWIFT_VERSION: "5.0"                # the language mode; the compiler is Xcode 27's
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  Unhatched:
+    type: application
+    platform: iOS
+    sources:
+      - path: Unhatched
+        excludes: [Info.plist]
+      - path: ../components/hatch_rest/lamp.pack     # the rendered lamp, the same file that the Hatch serves for its page
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.auntiepickle.unhatched
+        TARGETED_DEVICE_FAMILY: "1"     # iPhone, the Duo included. Here and not above: XcodeGen sets "1,2" for each target
+        INFOPLIST_FILE: Unhatched/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: NO    # Look.swift names the colours itself
+        CODE_SIGN_STYLE: Automatic
+        "CODE_SIGN_IDENTITY[sdk=iphonesimulator*]": "-"     # signed locally: without any signature there is no Keychain
+  UnhatchedTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [UnhatchedTests]
+    dependencies:
+      - target: Unhatched
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.auntiepickle.unhatched.tests
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: YES
+  UnhatchedUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UnhatchedUITests]
+    dependencies:
+      - target: Unhatched
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.auntiepickle.unhatched.uitests
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Unhatched:
+    build:
+      targets:
+        Unhatched: all
+        UnhatchedTests: [test]
+        UnhatchedUITests: [test]
+    test:
+      targets: [UnhatchedTests, UnhatchedUITests]

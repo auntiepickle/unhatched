@@ -1,9 +1,10 @@
 --- a/cspot/src/AccessKeyFetcher.cpp
 +++ b/cspot/src/AccessKeyFetcher.cpp
-@@ -26,15 +26,44 @@
+@@ -26,15 +26,45 @@
  
  #include "protobuf/login5.pb.h"  // for LoginRequest
  
++#include <mutex>
 +#include "esp_timer.h"  // HATCH PATCH
 +
  using namespace cspot;
@@ -46,7 +47,15 @@
  AccessKeyFetcher::AccessKeyFetcher(std::shared_ptr<cspot::Context> ctx)
      : ctx(ctx) {}
  
-@@ -66,7 +95,21 @@
+@@ -61,12 +91,29 @@
+ }
+ 
+ void AccessKeyFetcher::updateAccessKey() {
++  // HATCH PATCH: the receiver has a fetcher of its own for playlists, and the messages below are static.
++  static std::mutex hatchOneAtATime;
++  std::scoped_lock hatchLock(hatchOneAtATime);
+   if (keyPending) {
+     // Already pending refresh request
      return;
    }
  
@@ -68,7 +77,7 @@
  
    // Prepare a protobuf login request
    static LoginRequest loginRequest = LoginRequest_init_zero;
-@@ -90,8 +133,8 @@
+@@ -90,8 +137,8 @@
        &bell::nanopb::encodeVector;
    loginRequest.login_method.stored_credential.data.arg = &ctx->config.authData;
  
@@ -79,7 +88,7 @@
    bool success = false;
  
    do {
-@@ -125,8 +168,21 @@
+@@ -125,8 +172,21 @@
  
        this->expiresAt =
            ctx->timeProvider->getSyncedTimestamp() + (expiresIn * 1000);
@@ -471,10 +480,13 @@
  #include "SpircHandler.h"
  
  #include <cstdint>      // for uint8_t
-@@ -21,6 +22,11 @@
+@@ -21,6 +22,14 @@
  
  using namespace cspot;
  
++void hatch_cspot_context(const char* uri);  // HATCH PATCH: hatch_spotify_cspot.cc
++void hatch_cspot_new_queue();               // HATCH PATCH: the same
++
 +// HATCH PATCH: the last play (0) or pause (1) pressed since the track now loading was asked for, or -1. Loading takes
 +// about four seconds, and what was decided at its start (a paused hand-over stays paused) used to overrule a play
 +// pressed meanwhile: the app showed it playing, and the Hatch stayed silent.
@@ -483,7 +495,7 @@
  SpircHandler::SpircHandler(std::shared_ptr<cspot::Context> ctx) {
    this->playbackState = std::make_shared<PlaybackState>(ctx);
    this->trackQueue = std::make_shared<cspot::TrackQueue>(ctx, playbackState);
-@@ -33,6 +39,11 @@
+@@ -33,6 +42,16 @@
  
    auto trackLoadedCallback = [this](std::shared_ptr<QueuedTrack> track,
                                      bool paused = false) {
@@ -492,10 +504,87 @@
 +    if (pressed >= 0)
 +      paused = pressed == 1;
 +
++    // HATCH PATCH: a track that is loaded (not one that follows another by itself) is always the head of the queue, so
++    // what is heard next is no step to the next track. Without this, a list changed in the app while its next track was
++    // already decoded made the queue run one ahead, and every track was cut off by the one after it.
++    trackQueue->notifyPending = true;
++
      playbackState->setPlaybackState(paused ? PlaybackState::State::Paused
                                             : PlaybackState::State::Playing);
      playbackState->updatePositionMs(track->requestedPosition);
-@@ -185,8 +196,16 @@
+@@ -41,7 +60,25 @@
+ 
+     // Send playback start event, pause/unpause per request
+     sendEvent(EventType::PLAYBACK_START, (int)track->requestedPosition);
+-    sendEvent(EventType::PLAY_PAUSE, paused);
++
++    // HATCH PATCH: play or pause pressed since the look above (telling Spotify takes a moment) counts, too. And once more
++    // after the event: setPause() notes a press before it reports it, so whichever of the two comes last reports the press.
++    // Spotify hears of it only then: "playing" must not stand for as long as the network takes.
++    const bool told = paused;
++    int late = hatchPressed.exchange(-1);
++    while (true) {
++      if (late >= 0)
++        paused = late == 1;
++      sendEvent(EventType::PLAY_PAUSE, paused);
++      late = hatchPressed.exchange(-1);
++      if (late < 0 || (late == 1) == paused)
++        break;
++    }
++    if (paused != told) {
++      playbackState->setPlaybackState(paused ? PlaybackState::State::Paused
++                                             : PlaybackState::State::Playing);
++      this->notify();
++    }
+   };
+ 
+   this->ctx = ctx;
+@@ -77,7 +114,12 @@
+       subscriptionLambda);
+ }
+ 
+-void SpircHandler::loadTrackFromURI(const std::string& uri) {}
++// HATCH PATCH: upstream declares this and leaves it empty. Here it takes a whole "load" frame (serialized, as the Spotify app
++// sends one) made by the receiver itself, so that the Hatch can start a playlist without the app.
++void SpircHandler::loadTrackFromURI(const std::string& hatchFrame) {
++  std::vector<uint8_t> data(hatchFrame.begin(), hatchFrame.end());
++  handleFrame(data);
++}
+ 
+ void SpircHandler::notifyAudioEnded() {
+   playbackState->updatePositionMs(0);
+@@ -90,6 +132,8 @@
+ 
+   // get HEAD track
+   auto currentTrack = trackQueue->consumeTrack(nullptr, offset);
++  if (!currentTrack)
++    return;  // HATCH PATCH
+ 
+   // Do not execute when meta is already updated
+   if (trackQueue->notifyPending) {
+@@ -100,11 +144,17 @@
+     // Reset position in queued track
+     currentTrack->requestedPosition = 0;
+   } else {
+-    trackQueue->skipTrack(TrackQueue::SkipDirection::NEXT, false);
++    // HATCH PATCH: the player has passed over the tracks that failed to load, so the queue does, too. Upstream moved on by
++    // one: from then on the app and the page showed the wrong track, and the end of the queue was missed.
++    do {
++      trackQueue->skipTrack(TrackQueue::SkipDirection::NEXT, false);
++      // we moved to next track, re-acquire currentTrack again
++      currentTrack = trackQueue->consumeTrack(nullptr, offset);
++    } while (currentTrack && currentTrack->state == QueuedTrack::State::FAILED &&
++             !trackQueue->isFinished());
+     playbackState->updatePositionMs(0);
+-
+-    // we moved to next track, re-acquire currentTrack again
+-    currentTrack = trackQueue->consumeTrack(nullptr, offset);
++    if (!currentTrack)
++      return;
+   }
+ 
+   this->notify();
+@@ -185,10 +235,19 @@
  
        playbackState->setActive(true);
  
@@ -512,18 +601,22 @@
 +                                          : PlaybackState::State::Playing);
  
        playbackState->syncWithRemote();
++      hatch_cspot_context(playbackState->remoteFrame.state.context_uri);  // HATCH PATCH
  
-@@ -197,7 +216,8 @@
+       // Update track list in case we have a new one
+       trackQueue->updateTracks(playbackState->remoteFrame.state.position_ms,
+@@ -197,7 +256,9 @@
        this->notify();
  
        // Stop the current track, if any
 -      trackPlayer->resetState();
 +      hatchPressed = -1;  // HATCH PATCH
 +      trackPlayer->resetState(hatchStartPaused);  // HATCH PATCH
++      hatch_cspot_new_queue();                    // HATCH PATCH: after the reset, nothing of the old queue comes any more
        break;
      }
      case MessageType_kMessageTypeReplace: {
-@@ -249,6 +269,7 @@
+@@ -249,6 +310,7 @@
    bool skipped = trackQueue->skipTrack(dir);
  
    // Reset track state
@@ -531,7 +624,7 @@
    trackPlayer->resetState(!skipped);
  
    // send NEXT or PREV event only when successful
-@@ -283,6 +304,7 @@
+@@ -283,6 +345,7 @@
  }
  
  void SpircHandler::setPause(bool isPaused) {
@@ -1026,9 +1119,39 @@
    }
  }
  
+@@ -452,7 +554,7 @@
+   if (prevTrack == nullptr) {
+     offset = 0;
+ 
+-    return preloadedTracks[0];
++    return preloadedTracks.empty() ? nullptr : preloadedTracks[0];  // HATCH PATCH: upstream did not look
+   }
+ 
+   // if (currentTracksIndex + preloadedTracks.size() >= currentTracks.size()) {
 --- a/cspot/bell/main/io/HTTPClient.cpp
 +++ b/cspot/bell/main/io/HTTPClient.cpp
-@@ -79,6 +79,11 @@
+@@ -1,6 +1,8 @@
+ #include "HTTPClient.h"
+ 
+ #include <string.h>   // for memcpy
++#include <cstdlib>    // for strtoul
++#include <string>     // for getline
+ #include <algorithm>  // for transform
+ #include <cassert>    // for assert
+ #include <cctype>     // for tolower
+@@ -73,12 +75,23 @@
+   this->httpBufferAvailable = 0;
+ 
+   while (1) {
++    // HATCH PATCH: room for a line of 2 KB, whatever came before. Upstream had 1 KB for all of them together, which
++    // open.spotify.com's answers do not fit into.
++    if (httpBufferAvailable > 16 * 1024)
++      throw std::runtime_error("Response too large");
++    if (httpBuffer.size() < httpBufferAvailable + 2048)
++      httpBuffer.resize(httpBufferAvailable + 2048);
+     socketStream.getline((char*)httpBuffer.data() + httpBufferAvailable,
+                          httpBuffer.size() - httpBufferAvailable);
+ 
      prevbuflen = httpBufferAvailable;
      httpBufferAvailable += socketStream.gcount();
  
@@ -1039,6 +1162,45 @@
 +
      // Restore delimiters
      memcpy(httpBuffer.data() + httpBufferAvailable - 2, "\r\n", 2);
+ 
+@@ -102,6 +115,7 @@
+   }
+ 
+   this->responseHeaders = {};
++  this->responseHeaders.push_back({":status", std::to_string(status)});  // HATCH PATCH: nobody could ask for it
+ 
+   // Headers have benen read
+   for (int headerIndex = 0; headerIndex < numHeaders; headerIndex++) {
+@@ -159,9 +173,30 @@
+ }
+ 
+ void HTTPClient::Response::readRawBody() {
++  // HATCH PATCH: an answer in chunks (no length up front) was read as empty.
++  if (!hasContentSize && rawBody.empty() && header("transfer-encoding").find("chunked") != std::string_view::npos) {
++    std::string line;
++    while (std::getline(socketStream, line)) {
++      const size_t size = strtoul(line.c_str(), nullptr, 16), have = rawBody.size();
++      if (size == 0 || size > 600 * 1024 - have) {
++        if (size) rawBody.clear();
++        break;
++      }
++      rawBody.resize(have + size);
++      socketStream.read((char*)rawBody.data() + have, size);
++      if ((size_t)socketStream.gcount() != size) {
++        rawBody.clear();
++        break;
++      }
++      std::getline(socketStream, line);
++    }
++    return;
++  }
+   if (contentSize > 0 && rawBody.size() == 0) {
+     rawBody = std::vector<uint8_t>(contentSize);
+     socketStream.read((char*)rawBody.data(), contentSize);
++    if ((size_t)socketStream.gcount() != contentSize)
++      rawBody.clear();  // HATCH PATCH: half an answer is none
+   }
+ }
  
 --- a/cspot/bell/main/io/TLSSocket.cpp
 +++ b/cspot/bell/main/io/TLSSocket.cpp
@@ -1067,3 +1229,86 @@
    if ((ret = mbedtls_ssl_config_defaults(&conf, MBEDTLS_SSL_IS_CLIENT,
                                           MBEDTLS_SSL_TRANSPORT_STREAM,
                                           MBEDTLS_SSL_PRESET_DEFAULT)) != 0) {
+--- a/cspot/bell/main/io/URLParser.cpp
++++ b/cspot/bell/main/io/URLParser.cpp
+@@ -1,53 +1,34 @@
+ #include "URLParser.h"
+ 
+-namespace bell {
++#include <string_view>
+ 
+-#ifdef BELL_DISABLE_REGEX
++// HATCH PATCH: upstream takes an address apart with std::regex, which needs about 160 bytes of stack for every character:
++// 27 KB for an address of 170 characters, more than the receiver's whole stack. Its other way (BELL_DISABLE_REGEX, which the
++// firmware builds with) copies into a fixed buffer without looking. This one does what the expression says:
++//   ^(?:([^:/?#]+):)?(?://([^/?#]*))?([^?#]*)(\?(?:[^#]*))?(#(?:.*))?
++namespace bell {
+ void URLParser::parse(const char* url, std::vector<std::string>& match) {
++  std::string_view rest(url);
++  match.assign(6, "");
+   match[0] = url;
+-  char scratch[512];
+-
+-  /* Parsing the following (http|https://[host][/path][?query]#hash] as in regex 
+-     * below. This needs to be changed if you update that regex */
+-
+-  // get the schema
+-  if (sscanf(url, "%[^:]:/", scratch) > 0)
+-    match[1] = scratch;
+-
+-  // get the host
+-  if (sscanf(url, "htt%*[^:]://%512[^/#?]", scratch) > 0)
+-    match[2] = scratch;
+-
+-  // get the path
+-  url = strstr(url, match[2].c_str()) + match[2].size();
+-  if (sscanf(url, "/%512[^?]", scratch) > 0)
+-    match[3] = scratch;
+-  else if (*url && *url != '?' && *url != '#')
+-    url++;
+-
+-  // get the query
+-  if (match[3].size())
+-    url += match[3].size() + 1;
+-  if (sscanf(url, "?%512[^#]", scratch) > 0)
+-    match[4] = scratch;
+-
+-  // get the hash
+-  if (match[4].size())
+-    url += match[4].size() + 1;
+-  if (sscanf(url, "#%512s", scratch) > 0)
+-    match[5] = scratch;
+-
+-  // fix the acquired items
+-  match[3] = "/" + match[3];
+-  if (match[4].size())
+-    match[4] = "?" + match[4];
+-
+-  // need at least schema and host
+-  if (match[1].size() == 0 || match[2].size() == 0)
+-    match.clear();
++  auto take = [&](const char* until) {
++    const size_t end = rest.find_first_of(until);
++    std::string part(rest.substr(0, end));
++    rest = end == std::string_view::npos ? std::string_view() : rest.substr(end);
++    return part;
++  };
++  const size_t colon = rest.find_first_of(":/?#");
++  if (colon != std::string_view::npos && colon > 0 && rest[colon] == ':') {
++    match[1] = std::string(rest.substr(0, colon));
++    rest = rest.substr(colon + 1);
++  }
++  if (rest.substr(0, 2) == "//") {
++    rest = rest.substr(2);
++    match[2] = take("/?#");
++  }
++  match[3] = take("?#");
++  if (!rest.empty() && rest[0] == '?')
++    match[4] = take("#");
++  match[5] = std::string(rest);
+ }
+-#else
+-const std::regex URLParser::urlParseRegex = std::regex(
+-    "^(?:([^:/?#]+):)?(?://([^/?#]*))?([^?#]*)(\\?(?:[^#]*))?(#(?:.*))?");
+-#endif
+ }  // namespace bell

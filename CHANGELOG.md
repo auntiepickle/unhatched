@@ -7,10 +7,62 @@ All notable changes to this project are documented in this file. The format is b
 ## [Unreleased]
 
 ### Added
+- **`Start Bedtime`** (button): the schedule's bedtime, now: its light, volume, playlist or sound, and the clock goes dark. The
+  page's scene Bedtime and Siri start the same one, so there is only one bedtime.
+- **`Child Lock`** (switch, off at first): the ring and every button do nothing, and the clock says LOC while it is on. The page, the schedule and
+  Home Assistant work on. Without a phone: hold Volume - and Brightness - together for five seconds.
+- **The setup page is the Hatch's own** (`components/hatch_rest/setup.html`, `hatch_setup.h`), in place of ESPHome's: it lists each
+  Wi-Fi once, shows the password on request, and says how to see that it worked and which address to open. It also answers when a
+  Hatch has lost its Wi-Fi. **Its network is named like the Hatch** (`hatch-rest-1a2b3c`, no longer `Hatch-Rest Fallback`), and
+  that name is its address, too. [The first start](docs/first-start.md) goes through it.
+- **What the ring and two of the buttons do can be chosen**, on the page (Settings or More, "Buttons") and in Home Assistant:
+  `Ring Tap Action`, `Ring Double Tap Action`, `Ring Triple Tap Action`, `Ring Hold Action`, `Nightlight Button Action`,
+  `Connect Button Action` (selects). Besides what they did before: the bedtime sound on or off, start bedtime, wake up,
+  everything off, clock on or off, nothing. They start as they were; only the release image's "two arrows" button starts with
+  nothing, because the toot needs Home Assistant. **`Ring At Night`** (switch, off): double tap, triple tap and hold also while
+  the clock is dark ([gestures](docs/gestures.md)).
+- **The clock has its own quick controls**: a tap on the lamp's clock opens them (on and off, brightness, faces). Until now a
+  tap there did the same as one on the light. On a short screen the lamp moves up, so that the clock stays in view.
+- **`Sleep Timer`** (number, minutes, 0 = none; counts down by itself): then the sound goes off, and the light with
+  **`Sleep Timer Light`** (switch, on at first). It runs on the device. It ends early at bedtime and wake-up time, when
+  a scene or Home Assistant starts a night or a nap (the clock goes dark and a sound begins, within a minute) unless it was set in
+  the ten minutes before, and two minutes after everything was turned off by hand; after a power cut it starts over
+  (`components/hatch_rest/hatch_evening.h`).
+- **The schedule's lights can be chosen: `Bedtime Light` and `Wake Light`** (texts: `15 ff4d8c`, `30 white`, `off 15 ff4d8c`).
+  They start as they were: dim pink, and soft white where `Morning Light` is on. On the page each has a screen with colors,
+  brightness and "Show it for a moment".
+- **`Clock Brightness`** (number, 50 % = as it was): the 21 steps of the clock's chip.
+- **Plus and minus beside the page's sliders** for volume and brightness: a tap is one step, holding goes on.
+- **Spotify playlists on the device's own page**, started by the device itself (`components/hatch_rest/hatch_shelf.h`,
+  `/playlists`): beside the sounds, in the quick controls, in scenes and at bedtime (then the bedtime sound takes over). Add
+  them by link or from the account; playlists whose name starts with "Hatch" show up by themselves. The device keeps the
+  Spotify login for this (docs/spotify.md says how, and how to forget it). An announcement during the bedtime playlist ends it,
+  and the bedtime sound follows. Not tried on a device yet.
+- **At night an announcement no longer ends the sound**: while the clock is dark, a card sound that a stream interrupts comes
+  back three seconds after it, when the stream was shorter than a minute and nobody chose something else.
 - **The device's own page** (`www/hatch-config.js`) replaces ESPHome's built-in one: the lamp as the light switch, in the
   colour and brightness of the real one; sounds, scenes, volume; a schedule with a picture of the day; updates; Wi-Fi and
-  Spotify status. Every command goes by the entity's name, a failed one is reported, and the page does not redraw under
-  the user's fingers. `tests/webui` tests it against a stand-in and on a device.
+  Spotify status. It is laid out for every phone from 320 px wide to an iPhone Duo, folded, open and sideways, with nothing
+  on the fold. Every tap shows at once and is taken back when the device does not get it; scrolling over a slider does not
+  change it; a connection that has gone silent is noticed after 25 seconds. `tests/webui` tests it against a stand-in and on
+  a device, and measures every screen at 22 sizes.
+- **The lamp on the page is a 3D render that turns**: drag it, or use the arrow keys; the clock goes round with it, and the
+  buttons and the cable's port are on the back. The page puts it together from layers in the light's colour and brightness.
+  The device serves them itself at `/lamp` (141 KB, kept by the browser after the first visit).
+- **`Stop Sound`** (button): stops whatever plays, Spotify and streams included. Holding the ring pauses Spotify, too.
+- **`Bedtime Volume`** (number, 25 % at first): what the on-device schedule sets the volume to at bedtime. Until now the
+  night was as loud as the afternoon had been.
+- **`Morning Light`** (switch, off at first): at the schedule's wake-up time a soft white light comes up over a minute, instead
+  of the light going off.
+- **Full screen lamp, quick controls over it**: the first screen is the lamp, what plays, Stop, and "Controls". That button or a
+  tap on the lamp opens a small sheet with Light, Sound, Scenes and More; "Full screen" on the same spot, another tap on the
+  lamp or a swipe down puts it away. A tap on the lamp no longer switches the light: the light has its own on/off button.
+  Left alone for twenty seconds the sheet goes by itself (Settings, "Full screen after 20 seconds"). Sideways the controls stand
+  beside the lamp.
+- **The clock's faces move on the page, too**: the lamp in the page plays the same pictures as the Hatch (`tests/webui/faces.py`
+  takes them from `display_art.h` and checks that they stay the same).
+- **`/card-file` answers `Range` requests** and `/sound-path` knows the twelve Rest sounds, so a phone can play a few seconds
+  of any of them.
 - **`Time Zone`** (text, a POSIX rule kept in flash), which the page can set from the phone, and **`Firmware Version`**.
 - **Spotify on the device itself (alpha):** the Hatch is a Spotify Connect speaker with no server and no Home
   Assistant. An app on the same network sees it in its device list (the device's name; `spotify_name` sets
@@ -71,6 +123,11 @@ All notable changes to this project are documented in this file. The format is b
   use the Hatch). Both off by default. The audio stream carries an `icy-name` header, which marks it as live.
 
 ### Fixed
+- **Next Sound never lands on an alarm.** The card's sounds are in order of the alphabet, and after Airplane Cabin came three alarms.
+- **While the clock is off the ring and the night light button come on softly** (at most 15 %, the night light 5 %), and the bedtime
+  sound starts at the bedtime volume. A new Hatch starts at 30 % instead of full white.
+- **The page:** minus never switches the light on; full screen shows only the lamp; Stop, then Play brings back what played;
+  playlists are there on the first opening; no white flash when it opens in the dark.
 - **Updates from GitHub:** the HTTP client's send buffer (512 bytes) was too small for the address GitHub redirects a
   release download to, so the `Firmware` entity could not check or install. Now 2048; proven on a device.
 - Spotify: quick repeated skips, requests lost while the connection is rebuilt, a seek before the first track has opened,

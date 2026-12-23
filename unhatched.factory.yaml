@@ -2,7 +2,7 @@
 # Unhatched: the release image for the web installer (no credentials inside).
 # =============================================================================
 # Built by CI for every release and flashed from the install page. After the first install, join the device's
-# hotspot "Hatch-Rest Fallback" and set your Wi-Fi in the captive portal; Home Assistant then discovers the device.
+# own network (hatch-rest-1a2b3c) and pick your Wi-Fi on the page that opens; Home Assistant then discovers the device.
 # (Improv Serial, setting Wi-Fi from the install page over the wires, needs ESPHome 2026.10 and comes with 0.2.)
 # Wi-Fi and an API key set later are stored in flash and survive updates, which the Firmware update entity installs
 # from the GitHub release manifest. Users who want credentials compiled in copy hatch-rest.yaml instead. Not for
@@ -13,6 +13,7 @@ substitutions:
   name: hatch-rest
   friendly_name: Hatch Rest
   components_source: components   # CI builds the release image from the tagged checkout
+  connect_button_does: "Nothing"  # the toot needs Home Assistant
 
 packages:
   unhatched: !include unhatched.yaml

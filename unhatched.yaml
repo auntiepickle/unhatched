@@ -35,6 +35,9 @@ substitutions:
   # Bluetooth is only for Wi-Fi setup and is switched off while Wi-Fi works (see esp32_ble below). A config that
   # uses Bluetooth for something else (hatch-rest-ble.yaml) sets this to "false" and enable_on_boot to true.
   bluetooth_for_setup_only: "true"
+  # What the "two arrows" button does until something else is chosen (select Connect Button Action). The toot comes from Home
+  # Assistant, so the release image, which most people run without it, starts with "Nothing".
+  connect_button_does: "Toot"
 
 # Settings (light, clock display, last sound, schedule) are written to flash at most every 10 s instead of ESPHome's
 # 60 s, so a change made just before a power cut is not lost (the maintainer, 11-02). Writes happen only on a change.
@@ -47,7 +50,7 @@ esphome:
   min_version: 2026.7.0          # tested only on 2026.7.4 (components/speaker is a patched copy of that release)
   project:
     name: auntiepickle.unhatched
-    version: "0.1.1-alpha.5"
+    version: "0.1.1-alpha.6"
   on_boot:
     - priority: -100
       then:
@@ -55,6 +58,7 @@ esphome:
         - lambda: |-
             hatch_spotify::player.on_audio = [](const uint8_t *d, size_t n) { hatch_level::push(d, n, 1); };   // light sync
             hatch_spotify::setup("${spotify_name}", id(i2s_speaker));
+            hatch_shelf::setup();
         - lambda: 'id(firmware_version).publish_state(ESPHOME_PROJECT_VERSION);'
         - lambda: 'id(volume_pct).publish_state(roundf(id(hatch_player).volume * 100.0f));'   # the Volume slider's start value
         # After a power cut, bring back the loop sound that was playing (the maintainer, 11-02: a toddler pulls the
@@ -72,6 +76,13 @@ esphome:
             if (i > 0 && id(sd_sound).current_option() == std::string("Off")) {
               auto c = id(sd_sound).make_call(); c.set_index(i); c.perform();
             }
+            // A sleep timer that was running starts over: how much was left is not known, and without it the sound
+            // that has just come back would play until somebody stops it.
+            if (id(sleep_timer_set) > 0) id(sleep_timer).make_call().set_value(id(sleep_timer_set)).perform();
+    # The setup page (hatch_setup.h): before Wi-Fi (250) starts the captive portal, which would answer first otherwise.
+    - priority: 600
+      then:
+        - lambda: 'hatch_setup::setup();'
     # Priority 900 = after the I2C buses (setup_priority::BUS = 1000) and
     # before outputs/switches/lights (setup_priority::HARDWARE = 800), so the
     # expander is in a known state before anything drives it.
@@ -165,8 +176,7 @@ psram:
 # -----------------------------------------------------------------------------
 wifi:
   power_save_mode: none          # avoids audio stream stutter
-  ap:
-    ssid: "Hatch-Rest Fallback"
+  ap: {}                         # named like the Hatch (hatch-rest-1a2b3c), which is also its address: http://<name>.local
 
 captive_portal:
 
@@ -193,6 +203,7 @@ web_server:
   # stay off: with it ESPHome serves its own built-in page and never loads this one (so it was up to 0.1.1-alpha.4).
   js_url: ""
   js_include: www/hatch-config.js
+  css_include: www/hatch-page.css      # dark before the script is there: a phone at night
 
 # ESPHome Builder can adopt the device from this package (Settings > Add-ons > ESPHome Builder, "Adopt"); a copy of
 # the config with your own secrets is then kept there, and the firmware is rebuilt and updated from it.
@@ -213,22 +224,22 @@ ota:
       - lambda: |-
           hatch_ota::begin();
           uint8_t fr[6]; hatch_ota::progress_frame(fr, 0);
-          id(clock_uart).write_array(fr, 6); id(clock_uart).flush();
+          hatch_osd::send(id(clock_uart), fr, 6);
     on_progress:
       - lambda: |-
           uint8_t fr[6]; hatch_ota::progress_frame(fr, (int) x);
-          id(clock_uart).write_array(fr, 6); id(clock_uart).flush();
+          hatch_osd::send(id(clock_uart), fr, 6);
     on_end:
       - lambda: |-
           hatch_ota::stop_light();
           id(ota_done) = true;                                        // the chime plays after the reboot
           const uint8_t fr[6] = {0x08, 0x5E, 0x5C, 0x54, 0x79, 0x00};   // "donE"
-          id(clock_uart).write_array(fr, 6); id(clock_uart).flush();
+          hatch_osd::send(id(clock_uart), fr, 6);
     on_error:
       - lambda: |-
           hatch_ota::stop_light();
           const uint8_t fr[6] = {0x08, 0x79, 0x50, 0x50, 0x00, 0x00};   // "Err"
-          id(clock_uart).write_array(fr, 6); id(clock_uart).flush();
+          hatch_osd::send(id(clock_uart), fr, 6);
       - delay: 3s
       - lambda: |-
           // Put the light back as it was: a light call rewrites the outputs the update borrowed.
@@ -239,22 +250,22 @@ ota:
       - lambda: |-
           hatch_ota::begin();
           uint8_t fr[6]; hatch_ota::progress_frame(fr, 0);
-          id(clock_uart).write_array(fr, 6); id(clock_uart).flush();
+          hatch_osd::send(id(clock_uart), fr, 6);
     on_progress:
       - lambda: |-
           uint8_t fr[6]; hatch_ota::progress_frame(fr, (int) x);
-          id(clock_uart).write_array(fr, 6); id(clock_uart).flush();
+          hatch_osd::send(id(clock_uart), fr, 6);
     on_end:
       - lambda: |-
           hatch_ota::stop_light();
           id(ota_done) = true;                                        // the chime plays after the reboot
           const uint8_t fr[6] = {0x08, 0x5E, 0x5C, 0x54, 0x79, 0x00};   // "donE"
-          id(clock_uart).write_array(fr, 6); id(clock_uart).flush();
+          hatch_osd::send(id(clock_uart), fr, 6);
     on_error:
       - lambda: |-
           hatch_ota::stop_light();
           const uint8_t fr[6] = {0x08, 0x79, 0x50, 0x50, 0x00, 0x00};   // "Err"
-          id(clock_uart).write_array(fr, 6); id(clock_uart).flush();
+          hatch_osd::send(id(clock_uart), fr, 6);
       - delay: 3s
       - lambda: |-
           // Put the light back as it was: a light call rewrites the outputs the update borrowed.
@@ -291,6 +302,25 @@ update:
 button:
   - platform: restart
     name: Restart
+  # Stops whatever plays: Spotify, a stream, a card file or a loop. Not hung on the option "Off" of the Sound select:
+  # Spotify itself sets Sound to Off when it takes the speaker, and would pause itself.
+  - platform: template
+    id: stop_sound
+    name: Stop Sound
+    icon: mdi:stop
+    on_press:
+      - lambda: |-
+          hatch_shelf::chosen();
+          if (hatch_spotify::owns_speaker()) hatch_spotify_cspot_request_pause();
+          if (id(hatch_player).state != media_player::MEDIA_PLAYER_STATE_IDLE)
+            id(hatch_player).make_call().set_command(media_player::MEDIA_PLAYER_COMMAND_STOP).set_announcement(true).perform();
+          id(sd_sound).make_call().set_option("Off").perform();
+  # The schedule's bedtime, now: its light, volume, playlist or sound, clock off. The page's scene Bedtime and Siri use it.
+  - platform: template
+    name: Start Bedtime
+    icon: mdi:weather-night
+    on_press:
+      - script.execute: schedule_bedtime
   # Copy the Playtime library from HA onto the card (/Playtime/ only; pauses while audio plays).
   - platform: template
     name: Card Sync
@@ -375,6 +405,10 @@ globals:
     restore_value: yes
     initial_value: "false"
   - id: last_sound_idx     # the Sound select's last choice (0 = Off), kept in flash for the restore after a power cut
+    type: int
+    restore_value: yes
+    initial_value: "0"
+  - id: sleep_timer_set    # the minutes the running sleep timer was set to (0 = none), for a power cut in between
     type: int
     restore_value: yes
     initial_value: "0"
@@ -465,6 +499,10 @@ switch:
     name: Clock Display
     optimistic: true
     restore_mode: RESTORE_DEFAULT_ON
+    # A night begins (hatch_evening.h): a sleep timer from the evening before it ends. The action, not on_turn_off: it runs for
+    # every command, also when the clock is dark already.
+    turn_off_action:
+      - lambda: 'if (hatch_evening::timer.dark(millis())) id(sleep_timer).make_call().set_value(0).perform();'
   # Story Light: the light follows the voice while a story plays (see the 20 ms interval). On by default.
   - platform: template
     id: story_light
@@ -472,6 +510,40 @@ switch:
     icon: mdi:book-open-page-variant
     optimistic: true
     restore_mode: RESTORE_DEFAULT_ON
+  # Sleep Timer (number, below): when it is over the sound goes off, and with this switch on the light, too.
+  - platform: template
+    id: sleep_timer_light
+    name: Sleep Timer Light
+    icon: mdi:lightbulb-off-outline
+    entity_category: config
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+  # Ring At Night: what is chosen for double tap, triple tap and hold also works while Clock Display is off.
+  - platform: template
+    id: ring_at_night
+    name: Ring At Night
+    icon: mdi:gesture-tap-button
+    entity_category: config
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_OFF
+  # Child Lock: the ring and every button do nothing, and the clock says LOC. The page, Home Assistant and the schedule work
+  # on. Volume - and Brightness - held together for five seconds unlock (binary_sensor and the 50 ms interval).
+  - platform: template
+    id: child_lock
+    name: Child Lock
+    icon: mdi:lock-outline
+    entity_category: config
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_OFF
+  # Morning Light: at the schedule's wake-up time a light comes up (Wake Light, soft white at first) instead of the light
+  # going off.
+  - platform: template
+    id: morning_light
+    name: Morning Light
+    icon: mdi:weather-sunset-up
+    entity_category: config
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_OFF
   # Exposed so both enables can be poked from HA during bring-up.
   - platform: output
     id: led_power
@@ -505,6 +577,7 @@ light:
     gamma_correct: 1.0           # unused by this driver; kept neutral so nothing else re-curves the values
     default_transition_length: 0.4s
     restore_mode: RESTORE_DEFAULT_OFF
+    initial_state: { state: false, color_mode: WHITE, white: 100%, brightness: 30% }      # a new Hatch: not full white the first time
     effects:
       # The light dips with the audio that is playing (card loop or stream). The effect only scales the LED
       # outputs through the driver; it never changes the light's own brightness or colour state, so
@@ -666,13 +739,13 @@ media_player:
     on_announcement:
       - lambda: 'hatch_sd::player.stop(id(i2s_speaker));'   # a stream owns the speaker now: no fade, stop at once
       - lambda: 'hatch_level::reset();'   # a new stream starts with an empty speaker buffer (light sync)
-      - select.set: { id: sd_sound, option: "Off" }
+      - script.execute: sound_cut_off
       - script.stop: amp_off_delayed
       - switch.turn_on: amp_enable
     on_play:
       - lambda: 'hatch_sd::player.stop(id(i2s_speaker));'
       - lambda: 'hatch_level::reset();'   # a new stream starts with an empty speaker buffer (light sync)
-      - select.set: { id: sd_sound, option: "Off" }
+      - script.execute: sound_cut_off
       - script.stop: amp_off_delayed
       - switch.turn_on: amp_enable
     # on_idle/on_pause also fire on every state publish (e.g. a volume change) while the
@@ -698,29 +771,154 @@ event:
     event_types: [tap, double_tap, triple_tap, hold, toot]
 
 script:
-  # The on-device schedule (Schedule switch, Bedtime, Wake Time, Bedtime Sound).
+  # A stream has the speaker: no sound from the card any more. At night it comes back after a short one (hatch_shelf.h, cut_off).
+  - id: sound_cut_off
+    then:
+      - lambda: |-
+          const std::string was = id(sd_sound).current_option().c_str();
+          hatch_shelf::by_stream = true;
+          id(sd_sound).make_call().set_option("Off").perform();
+          hatch_shelf::by_stream = false;
+          hatch_shelf::cut_off(was.c_str(), !id(clock_display).state);
+  # The light a text of the schedule describes (hatch_evening.h). Turned off, it keeps the color and is dim: a tap on the ring at
+  # night must not bring back the afternoon's brightness.
+  - id: schedule_light
+    parameters:
+      wanted: string
+      usual: string
+      fade_ms: int
+    then:
+      - lambda: |-
+          const auto l = hatch_evening::light_or(wanted.c_str(), usual.c_str());
+          auto c = id(hatch_light).make_call();
+          c.set_state(l.on); c.set_transition_length(fade_ms);
+          if (l.white) { c.set_color_mode(light::ColorMode::WHITE); c.set_white(1.0f); }
+          else { c.set_color_mode(light::ColorMode::RGB); c.set_rgb(l.r, l.g, l.b); }
+          c.set_brightness((l.on || l.percent < 15 ? l.percent : 15) / 100.0f);
+          if (l.on) c.set_effect("None");
+          c.perform();
+  # The on-device schedule (Schedule switch, Bedtime, Wake Time, Bedtime Light, Bedtime Sound, Bedtime Volume, Morning Light,
+  # Wake Light). A sleep timer from before ends with it: it was not meant for the night, nor for the morning's light.
   - id: schedule_bedtime
     then:
+      - number.set:
+          id: sleep_timer
+          value: 0
       - switch.turn_off: clock_display
-      - light.turn_on:
-          id: hatch_light
-          brightness: 15%
-          red: 100%
-          green: 30%
-          blue: 55%
-          transition_length: 3s
-      - select.set:
-          id: sd_sound
-          option: !lambda 'return id(bedtime_sound).current_option().c_str();'
+      - script.execute:
+          id: schedule_light
+          wanted: !lambda 'return id(bedtime_light).state;'
+          usual: "15 ff4d8c"
+          fade_ms: 3000
+      - number.set:
+          id: volume_pct
+          value: !lambda 'return id(bedtime_volume).state;'
+      # A playlist, if one is chosen for bedtime (hatch_shelf.h); the bedtime sound follows it, or takes its place when it
+      # does not start.
+      - if:
+          condition:
+            lambda: 'return hatch_shelf::begin_night();'
+          then:
+            - lambda: |-
+                if (id(hatch_player).state != media_player::MEDIA_PLAYER_STATE_IDLE)
+                  id(hatch_player).make_call().set_command(media_player::MEDIA_PLAYER_COMMAND_STOP).set_announcement(true).perform();
+            - select.set:
+                id: sd_sound
+                option: "Off"
+            # A power cut during the playlist: the bedtime sound comes back after it (on_boot), not silence.
+            - lambda: 'id(last_sound_idx) = (int) id(sd_sound).index_of(std::string(id(bedtime_sound).current_option())).value_or(0);'
+          else:
+            - select.set:
+                id: sd_sound
+                option: !lambda 'return id(bedtime_sound).current_option().c_str();'
   - id: schedule_wake
     then:
+      - number.set:
+          id: sleep_timer
+          value: 0
+      - lambda: 'hatch_shelf::end_night();'
       - switch.turn_on: clock_display
       - select.set:
           id: sd_sound
           option: "Off"
-      - light.turn_off:
-          id: hatch_light
-          transition_length: 3s
+      - if:
+          condition:
+            switch.is_on: morning_light
+          then:
+            - script.execute:
+                id: schedule_light
+                wanted: !lambda 'return id(wake_light).state;'
+                usual: "30 white"
+                fade_ms: 60000
+          else:
+            - light.turn_off:
+                id: hatch_light
+                transition_length: 3s
+  # What a touch on the ring, the nightlight button or the connect button does: one of BUTTON ACTIONS (see the selects).
+  - id: button_action
+    parameters:
+      what: string
+    then:
+      - lambda: |-
+          // With the clock off it is night: the light comes on softly, whatever it was by day.
+          const bool lit = id(hatch_light).remote_values.is_on(), dark = !id(clock_display).state;
+          if (what == "Light On/Off") {
+            auto c = id(hatch_light).make_call();
+            c.set_state(!lit);
+            if (!lit && dark) { c.set_brightness(fminf(id(hatch_light).remote_values.get_brightness(), 0.15f)); c.set_transition_length(1000); }
+            c.perform();
+          } else if (what == "Night Light") {              // warm white at a low level, or off
+            auto c = id(hatch_light).make_call();
+            c.set_state(!lit);
+            if (!lit) { c.set_color_mode(light::ColorMode::WHITE); c.set_white(1.0f); c.set_brightness(dark ? 0.05f : 0.3f); }
+            c.perform();
+          } else if (what == "Next Color") {
+            id(gesture_colour).execute();
+          } else if (what == "Next Sound") {
+            id(gesture_skip).execute();
+          } else if (what == "Pause/Resume") {
+            id(gesture_pause).execute();
+          } else if (what == "Bedtime Sound On/Off") {
+            const int list = hatch_spotify_cspot_list_state();
+            if (id(sd_sound).current_option() != std::string("Off") || hatch_sd::player.playing || hatch_spotify::owns_speaker() ||
+                id(hatch_player).state != media_player::MEDIA_PLAYER_STATE_IDLE || list == HATCH_LIST_CONNECTING || list == HATCH_LIST_LOADING) {
+              id(stop_sound).press();
+            } else {
+              id(volume_pct).make_call().set_value(id(bedtime_volume).state).perform();
+              id(sd_sound).make_call().set_option(id(bedtime_sound).current_option().c_str()).perform();
+            }
+          } else if (what == "Start Bedtime") {
+            id(schedule_bedtime).execute();
+          } else if (what == "Wake Up") {
+            id(schedule_wake).execute();
+          } else if (what == "Everything Off") {
+            id(stop_sound).press();
+            id(hatch_light).turn_off().perform();
+          } else if (what == "Clock On/Off") {
+            id(clock_display).toggle();
+          } else if (what == "Toot") {
+            id(gesture_toot).execute();
+          }
+  # Daytime only (Clock Display on). Plays a random toot from Home Assistant when the speaker is free; a playlist player also
+  # gets the "toot" Gesture event and slots the toot in itself.
+  - id: gesture_toot
+    then:
+      - if:
+          condition:
+            switch.is_on: clock_display
+          then:
+            - lambda: 'hatch_osd::show("TOOT", 900);'
+            - event.trigger: { id: gesture, event_type: toot }
+            - if:
+                condition:
+                  lambda: 'return id(hatch_player).state == media_player::MEDIA_PLAYER_STATE_IDLE && !hatch_sd::player.playing && !hatch_spotify::owns_speaker();'
+                then:
+                  - media_player.play_media:
+                      id: hatch_player
+                      announcement: true
+                      media_url: !lambda |-
+                        static const char *T[] = {"toot_short", "toot_pffff", "toot_squeak", "toot_rumble", "toot_long"};
+                        return std::string("${ha_url}/local/hatch/sfx/") + T[esp_random() % 5] + ".flac";
   # Touch-ring gestures (see the touch_ring binary_sensor).
   - id: gesture_colour
     then:
@@ -736,6 +934,8 @@ script:
           else { c.set_color_mode(light::ColorMode::RGB); c.set_rgb(PAL[i].r, PAL[i].g, PAL[i].b); }
           std::string fx = id(hatch_light).get_effect_name().c_str();
           if (fx != "None" && !fx.empty()) c.set_effect(fx);
+          // From the dark, with the clock off, it comes on softly, as with "Light On/Off".
+          if (!id(hatch_light).remote_values.is_on() && !id(clock_display).state) c.set_brightness(fminf(id(hatch_light).remote_values.get_brightness(), 0.15f));
           c.set_transition_length(400); c.perform();
   - id: gesture_skip
     then:
@@ -743,6 +943,7 @@ script:
           // Card sound looping: go to the next card sound. A stream is skipped by whoever plays the playlist
           // (it listens to the Gesture event).
           hatch_osd::show("SKIP", 900);
+          if (hatch_spotify::owns_speaker()) { hatch_spotify_cspot_skip(true); return; }      // the next track
           if (!hatch_sd::player.playing || hatch_sd::player.once) return;   // play-once: the show skips
           // The twelve Rest sounds (options 1-12) cycle among themselves; the stock card's other loops (13 on)
           // cycle among themselves, so a skip from Water never lands on "Alarm Beep".
@@ -752,13 +953,26 @@ script:
           for (; k < n; k++) if (std::string(opts[k]) == cur) break;
           if (k >= n) return;
           size_t lo = k <= 12 ? 1 : 13, hi = k <= 12 ? (n < 13 ? n : 13) : n;    // [lo, hi)
-          auto call = id(sd_sound).make_call(); call.set_option(opts[k + 1 < hi ? k + 1 : lo]); call.perform();
+          // Alarms are never reached by a skip; they are chosen by name only.
+          size_t j = k;
+          do { j = j + 1 < hi ? j + 1 : lo; } while (j != k && std::string(opts[j]).find("Alarm") != std::string::npos);
+          auto call = id(sd_sound).make_call(); call.set_option(opts[j]); call.perform();
   - id: gesture_pause
     then:
       - lambda: |-
           static std::string paused_sound;
+          // A playlist that is still loading does not come, and whatever plays until then stops, too (below).
+          const int list = hatch_spotify_cspot_list_state();
+          const bool coming = list == HATCH_LIST_CONNECTING || list == HATCH_LIST_LOADING;
+          if (coming) { hatch_osd::show("PAUS"); hatch_shelf::chosen(); paused_sound.clear(); id(last_sound_idx) = 0; }
+          if (hatch_spotify::owns_speaker()) {      // the app is where it goes on; an older sound must not come back instead
+            hatch_osd::show("PAUS");
+            hatch_spotify_cspot_request_pause(); paused_sound.clear();
+            return;
+          }
           if (id(hatch_player).state != media_player::MEDIA_PLAYER_STATE_IDLE) {
             hatch_osd::show("PAUS");
+            hatch_shelf::chosen(); id(last_sound_idx) = 0;      // quiet was wanted, not the night's sound after an announcement
             auto call = id(hatch_player).make_call();
             call.set_command(media_player::MEDIA_PLAYER_COMMAND_STOP); call.set_announcement(true); call.perform();
           } else if (hatch_sd::player.playing) {
@@ -766,7 +980,7 @@ script:
             if (hatch_sd::player.once) { hatch_sd::player.fade_out(); return; }   // play-once: the show resumes it
             paused_sound = id(sd_sound).current_option().c_str();
             auto call = id(sd_sound).make_call(); call.set_option("Off"); call.perform();
-          } else if (!paused_sound.empty()) {
+          } else if (!coming && !paused_sound.empty()) {
             hatch_osd::show("PLAY");
             auto call = id(sd_sound).make_call(); call.set_option(paused_sound); call.perform(); paused_sound.clear();
           }
@@ -878,20 +1092,13 @@ script:
             lambda: 'return opt == "Off" || hatch_sd::player.playing || id(i2s_speaker).is_stopped();'
           timeout: 1500ms
       - lambda: |-
-          static const std::map<std::string, std::string> FILES = {
-            {"Water", "002_waterstreamsmallclose16.wav"}, {"White Noise", "003_pinknoise16.wav"},
-            {"Ocean", "005_oceanwaves16.wav"}, {"Rain", "007_rain16.wav"}, {"Wind", "006_wind16.wav"},
-            {"Crickets", "010_crickets16.wav"}, {"Heartbeat", "001_heartbeat.wav"}, {"Dryer", "004_dryerclothes16.wav"},
-            {"Birds", "009_birdschorus16.wav"}, {"Brahms", "011_brahms16.wav"}, {"Twinkle", "013_twinkle16.wav"},
-            {"Rock-a-bye", "014_rockabye16.wav"}};
-          auto it = FILES.find(opt);
-          const char *stock = it == FILES.end() ? hatch_sd::stock_sound_path(opt) : nullptr;   // the card's other loops
-          if (it == FILES.end() && !stock) {            // "Off": fade out; the 10 ms interval switches the amp off afterwards
+          const char *file = hatch_sd::sound_path(opt);
+          if (!file) {            // "Off": fade out; the 10 ms interval switches the amp off afterwards
             hatch_sd::player.fade_out();
             id(amp_off_delayed).execute();
             return;
           }
-          std::string path = stock ? std::string("/sdcard/") + stock : "/sdcard/Rest_Sounds/WAV/" + it->second;
+          std::string path = std::string("/sdcard/") + file;
           id(amp_off_delayed).stop();
           id(amp_enable).turn_on();
           if (!hatch_sd::player.request(id(i2s_speaker), path)) {
@@ -944,19 +1151,9 @@ binary_sensor:
           transition_length: 0.2s
   - platform: template
     id: btn_out6
-    name: Nightlight Button           # AW9110B OUT6 (confirmed): warm white at a low level, toggle
+    name: Nightlight Button           # AW9110B OUT6 (confirmed)
     on_press:
-      - if:
-          condition:
-            light.is_on: hatch_light
-          then:
-            - light.turn_off: hatch_light
-          else:
-            - light.turn_on:
-                id: hatch_light
-                color_mode: WHITE
-                white: 100%
-                brightness: 30%
+      - script.execute: { id: button_action, what: !lambda 'return id(nightlight_button_action).current_option().c_str();' }
   - platform: template
     id: btn_out7
     name: Volume Down Button          # AW9110B OUT7 (confirmed)
@@ -989,35 +1186,25 @@ binary_sensor:
       number: GPIO36
       mode: input
       inverted: true
-    # Toot button (daytime only: Clock Display on). Plays a random toot when the speaker is free; a playlist
-    # player also gets the "toot" Gesture event and slots the toot in itself.
+    filters:
+      - lambda: |-                 # Child Lock
+          if (x && id(child_lock).state) { hatch_osd::show("LOC", 900); return false; }
+          return x;
     on_press:
-      - if:
-          condition:
-            switch.is_on: clock_display
-          then:
-            - lambda: 'hatch_osd::show("TOOT", 900);'
-            - event.trigger: { id: gesture, event_type: toot }
-            - if:
-                condition:
-                  lambda: 'return id(hatch_player).state == media_player::MEDIA_PLAYER_STATE_IDLE && !hatch_sd::player.playing;'
-                then:
-                  - media_player.play_media:
-                      id: hatch_player
-                      announcement: true
-                      media_url: !lambda |-
-                        static const char *T[] = {"toot_short", "toot_pffff", "toot_squeak", "toot_rumble", "toot_long"};
-                        return std::string("${ha_url}/local/hatch/sfx/") + T[esp_random() % 5] + ".flac";
+      - script.execute: { id: button_action, what: !lambda 'return id(connect_button_action).current_option().c_str();' }
   - platform: gpio
     id: touch_ring
     name: Touch Ring                # SGL8022K output, active-high, pull-down (needs OUT9 high)
     filters:
       - delayed_on: 30ms
-    # Gestures on the touch ring (docs/gestures.md):
-    #   tap        = light on/off            double tap = skip to next track
-    #   triple tap = next colour              hold 1 s   = pause / resume
-    # At night (Clock Display off) only tap works, so nobody can skip or stop the night sound by accident.
-    # Every gesture is also published on the "Gesture" event, so a playlist player (HA / laptop) can react.
+      - lambda: |-                 # Child Lock
+          if (x && id(child_lock).state) { hatch_osd::show("LOC", 900); return false; }
+          return x;
+    # Gestures on the touch ring (docs/gestures.md): tap, double tap, triple tap, hold 1 s. What each of them does is chosen
+    # with the selects "Ring ... Action". At night (Clock Display off) only the single tap works, so nobody can skip or stop
+    # the night sound by accident, unless "Ring At Night" is on.
+    # Every gesture is also published on the "Gesture" event, whatever it does here, so a playlist player (HA / laptop) can
+    # react.
     on_multi_click:
       - timing:
           - ON for at most 450ms
@@ -1029,9 +1216,9 @@ binary_sensor:
         then:
           - if:
               condition:
-                switch.is_on: clock_display   # daytime only: at night the ring just toggles the light
+                lambda: 'return hatch_evening::ring_works(id(ring_triple_tap_action).current_option().c_str(), id(clock_display).state, id(ring_at_night).state);'
               then:
-                - script.execute: { id: gesture_colour }
+                - script.execute: { id: button_action, what: !lambda 'return id(ring_triple_tap_action).current_option().c_str();' }
                 - event.trigger: { id: gesture, event_type: triple_tap }
       - timing:
           - ON for at most 450ms
@@ -1041,24 +1228,24 @@ binary_sensor:
         then:
           - if:
               condition:
-                switch.is_on: clock_display   # daytime only: at night the ring just toggles the light
+                lambda: 'return hatch_evening::ring_works(id(ring_double_tap_action).current_option().c_str(), id(clock_display).state, id(ring_at_night).state);'
               then:
-                - script.execute: { id: gesture_skip }
+                - script.execute: { id: button_action, what: !lambda 'return id(ring_double_tap_action).current_option().c_str();' }
                 - event.trigger: { id: gesture, event_type: double_tap }
       - timing:
           - ON for at least 1s
         then:
           - if:
               condition:
-                switch.is_on: clock_display   # daytime only: at night the ring just toggles the light
+                lambda: 'return hatch_evening::ring_works(id(ring_hold_action).current_option().c_str(), id(clock_display).state, id(ring_at_night).state);'
               then:
-                - script.execute: { id: gesture_pause }
+                - script.execute: { id: button_action, what: !lambda 'return id(ring_hold_action).current_option().c_str();' }
                 - event.trigger: { id: gesture, event_type: hold }
       - timing:
           - ON for at most 450ms
           - OFF for at least 350ms
         then:
-          - light.toggle: hatch_light
+          - script.execute: { id: button_action, what: !lambda 'return id(ring_tap_action).current_option().c_str();' }
           - event.trigger: { id: gesture, event_type: tap }
     pin:
       number: GPIO33
@@ -1219,16 +1406,54 @@ interval:
           }
           float m = 1.0f - depth + depth * env2;
           id(hatch_out).set_modulation(m * m);          // squared, like Audio Reactive: the output is linear light
+  # The sleep timer (hatch_evening.h).
+  - interval: 1s
+    then:
+      - lambda: |-
+          const int list = hatch_spotify_cspot_list_state();
+          const bool coming = list == HATCH_LIST_CONNECTING || list == HATCH_LIST_LOADING;
+          const bool sound = id(sd_sound).current_option() != std::string("Off") || hatch_sd::player.playing || hatch_spotify::owns_speaker() ||
+                             id(hatch_player).state != media_player::MEDIA_PLAYER_STATE_IDLE || coming;
+          // A playlist or a stream begins; the sounds of the card tell it themselves (Sound select).
+          static bool had_sound = false, was_coming = false;
+          if (((sound && !had_sound) || (coming && !was_coming)) && hatch_evening::timer.sound(millis())) id(sleep_timer).make_call().set_value(0).perform();
+          had_sound = sound; was_coming = coming;
+          const bool light = id(sleep_timer_light).state && id(hatch_light).remote_values.is_on();
+          switch (hatch_evening::timer.tick(millis(), sound || light)) {
+            case hatch_evening::Timer::SHOW:
+              id(sleep_timer).publish_state(hatch_evening::timer.left(millis()));
+              break;
+            case hatch_evening::Timer::END:
+              ESP_LOGI("sleep_timer", "over: %s", sound && light ? "sound and light off" : sound ? "sound off" : "light off");
+              if (sound) id(stop_sound).press();
+              if (light) { auto c = id(hatch_light).make_call(); c.set_state(false); c.set_transition_length(10000); c.perform(); }
+              [[fallthrough]];
+            case hatch_evening::Timer::DROP:
+              id(sleep_timer_set) = 0; id(sleep_timer).publish_state(0);
+              break;
+            default: break;
+          }
   - interval: 50ms
     then:
       - lambda: |-
           uint8_t reg = 0x00, p0 = 0xFF;
           if (id(i2c_bus0)->write_readv(0x58, &reg, 1, &p0, 1) != i2c::ERROR_OK) return;
-          id(btn_out4).publish_state(!(p0 & 0x01));
-          id(btn_out5).publish_state(!(p0 & 0x02));
-          id(btn_out6).publish_state(!(p0 & 0x04));
-          id(btn_out7).publish_state(!(p0 & 0x08));
-          id(btn_out8).publish_state(!(p0 & 0x10));
+          uint8_t down = ~p0 & 0x1F;                       // OUT4-8: volume +, brightness +, night light, volume -, brightness -
+          // Child Lock: what is pressed while it is on counts for nothing until it is let go, also when the lock ends meanwhile.
+          static uint8_t ignored = 0; static uint32_t both = 0;
+          if (id(child_lock).state) {
+            if (down & ~ignored) hatch_osd::show("LOC", 900);
+            ignored = down;
+            if ((down & 0x18) != 0x18) both = 0;
+            else if (both == 0) both = millis() | 1;
+            else if (millis() - both > 5000) { both = 0; id(child_lock).turn_off(); hatch_osd::show("OPEN", 1500); }
+          } else { ignored &= down; both = 0; }
+          down &= ~ignored;
+          id(btn_out4).publish_state(down & 0x01);
+          id(btn_out5).publish_state(down & 0x02);
+          id(btn_out6).publish_state(down & 0x04);
+          id(btn_out7).publish_state(down & 0x08);
+          id(btn_out8).publish_state(down & 0x10);
   - interval: 1s
     then:
       - lambda: |-
@@ -1240,10 +1465,6 @@ interval:
           // TM1652 frames: 0x08 + 4 seven-segment bytes + GRID5 (bit0 = colon); 0x18 + brightness byte.
           static const uint8_t F[10] = {0x3F,0x06,0x5B,0x4F,0x66,0x6D,0x7D,0x07,0x7F,0x6F};
           static uint8_t last[6] = {0}; static uint32_t n = 0;
-          if (n == 0) {                       // first run: set brightness (mid table value)
-            const uint8_t br[2] = {0x18, 0xAE};
-            id(clock_uart).write_array(br, 2); id(clock_uart).flush(); delay(10);
-          }
           uint8_t fr[6] = {0x08, 0x40, 0x40, 0x40, 0x40, 0x00};   // "----" until the time is valid
           auto t = id(sntp_time).now();
           if (t.is_valid()) {
@@ -1252,10 +1473,11 @@ interval:
             fr[2] = F[h % 10]; fr[3] = F[t.minute / 10]; fr[4] = F[t.minute % 10];
             fr[5] = 0x01;                                          // colon on
           }
+          if ((n % 10) == 0) { const uint8_t br[2] = {0x18, hatch_evening::clock_step(id(clock_brightness).state)}; hatch_osd::send(id(clock_uart), br, 2); }
           if (!id(clock_display).state) { fr[1] = fr[2] = fr[3] = fr[4] = fr[5] = 0x00; }   // display off
           else if (id(display_mode).current_option() != "Clock" || hatch_osd::active()) { last[0] = 0; n++; return; }   // an animation or the OSD owns it
           if (memcmp(fr, last, 6) != 0 || (n % 10) == 0) {         // send on change, refresh every 10 s
-            id(clock_uart).write_array(fr, 6); id(clock_uart).flush(); memcpy(last, fr, 6);
+            hatch_osd::send(id(clock_uart), fr, 6); memcpy(last, fr, 6);
           }
           n++;
   # Display animations (Display select). Bunny: one digit with both upper verticals + the lower loop
@@ -1265,10 +1487,13 @@ interval:
   - interval: 30ms
     then:
       - lambda: |-
+          // Clock Brightness: a frame of its own, sent at once when it changes.
+          { static uint8_t sent = 0; const uint8_t step = hatch_evening::clock_step(id(clock_brightness).state);
+            if (step != sent) { const uint8_t br[2] = {0x18, step}; hatch_osd::send(id(clock_uart), br, 2); sent = step; return; } }
           // On-screen feedback (volume, colour, sound name, gestures, ...) takes the display for a moment.
           { static uint8_t last_o[6] = {0}; uint8_t of[6];
             if (id(clock_display).state && hatch_osd::frame(of)) {
-              if (memcmp(of, last_o, 6) != 0) { id(clock_uart).write_array(of, 6); id(clock_uart).flush(); memcpy(last_o, of, 6); }
+              if (memcmp(of, last_o, 6) != 0) { hatch_osd::send(id(clock_uart), of, 6); memcpy(last_o, of, 6); }
               return;
             }
             last_o[0] = 0; }
@@ -1294,7 +1519,7 @@ interval:
               fr[1 + k] = (ch >= 32 && ch < 128) ? (FONT[ch - 32] & 0x7F) : 0x00;   // no DP (unverified)
             }
             if (memcmp(fr, last, 6) != 0 || now - last_tx > 5000) {
-              id(clock_uart).write_array(fr, 6); id(clock_uart).flush(); memcpy(last, fr, 6); last_tx = now;
+              hatch_osd::send(id(clock_uart), fr, 6); memcpy(last, fr, 6); last_tx = now;
             }
             return;
           }
@@ -1313,7 +1538,7 @@ interval:
           auto send = [&](const uint8_t *fr) {
             uint32_t now = millis();
             if (memcmp(fr, last_x, 6) != 0 || now - last_x_tx > 5000) {
-              id(clock_uart).write_array(fr, 6); id(clock_uart).flush(); memcpy(last_x, fr, 6); last_x_tx = now;
+              hatch_osd::send(id(clock_uart), fr, 6); memcpy(last_x, fr, 6); last_x_tx = now;
             }
           };
           if (id(display_mode).current_option() == "Text") {
@@ -1401,7 +1626,7 @@ interval:
             uint8_t fr[6] = {0x08, (uint8_t) (f.d[0] & 0x7F), (uint8_t) (f.d[1] & 0x7F), (uint8_t) (f.d[2] & 0x7F),
                              (uint8_t) (f.d[3] & 0x7F), (uint8_t) (f.colon ? 0x01 : 0x00)};
             if (memcmp(fr, last, 6) != 0 || now - last_tx > 5000) {
-              id(clock_uart).write_array(fr, 6); id(clock_uart).flush(); memcpy(last, fr, 6); last_tx = now;
+              hatch_osd::send(id(clock_uart), fr, 6); memcpy(last, fr, 6); last_tx = now;
             }
             return;
           }
@@ -1419,7 +1644,7 @@ interval:
           fr[1 + pos] = phase == 1 ? CROUCH : phase == 2 ? AIR : SIT;
           fr[5] = (now - id(beat_last_ms) < 120) ? 0x01 : 0x00;
           if (memcmp(fr, last, 6) != 0 || now - last_tx > 5000) {
-            id(clock_uart).write_array(fr, 6); id(clock_uart).flush(); memcpy(last, fr, 6); last_tx = now;
+            hatch_osd::send(id(clock_uart), fr, 6); memcpy(last, fr, 6); last_tx = now;
           }
 
   # (10-06: the 10 s per-task CPU log was removed. It allocated strings/vectors in internal RAM every 10 s and
@@ -1436,6 +1661,16 @@ interval:
           if (sv >= 0) id(volume_pct).make_call().set_value(sv).perform();
           static std::string sp_last;
           if (sp_last != hatch_spotify::state_name()) { sp_last = hatch_spotify::state_name(); id(spotify_state).publish_state(sp_last); }
+          hatch_shelf::loop();
+          const bool sp_playing = hatch_spotify_cspot_state() == HATCH_SPOTIFY_PLAYING;
+          const bool other_sound = hatch_sd::player.playing || id(hatch_player).state != media_player::MEDIA_PLAYER_STATE_IDLE;
+          switch (hatch_shelf::night_tick(sp_playing, other_sound)) {
+            case hatch_shelf::SOUND: id(sd_sound).make_call().set_option(id(bedtime_sound).current_option().c_str()).perform(); break;
+            case hatch_shelf::QUIET: id(last_sound_idx) = 0; break;
+            default: break;
+          }
+          const std::string back = hatch_shelf::cut_tick(!id(clock_display).state, sp_playing || other_sound);
+          if (!back.empty()) id(sd_sound).make_call().set_option(back.c_str()).perform();
           if (hatch_card::status_dirty) id(card_sync_status).publish_state(hatch_card::get_status());
       # What the device is playing, owned here (design review F1): "card|<path>|<start offset s>|<tag>",
       # "loop|<Sound option>", "stream|<media player state>", "spotify|<title - artist>" or "idle". Published on change only.
@@ -1541,6 +1776,28 @@ text:
     initial_value: ""
     on_value:
       - lambda: 'if (!x.empty()) id(sntp_time).set_timezone(x);'
+  # The schedule's lights: "<percent> <rrggbb or white>", with "off " in front no light (hatch_evening.h). Wake Light counts when
+  # Morning Light is on.
+  - platform: template
+    id: bedtime_light
+    name: Bedtime Light
+    icon: mdi:lightbulb-night
+    entity_category: config
+    mode: text
+    max_length: 16
+    optimistic: true
+    restore_value: true
+    initial_value: "15 ff4d8c"
+  - platform: template
+    id: wake_light
+    name: Wake Light
+    icon: mdi:lightbulb-on-outline
+    entity_category: config
+    mode: text
+    max_length: 16
+    optimistic: true
+    restore_value: true
+    initial_value: "30 white"
   - platform: template
     id: display_text
     name: Display Text
@@ -1548,7 +1805,7 @@ text:
     mode: text
     max_length: 60
     optimistic: true
-    initial_value: "HELLO BABY"
+    initial_value: "BABY"      # the Text face shows four letters
     restore_value: true
   # Play a file from the card's Playtime library once: "<path>[@seconds]" (path relative to /Playtime, e.g.
   # "themes/moana_how_far.wav@42.5"); "STOP" stops it. Used by the Playtime show when the card has the item.
@@ -1632,6 +1889,48 @@ number:
       - media_player.volume_set:
           id: hatch_player
           volume: !lambda 'return x / 100.0f;'
+  # What the schedule sets the volume to at bedtime; without it the night played as loud as the afternoon had been.
+  - platform: template
+    id: bedtime_volume
+    name: Bedtime Volume
+    icon: mdi:volume-low
+    unit_of_measurement: "%"
+    entity_category: config
+    min_value: 1
+    max_value: 100
+    step: 1
+    mode: slider
+    initial_value: 25
+    optimistic: true
+    restore_value: true
+  # Minutes until the sound goes off, and the light with Sleep Timer Light on; it counts down here. 0 = no timer.
+  - platform: template
+    id: sleep_timer
+    name: Sleep Timer
+    icon: mdi:timer-sand
+    unit_of_measurement: min
+    min_value: 0
+    max_value: 480
+    step: 1
+    mode: box
+    initial_value: 0
+    optimistic: true
+    set_action:
+      - lambda: 'hatch_evening::timer.set((int) x, millis()); id(sleep_timer_set) = (int) x;'
+  # How bright the clock's digits are; the 21 steps of its chip.
+  - platform: template
+    id: clock_brightness
+    name: Clock Brightness
+    icon: mdi:brightness-6
+    unit_of_measurement: "%"
+    entity_category: config
+    min_value: 1
+    max_value: 100
+    step: 1
+    mode: slider
+    initial_value: 50
+    optimistic: true
+    restore_value: true
   - platform: template
     id: reactive_smoothing
     name: Reactive Smoothing
@@ -1726,6 +2025,63 @@ select:
     restore_value: false
     initial_option: "Talk"
     options: ["Talk", "Surprised", "Happy", "Wink"]
+  # BUTTON ACTIONS: what the ring, the nightlight button and the connect button do (script button_action). The choice is
+  # stored as its place in this list: add new ones at the end only.
+  - platform: template
+    id: ring_tap_action
+    name: Ring Tap Action
+    icon: mdi:gesture-tap
+    entity_category: config
+    optimistic: true
+    restore_value: true
+    initial_option: "Light On/Off"
+    options: &button_actions ["Nothing", "Light On/Off", "Night Light", "Next Color", "Next Sound", "Pause/Resume", "Bedtime Sound On/Off",
+                              "Start Bedtime", "Wake Up", "Everything Off", "Clock On/Off", "Toot"]
+  - platform: template
+    id: ring_double_tap_action
+    name: Ring Double Tap Action
+    icon: mdi:gesture-double-tap
+    entity_category: config
+    optimistic: true
+    restore_value: true
+    initial_option: "Next Sound"
+    options: *button_actions
+  - platform: template
+    id: ring_triple_tap_action
+    name: Ring Triple Tap Action
+    icon: mdi:gesture-tap
+    entity_category: config
+    optimistic: true
+    restore_value: true
+    initial_option: "Next Color"
+    options: *button_actions
+  - platform: template
+    id: ring_hold_action
+    name: Ring Hold Action
+    icon: mdi:gesture-tap-hold
+    entity_category: config
+    optimistic: true
+    restore_value: true
+    initial_option: "Pause/Resume"
+    options: *button_actions
+  - platform: template
+    id: nightlight_button_action
+    name: Nightlight Button Action
+    icon: mdi:lightbulb-night
+    entity_category: config
+    optimistic: true
+    restore_value: true
+    initial_option: "Night Light"
+    options: *button_actions
+  - platform: template
+    id: connect_button_action
+    name: Connect Button Action
+    icon: mdi:swap-horizontal
+    entity_category: config
+    optimistic: true
+    restore_value: true
+    initial_option: "${connect_button_does}"
+    options: *button_actions
   # What the 4-digit display shows. Animations still obey Clock Display (off = blank), so night stays dark.
   - platform: template
     id: display_mode
@@ -1811,6 +2167,12 @@ select:
       # On-screen feedback: the sound's name, or OFF when a playing sound is switched off (not when a stream takes over).
       - lambda: |-
           std::string o = x.c_str();
+          if (o != "Off") {
+            hatch_shelf::chosen();
+            if (hatch_evening::timer.sound(millis())) id(sleep_timer).make_call().set_value(0).perform();
+          } else {
+            hatch_shelf::turned_off();
+          }
           if (o != "Off") hatch_osd::show(o, 1200); else if (hatch_sd::player.playing) hatch_osd::show("OFF");
           auto idx = id(sd_sound).index_of(o);
           id(last_sound_idx) = idx.has_value() ? (int) *idx : 0;   // restored after a power cut (on_boot)

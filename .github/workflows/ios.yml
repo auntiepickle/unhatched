@@ -1,0 +1,135 @@
+name: iOS app
+
+# Tests the app on simulators against tests/webui/standin.py and builds an app file without a signature, for sideloading.
+# All in one job, because machines with Xcode 27 are scarce and each job would wait for its own. The iPhone Duo comes first, and a
+# red test leaves its pictures and stops neither the other phones nor the app file.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['ios/**', '!ios/testflight']      # that one only signs what has been tested on another
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash     # with -e and pipefail: a failing xcodebuild is not hidden by the program that formats its output
+
+env:
+  DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+  NSUnbufferedIO: "YES"
+
+jobs:
+  app:
+    name: Test and pack
+    runs-on: xcode-27
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Make the Xcode project
+        run: |
+          brew install xcodegen
+          xcodegen generate --spec ios/project.yml
+
+      - name: Build for the simulators
+        id: build
+        run: |
+          # Signed for this machine only (project.yml). CODE_SIGNING_ALLOWED=NO would take the Keychain away from the app.
+          xcodebuild build-for-testing -project ios/Unhatched.xcodeproj -scheme Unhatched \
+            -destination 'generic/platform=iOS Simulator' ARCHS=arm64 -derivedDataPath build | xcbeautify --renderer github-actions
+
+      - name: Start the stand-in Hatch
+        run: |
+          nohup python3 tests/webui/standin.py --port 8080 --user hatch --password test --state rgb > standin.log 2>&1 &
+          for _ in {1..30}; do
+            curl -fsS -m 2 -u hatch:test -o /dev/null http://localhost:8080/ && break
+            sleep 1
+          done
+          curl -fsS -m 5 --digest -u hatch:test -o /dev/null http://localhost:8080/ || { cat standin.log; exit 1; }
+
+          # The Mac's own number, so that one test goes over a private address and not over "localhost"; and a Hatch that is
+          # announced on the network. The tests do without either when the machine does not play along.
+          ip="$(ipconfig getifaddr en0 || true)"
+          echo "TEST_RUNNER_HATCH_IP=$ip" >> "$GITHUB_ENV"
+          if [[ -n "$ip" ]]; then
+            nohup dns-sd -P unhatched-test _esphomelib._tcp local 6053 unhatched-test.local "$ip" \
+              project_name=auntiepickle.unhatched "friendly_name=Nursery Hatch" mac=a1b2c3d4e5f6 > dns-sd.log 2>&1 &
+          fi
+
+      - name: Test on iPhone Duo
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: ios/ci/test-on.sh "iPhone Duo" iphone-duo
+
+      - name: Upload the pictures of iPhone Duo
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: pictures-iphone-duo
+          path: pictures/iphone-duo
+          if-no-files-found: warn
+
+      - name: Build for a real iPhone
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          xcodebuild archive -project ios/Unhatched.xcodeproj -scheme Unhatched -destination 'generic/platform=iOS' \
+            -archivePath build/Unhatched.xcarchive CODE_SIGNING_ALLOWED=NO | xcbeautify --renderer github-actions
+
+      - name: Pack
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          mkdir Payload
+          cp -R build/Unhatched.xcarchive/Products/Applications/Unhatched.app Payload/
+          [[ -d Payload/Unhatched.app/Metadata.appintents ]] || echo "::warning::The app file has no Siri actions in it"
+          zip -q -r -y Unhatched-unsigned.ipa Payload
+          unzip -l Unhatched-unsigned.ipa
+
+      - name: Upload the app file
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: Unhatched-unsigned
+          path: Unhatched-unsigned.ipa
+          if-no-files-found: error
+          compression-level: 0
+
+      - name: Test on iPhone 17e
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: ios/ci/test-on.sh "iPhone 17e" iphone-17e
+
+      - name: Upload the pictures of iPhone 17e
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: pictures-iphone-17e
+          path: pictures/iphone-17e
+          if-no-files-found: warn
+
+      - name: Test on iPhone 18 Pro Max
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: ios/ci/test-on.sh "iPhone 18 Pro Max" iphone-18-pro-max
+
+      - name: Upload the pictures of iPhone 18 Pro Max
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: pictures-iphone-18-pro-max
+          path: pictures/iphone-18-pro-max
+          if-no-files-found: warn
+
+      - name: Upload the full results of a failed run
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: results
+          path: |
+            build/*.xcresult
+            standin.log
+            dns-sd.log
+          if-no-files-found: ignore

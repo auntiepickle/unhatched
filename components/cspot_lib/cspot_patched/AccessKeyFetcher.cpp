@@ -26,6 +26,7 @@
 
 #include "protobuf/login5.pb.h"  // for LoginRequest
 
+#include <mutex>
 #include "esp_timer.h"  // HATCH PATCH
 
 using namespace cspot;
@@ -90,6 +91,9 @@ std::string AccessKeyFetcher::getAccessKey() {
 }
 
 void AccessKeyFetcher::updateAccessKey() {
+  // HATCH PATCH: the receiver has a fetcher of its own for playlists, and the messages below are static.
+  static std::mutex hatchOneAtATime;
+  std::scoped_lock hatchLock(hatchOneAtATime);
   if (keyPending) {
     // Already pending refresh request
     return;
