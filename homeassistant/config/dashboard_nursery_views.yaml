@@ -1,0 +1,1036 @@
+# Lovelace views (paste into a dashboard in YAML mode)
+views:
+- theme: Mushroom Square Shadow
+  title: Nursery
+  path: nursery
+  badges: []
+  cards:
+  - type: custom:mushroom-chips-card
+    chips:
+    - type: action
+      tap_action:
+        action: navigate
+        navigation_path: /lovelace/0
+      icon: mdi:keyboard-backspace
+  - type: custom:mushroom-chips-card
+    chips:
+    - type: entity
+      entity: automation.nursery_feeding_automation
+      icon: mdi:baby-bottle-outline
+      content_info: name
+      name: Feeding
+      tap_action:
+        action: call-service
+        service: automation.trigger
+        data:
+          skip_condition: false
+        target:
+          entity_id: automation.nursery_feeding_automation
+    - type: entity
+      entity: automation.nursery_diaper_change_automation
+      icon: mdi:human-baby-changing-table
+      name: Changing
+      content_info: name
+      tap_action:
+        action: call-service
+        service: automation.trigger
+        data:
+          skip_condition: false
+        target:
+          entity_id: automation.nursery_diaper_change_automation
+    - type: entity
+      entity: automation.nursery_nap_time_automation
+      name: Napping
+      content_info: name
+      icon: mdi:cradle-outline
+      tap_action:
+        action: call-service
+        service: automation.trigger
+        data:
+          skip_condition: false
+        target:
+          entity_id: automation.nursery_nap_time_automation
+    alignment: center
+  - type: horizontal-stack
+    cards:
+    - type: custom:mushroom-template-card
+      entity: input_boolean.grandparents_mode
+      primary: Grandparents Mode
+      secondary: '{{ ''ON: night sound only, no story'' if is_state(''input_boolean.grandparents_mode'',''on'') else ''Tap at bedtime: Water,
+        dark Hatch, night galaxy, no story'' }}'
+      icon: mdi:human-cane
+      icon_color: '{{ ''indigo'' if is_state(''input_boolean.grandparents_mode'',''on'') else ''grey'' }}'
+      tap_action:
+        action: toggle
+      fill_container: true
+    - type: custom:mushroom-template-card
+      entity: input_boolean.playtime_mode
+      primary: Playtime
+      secondary: '{% set real = is_state(''sensor.playtime_status'', ''on'') %}{% set want = is_state(''input_boolean.playtime_mode'',
+        ''on'') %}{% if real and want %}ON: songs, jokes, phonics{% elif want %}Starting…{% elif real %}Stopping…{% elif is_state(''input_boolean.nursery_sleep_mode'',
+        ''on'') or is_state(''input_boolean.grandparents_mode'', ''on'') %}Not at night{% else %}Tap for the daytime show{% endif %}'
+      icon: mdi:party-popper
+      icon_color: '{{ ''pink'' if is_state(''sensor.playtime_status'', ''on'') else (''amber'' if is_state(''input_boolean.playtime_mode'',
+        ''on'') else ''grey'') }}'
+      tap_action:
+        action: toggle
+      fill_container: true
+    - type: custom:mushroom-template-card
+      entity: input_boolean.room_theme
+      primary: Room Theme
+      secondary: '{{ ''ON: room follows the songs'' if is_state(''input_boolean.room_theme'',''on'') else (''Daytime only'' if is_state(''binary_sensor.room_theme_allowed'',''off'')
+        else ''Lights follow Playtime songs'') }}'
+      icon: mdi:palette-swatch
+      icon_color: '{{ ''purple'' if is_state(''input_boolean.room_theme'',''on'') else ''grey'' }}'
+      tap_action:
+        action: toggle
+      fill_container: true
+  - type: horizontal-stack
+    cards:
+    - type: custom:mushroom-template-card
+      entity: script.hatch_scene_cleanup
+      primary: Clean Up
+      secondary: '{{ ''Daytime only'' if is_state(''input_boolean.nursery_sleep_mode'',''on'') or is_state(''input_boolean.grandparents_mode'',''on'')
+        or not (today_at(''07:00'') <= now() < today_at(''19:00'')) else ''Clean-up song ×3'' }}'
+      icon: mdi:broom
+      icon_color: teal
+      fill_container: true
+      tap_action:
+        action: perform-action
+        perform_action: script.hatch_scene_cleanup
+        target:
+          entity_id: script.hatch_scene_cleanup
+    - type: custom:mushroom-template-card
+      entity: script.hatch_scene_dressed
+      primary: Get Dressed
+      secondary: '{{ ''Daytime only'' if is_state(''input_boolean.nursery_sleep_mode'',''on'') or is_state(''input_boolean.grandparents_mode'',''on'')
+        or not (today_at(''07:00'') <= now() < today_at(''19:00'')) else ''Shirt, pants, socks, shoes'' }}'
+      icon: mdi:tshirt-crew
+      icon_color: pink
+      fill_container: true
+      tap_action:
+        action: perform-action
+        perform_action: script.hatch_scene_dressed
+        target:
+          entity_id: script.hatch_scene_dressed
+  - type: custom:mini-graph-card
+    entities:
+    - entity: sensor.ZIGBEE_SENSOR_device_temperature
+      name: Temperature
+    animate: true
+    icon_adaptive_color: true
+  - type: vertical-stack
+    cards:
+    - type: custom:mushroom-title-card
+      title: ''
+      subtitle: Devices
+    - type: horizontal-stack
+      cards:
+      - type: custom:mushroom-light-card
+        entity: light.nursery_lights
+        layout: vertical
+        use_light_color: true
+        show_brightness_control: true
+        show_color_control: true
+        show_color_temp_control: true
+    - type: horizontal-stack
+      cards:
+      - type: custom:mushroom-light-card
+        entity: light.nursery_flood_lights
+        icon: mdi:light-recessed
+        show_brightness_control: true
+        show_color_control: true
+        show_color_temp_control: true
+        use_light_color: true
+        hold_action:
+          action: navigate
+          navigation_path: nursery_floods
+        name: Floods
+    - type: custom:mushroom-light-card
+      entity: light.nursery_lamps
+      icon: mdi:lamp
+      use_light_color: true
+      show_color_temp_control: true
+      show_color_control: true
+      show_brightness_control: true
+      hold_action:
+        action: navigate
+        navigation_path: /dashboard-wip/nursery_lamps
+      name: Lamps
+    - type: horizontal-stack
+      cards:
+      - type: custom:mushroom-light-card
+        entity: light.galaxy_light
+        name: Galaxy
+        use_light_color: true
+        show_brightness_control: true
+        tap_action:
+          action: more-info
+      - type: custom:mushroom-entity-card
+        entity: switch.galaxy_power
+        name: Galaxy Power
+        icon: mdi:star-shooting
+    - type: vertical-stack
+      cards:
+      - type: custom:mushroom-title-card
+        title: ''
+        subtitle: Hatch
+      - type: horizontal-stack
+        cards:
+        - type: custom:mushroom-select-card
+          entity: select.nursery_hatch_sound
+          name: Sound
+          icon: mdi:waves
+          fill_container: true
+        - type: custom:mushroom-entity-card
+          entity: binary_sensor.nursery_hatch_sd_sound_playing
+          name: Playing
+          icon: mdi:music-note
+          icon_color: teal
+      - type: custom:mushroom-template-card
+        entity: sensor.nursery_hatch_now_playing
+        primary: '{% set s = states(''sensor.nursery_hatch_now_playing'') %}{% set p = s.split(''|'') %}{% if is_state(''input_boolean.nursery_hatch_spotify_story_run'',
+          ''on'') and p[0] != ''stream'' %}Next story starting…{% elif p[0] == ''card'' and p | count > 1 %}{{ p[1].split(''/'')[-1].rsplit(''.'',
+          1)[0].replace(''_'', '' '') | title }}{% elif p[0] == ''loop'' and p | count > 1 and p[1] not in [''Off'', ''''] %}{{ p[1] }}{% elif
+          p[0] == ''stream'' %}{% set n = states(''input_text.nursery_hatch_now_playing'') %}{{ n[8:] | trim if n.startswith(''Spotify:'') else
+          (state_attr(''media_player.nursery_hatch_speaker'', ''media_title'') or ''Streaming'') }}{% else %}Nothing playing{% endif %}'
+        secondary: '{% set s = states(''sensor.nursery_hatch_now_playing'') %}{% set p = s.split(''|'') %}{% set pt = '' · Playtime'' if is_state(''input_boolean.playtime_mode'',
+          ''on'') else '''' %}{% if is_state(''input_boolean.nursery_hatch_spotify_story_run'', ''on'') and p[0] != ''stream'' %}Spotify is switching
+          tracks - no need to press Play{% elif p[0] == ''card'' and p | count > 1 %}{% set d = p[1].split(''/'')[0] %}{{ {''themes'': ''Song'',
+          ''stories'': ''Story'', ''jokes'': ''Joke'', ''sfx'': ''Sound effect'', ''tts'': ''Playtime voice'', ''learn'': ''Learning'', ''songs'':
+          ''Song''}.get(d, ''Card'') }} from the card{{ pt }}{% elif p[0] == ''loop'' and p | count > 1 and p[1] not in [''Off'', ''''] %}Night
+          sound, looping{% elif p[0] == ''stream'' %}{{ ''Spotify on the Hatch'' if states(''input_text.nursery_hatch_now_playing'').startswith(''Spotify:'')
+          else ''Streaming'' }}{% elif s in [''unavailable'', ''unknown''] %}Hatch offline{% else %}The Hatch is quiet{% endif %}'
+        icon: '{% set p = states(''sensor.nursery_hatch_now_playing'').split(''|'') %}{% if p[0] == ''card'' and p | count > 1 %}{{ ''mdi:book-open-variant''
+          if p[1].startswith(''stories/'') else (''mdi:emoticon-happy'' if p[1].startswith(''jokes/'') else ''mdi:music-note'') }}{% elif p[0]
+          == ''loop'' and p | count > 1 and p[1] not in [''Off'', ''''] %}mdi:waves{% elif p[0] == ''stream'' %}{{ ''mdi:spotify'' if states(''input_text.nursery_hatch_now_playing'').startswith(''Spotify:'')
+          else ''mdi:access-point'' }}{% else %}mdi:music-off{% endif %}'
+        icon_color: '{% set p = states(''sensor.nursery_hatch_now_playing'').split(''|'') %}{% if p[0] == ''loop'' and (p | count < 2 or p[1]
+          in [''Off'', '''']) %}grey{% else %}{{ {''card'': ''amber'', ''loop'': ''blue'', ''stream'': ''green''}.get(p[0], ''grey'') }}{% endif
+          %}'
+        tap_action:
+          action: none
+        hold_action:
+          action: none
+        double_tap_action:
+          action: none
+      - type: tile
+        entity: media_player.nursery_hatch_speaker
+        name: Volume
+        icon: mdi:volume-high
+        state_content: volume_level
+        tap_action:
+          action: none
+        icon_tap_action:
+          action: none
+        features:
+        - type: media-player-volume-slider
+      - type: horizontal-stack
+        cards:
+        - type: custom:mushroom-light-card
+          entity: light.nursery_hatch_light
+          name: Light
+          show_brightness_control: true
+          show_color_control: true
+          use_light_color: true
+          collapsible_controls: true
+        - type: custom:mushroom-entity-card
+          entity: switch.nursery_hatch_clock_display
+          name: Clock
+          icon: mdi:clock-digital
+          tap_action:
+            action: toggle
+      - type: horizontal-stack
+        cards:
+        - type: custom:mushroom-template-card
+          primary: Reactive
+          icon: mdi:music-circle
+          icon_color: purple
+          entity: light.nursery_hatch_light
+          tap_action:
+            action: perform-action
+            perform_action: script.hatch_set_effect
+            data:
+              effect: Audio Reactive
+          layout: vertical
+        - type: custom:mushroom-template-card
+          primary: Static
+          icon: mdi:lightbulb
+          icon_color: amber
+          entity: light.nursery_hatch_light
+          tap_action:
+            action: perform-action
+            perform_action: script.hatch_set_effect
+            data:
+              effect: None
+          layout: vertical
+        - type: tile
+          entity: number.nursery_hatch_reactive_smoothing
+          name: Smoothing
+          icon: mdi:sine-wave
+          vertical: true
+          features:
+          - type: numeric-input
+            style: slider
+        - type: tile
+          entity: number.nursery_hatch_reactive_depth
+          name: Depth
+          icon: mdi:arrow-expand-vertical
+          vertical: true
+          features:
+          - type: numeric-input
+            style: slider
+      - type: horizontal-stack
+        cards:
+        - type: custom:mushroom-template-card
+          primary: Beat
+          icon: mdi:pulse
+          icon_color: pink
+          entity: light.nursery_hatch_light
+          layout: vertical
+          tap_action:
+            action: perform-action
+            perform_action: script.hatch_set_effect
+            data:
+              effect: Beat
+        - type: tile
+          entity: number.nursery_hatch_beat_sensitivity
+          name: Beat sens.
+          icon: mdi:tune-vertical
+          vertical: true
+          features:
+          - type: numeric-input
+            style: slider
+        - type: tile
+          entity: number.nursery_hatch_beat_decay
+          name: Beat decay
+          icon: mdi:chart-bell-curve
+          vertical: true
+          features:
+          - type: numeric-input
+            style: slider
+      - type: custom:mushroom-title-card
+        title: ''
+        subtitle: Display
+      - type: horizontal-stack
+        cards:
+        - type: custom:mushroom-select-card
+          entity: select.nursery_hatch_display
+          name: Display
+          icon: mdi:monitor-shimmer
+          fill_container: true
+        - type: tile
+          entity: number.nursery_hatch_ticker_speed
+          name: Ticker speed
+          icon: mdi:speedometer
+          vertical: true
+          features:
+          - type: numeric-input
+            style: slider
+      - type: entities
+        entities:
+        - entity: text.nursery_hatch_display_text
+          name: Display text
+      - type: custom:mushroom-title-card
+        title: ''
+        subtitle: Stories
+      - type: custom:mushroom-select-card
+        entity: input_select.nursery_hatch_collection
+        name: Collection
+        icon: mdi:bookshelf
+        fill_container: true
+      - type: conditional
+        conditions:
+        - condition: state
+          entity: input_select.nursery_hatch_collection
+          state: Grimm (Hunt)
+        card:
+          type: custom:mushroom-select-card
+          entity: input_select.nursery_hatch_story_grimm_hunt
+          name: Pick a story
+          icon: mdi:book-open-page-variant
+          fill_container: true
+      - type: conditional
+        conditions:
+        - condition: state
+          entity: input_select.nursery_hatch_collection
+          state: Jacobs (English)
+        card:
+          type: custom:mushroom-select-card
+          entity: input_select.nursery_hatch_story_jacobs_english
+          name: Pick a story
+          icon: mdi:book-open-page-variant
+          fill_container: true
+      - type: conditional
+        conditions:
+        - condition: state
+          entity: input_select.nursery_hatch_collection
+          state: Misc
+        card:
+          type: custom:mushroom-select-card
+          entity: input_select.nursery_hatch_story_misc
+          name: Pick a story
+          icon: mdi:book-open-page-variant
+          fill_container: true
+      - type: conditional
+        conditions:
+        - condition: state
+          entity: input_select.nursery_hatch_collection
+          state: 'Spotify: Hatch - Bedtime'
+        card:
+          type: custom:mushroom-select-card
+          entity: input_select.nursery_hatch_story_spotify_hatch_bedtime
+          name: Pick a story
+          icon: mdi:spotify
+          fill_container: true
+      - type: horizontal-stack
+        cards:
+        - type: custom:mushroom-template-card
+          primary: Play
+          icon: mdi:play
+          icon_color: green
+          entity: script.hatch_play_story
+          tap_action:
+            action: perform-action
+            perform_action: script.hatch_play_story
+            target:
+              entity_id: script.hatch_play_story
+          layout: vertical
+        - type: custom:mushroom-template-card
+          primary: Next
+          icon: mdi:skip-next
+          icon_color: teal
+          entity: script.hatch_play_next_story
+          tap_action:
+            action: perform-action
+            perform_action: script.hatch_play_next_story
+            target:
+              entity_id: script.hatch_play_next_story
+          layout: vertical
+        - type: custom:mushroom-template-card
+          primary: Bedtime stories
+          icon: mdi:book-multiple
+          icon_color: indigo
+          entity: script.hatch_bedtime_stories
+          tap_action:
+            action: perform-action
+            perform_action: script.hatch_bedtime_stories
+            target:
+              entity_id: script.hatch_bedtime_stories
+          layout: vertical
+        - type: custom:mushroom-template-card
+          primary: Stop
+          icon: mdi:stop
+          icon_color: red
+          entity: script.hatch_stop
+          tap_action:
+            action: perform-action
+            perform_action: script.hatch_stop
+            target:
+              entity_id: script.hatch_stop
+          layout: vertical
+      - type: horizontal-stack
+        cards:
+        - type: tile
+          entity: input_number.nursery_hatch_story_count
+          name: Stories per bedtime
+          icon: mdi:counter
+          features:
+          - type: numeric-input
+            style: slider
+        - type: tile
+          entity: input_boolean.nursery_hatch_story_shuffle
+          name: Shuffle
+          icon: mdi:shuffle-variant
+          tap_action:
+            action: toggle
+      - type: custom:mushroom-entity-card
+        entity: input_text.nursery_hatch_last_story
+        name: Last story played
+        icon: mdi:history
+      - type: custom:mushroom-title-card
+        title: ''
+        subtitle: Theme Songs
+      - type: horizontal-stack
+        cards:
+        - type: custom:mushroom-select-card
+          entity: input_select.nursery_hatch_song
+          name: Pick a song
+          icon: mdi:music-box-multiple
+          fill_container: true
+        - type: custom:mushroom-entity-card
+          entity: input_boolean.nursery_hatch_song_repeat
+          name: Repeat
+          icon: mdi:repeat
+          tap_action:
+            action: toggle
+      - type: horizontal-stack
+        cards:
+        - type: custom:mushroom-template-card
+          primary: Play
+          icon: mdi:play
+          icon_color: green
+          entity: script.hatch_play_song
+          tap_action:
+            action: perform-action
+            perform_action: script.hatch_play_song
+            target:
+              entity_id: script.hatch_play_song
+          layout: vertical
+        - type: custom:mushroom-template-card
+          primary: Play all
+          icon: mdi:playlist-play
+          icon_color: teal
+          entity: script.hatch_play_songs
+          tap_action:
+            action: perform-action
+            perform_action: script.hatch_play_songs
+            target:
+              entity_id: script.hatch_play_songs
+          layout: vertical
+        - type: custom:mushroom-template-card
+          primary: Toot
+          icon: mdi:weather-windy
+          icon_color: brown
+          entity: script.hatch_toot
+          layout: vertical
+          tap_action:
+            action: perform-action
+            perform_action: script.hatch_toot
+            target:
+              entity_id: script.hatch_toot
+        - type: custom:mushroom-template-card
+          primary: Stop
+          icon: mdi:stop
+          icon_color: red
+          entity: script.hatch_stop
+          tap_action:
+            action: perform-action
+            perform_action: script.hatch_stop
+            target:
+              entity_id: script.hatch_stop
+          layout: vertical
+      - type: custom:mushroom-title-card
+        title: ''
+        subtitle: Routines
+      - type: horizontal-stack
+        cards:
+        - type: custom:mushroom-template-card
+          primary: Bedtime
+          icon: mdi:weather-night
+          icon_color: indigo
+          entity: automation.nursery_nap_time_automation
+          tap_action:
+            action: perform-action
+            perform_action: automation.trigger
+            target:
+              entity_id: automation.nursery_nap_time_automation
+            data:
+              skip_condition: true
+          layout: vertical
+        - type: custom:mushroom-template-card
+          primary: Wake
+          icon: mdi:weather-sunny
+          icon_color: orange
+          entity: automation.wake_up
+          tap_action:
+            action: perform-action
+            perform_action: automation.trigger
+            target:
+              entity_id: automation.wake_up
+            data:
+              skip_condition: true
+          layout: vertical
+        - type: custom:mushroom-entity-card
+          entity: input_boolean.nursery_sleep_mode
+          name: Sleep mode
+          icon: mdi:sleep
+          tap_action:
+            action: toggle
+    - type: entities
+      title: Spotify on the Hatch
+      show_header_toggle: false
+      entities:
+      - entity: input_select.nursery_hatch_spotify_pick
+        name: Play a Hatch playlist
+        icon: mdi:playlist-play
+      - entity: input_boolean.nursery_hatch_spotify_active
+        type: simple-entity
+        name: Playing on the Hatch
+        icon: mdi:speaker
+      - entity: sensor.hatch_spotify_listeners
+        name: Hatch connected to the stream
+        icon: mdi:speaker-wireless
+      - entity: media_player.spotify_ACCOUNT
+        name: Spotify app
+        icon: mdi:spotify
+      - entity: input_boolean.nursery_hatch_spotify_night
+        name: Spotify at night
+      - entity: input_boolean.nursery_hatch_spotify_done
+        name: Story time over (blocks Spotify until 06:00)
+    - type: vertical-stack
+      cards:
+      - type: custom:mushroom-title-card
+        title: ''
+        subtitle: Sensors
+      - type: custom:mushroom-template-card
+        primary: "{% set occupancy = states('input_boolean.nursery_gate_occupation')%}\n{% if occupancy == 'on' %}\n  {{\"Occupied\"}}\n{% else\
+          \ %}\n  {{\"Unoccupied\"}}\n{% endif %}"
+        secondary: ''
+        icon: "{% set occupancy = states('input_boolean.nursery_gate_occupation')%}\n{% if occupancy == 'on' %}\n  {{\"mdi:door-open\"}}\n{% else\
+          \ %}\n  {{\"mdi:door-closed\"}}\n{% endif %}\n\n\n"
+        entity: input_boolean.nursery_gate_occupation
+        icon_color: "{% set occupancy = states('input_boolean.nursery_gate_occupation')%}\n{% if occupancy == 'on' %}\n  {{\"amber\"}}\n{% else\
+          \ %}\n  {{\"disabled\"}}\n{% endif %}"
+        multiline_secondary: false
+        hold_action:
+          action: call-service
+          service: input_boolean.toggle
+          data: {}
+          target:
+            entity_id: input_boolean.nursery_gate_occupation
+      - type: horizontal-stack
+        cards:
+        - type: custom:mushroom-entity-card
+          entity: sensor.nursery_luminance
+          icon: mdi:brightness-5
+          name: Lum.
+          icon_color: amber
+          layout: vertical
+        - type: custom:mushroom-entity-card
+          entity: binary_sensor.ZIGBEE_SENSOR_occupancy
+          name: Sensor 1
+          layout: vertical
+        - type: custom:mushroom-entity-card
+          entity: binary_sensor.nursery_motion_sensor_2_occupancy
+          name: Sensor 2
+          layout: vertical
+        - type: custom:mushroom-entity-card
+          entity: sensor.nursery_vibration_sensor_action
+          name: Gate
+          layout: vertical
+          icon: mdi:gate
+          icon_color: light-green
+          secondary_info: last-changed
+          primary_info: name
+  - type: vertical-stack
+    cards:
+    - type: custom:mushroom-title-card
+      title: ''
+      subtitle: Statistics
+    - type: custom:mushroom-chips-card
+      chips:
+      - type: entity
+        entity: counter.nursery_feeding_counter
+        icon: mdi:baby-bottle-outline
+      - type: entity
+        entity: counter.nursery_changing_counter
+        icon: mdi:human-baby-changing-table
+      alignment: center
+    - type: history-graph
+      entities:
+      - entity: sensor.nursery_feeding_button_click
+      title: Feedings
+      hours_to_show: 24
+    - type: history-graph
+      entities:
+      - entity: sensor.nursery_changing_button_click
+      hours_to_show: 24
+      title: Diaper Changes
+- theme: Mushroom Square Shadow
+  title: Nursery_Lamps
+  path: nursery_lamps
+  subview: true
+  badges: []
+  cards:
+  - type: custom:mushroom-chips-card
+    chips:
+    - type: back
+  - type: vertical-stack
+    cards:
+    - type: custom:mushroom-light-card
+      entity: light.nursery_lamps
+      name: Lamps
+      layout: vertical
+      use_light_color: true
+      show_color_temp_control: true
+      show_color_control: true
+      show_brightness_control: true
+    - type: custom:mushroom-light-card
+      entity: light.nursery_lamp
+      name: Floor Lamp
+      icon: mdi:floor-lamp-torchiere-variant-outline
+      show_brightness_control: true
+      show_color_control: true
+      show_color_temp_control: true
+      use_light_color: true
+    - type: vertical-stack
+      cards:
+      - type: custom:mushroom-title-card
+        title: ''
+        subtitle: Hatch
+  - type: vertical-stack
+    cards:
+    - type: custom:mushroom-title-card
+      title: ''
+      subtitle: Hatch
+    - type: horizontal-stack
+      cards:
+      - type: custom:mushroom-select-card
+        entity: select.nursery_hatch_sound
+        name: Sound
+        icon: mdi:waves
+        fill_container: true
+      - type: custom:mushroom-entity-card
+        entity: binary_sensor.nursery_hatch_sd_sound_playing
+        name: Playing
+        icon: mdi:music-note
+        icon_color: teal
+    - type: custom:mushroom-template-card
+      entity: sensor.nursery_hatch_now_playing
+      primary: '{% set s = states(''sensor.nursery_hatch_now_playing'') %}{% set p = s.split(''|'') %}{% if is_state(''input_boolean.nursery_hatch_spotify_story_run'',
+        ''on'') and p[0] != ''stream'' %}Next story starting…{% elif p[0] == ''card'' and p | count > 1 %}{{ p[1].split(''/'')[-1].rsplit(''.'',
+        1)[0].replace(''_'', '' '') | title }}{% elif p[0] == ''loop'' and p | count > 1 and p[1] not in [''Off'', ''''] %}{{ p[1] }}{% elif p[0]
+        == ''stream'' %}{% set n = states(''input_text.nursery_hatch_now_playing'') %}{{ n[8:] | trim if n.startswith(''Spotify:'') else (state_attr(''media_player.nursery_hatch_speaker'',
+        ''media_title'') or ''Streaming'') }}{% else %}Nothing playing{% endif %}'
+      secondary: '{% set s = states(''sensor.nursery_hatch_now_playing'') %}{% set p = s.split(''|'') %}{% set pt = '' · Playtime'' if is_state(''input_boolean.playtime_mode'',
+        ''on'') else '''' %}{% if is_state(''input_boolean.nursery_hatch_spotify_story_run'', ''on'') and p[0] != ''stream'' %}Spotify is switching
+        tracks - no need to press Play{% elif p[0] == ''card'' and p | count > 1 %}{% set d = p[1].split(''/'')[0] %}{{ {''themes'': ''Song'',
+        ''stories'': ''Story'', ''jokes'': ''Joke'', ''sfx'': ''Sound effect'', ''tts'': ''Playtime voice'', ''learn'': ''Learning'', ''songs'':
+        ''Song''}.get(d, ''Card'') }} from the card{{ pt }}{% elif p[0] == ''loop'' and p | count > 1 and p[1] not in [''Off'', ''''] %}Night
+        sound, looping{% elif p[0] == ''stream'' %}{{ ''Spotify on the Hatch'' if states(''input_text.nursery_hatch_now_playing'').startswith(''Spotify:'')
+        else ''Streaming'' }}{% elif s in [''unavailable'', ''unknown''] %}Hatch offline{% else %}The Hatch is quiet{% endif %}'
+      icon: '{% set p = states(''sensor.nursery_hatch_now_playing'').split(''|'') %}{% if p[0] == ''card'' and p | count > 1 %}{{ ''mdi:book-open-variant''
+        if p[1].startswith(''stories/'') else (''mdi:emoticon-happy'' if p[1].startswith(''jokes/'') else ''mdi:music-note'') }}{% elif p[0] ==
+        ''loop'' and p | count > 1 and p[1] not in [''Off'', ''''] %}mdi:waves{% elif p[0] == ''stream'' %}{{ ''mdi:spotify'' if states(''input_text.nursery_hatch_now_playing'').startswith(''Spotify:'')
+        else ''mdi:access-point'' }}{% else %}mdi:music-off{% endif %}'
+      icon_color: '{% set p = states(''sensor.nursery_hatch_now_playing'').split(''|'') %}{% if p[0] == ''loop'' and (p | count < 2 or p[1] in
+        [''Off'', '''']) %}grey{% else %}{{ {''card'': ''amber'', ''loop'': ''blue'', ''stream'': ''green''}.get(p[0], ''grey'') }}{% endif %}'
+      tap_action:
+        action: none
+      hold_action:
+        action: none
+      double_tap_action:
+        action: none
+    - type: tile
+      entity: media_player.nursery_hatch_speaker
+      name: Volume
+      icon: mdi:volume-high
+      state_content: volume_level
+      tap_action:
+        action: none
+      icon_tap_action:
+        action: none
+      features:
+      - type: media-player-volume-slider
+    - type: horizontal-stack
+      cards:
+      - type: custom:mushroom-light-card
+        entity: light.nursery_hatch_light
+        name: Light
+        show_brightness_control: true
+        show_color_control: true
+        use_light_color: true
+        collapsible_controls: true
+      - type: custom:mushroom-entity-card
+        entity: switch.nursery_hatch_clock_display
+        name: Clock
+        icon: mdi:clock-digital
+        tap_action:
+          action: toggle
+    - type: horizontal-stack
+      cards:
+      - type: custom:mushroom-template-card
+        primary: Reactive
+        icon: mdi:music-circle
+        icon_color: purple
+        entity: light.nursery_hatch_light
+        tap_action:
+          action: perform-action
+          perform_action: script.hatch_set_effect
+          data:
+            effect: Audio Reactive
+        layout: vertical
+      - type: custom:mushroom-template-card
+        primary: Static
+        icon: mdi:lightbulb
+        icon_color: amber
+        entity: light.nursery_hatch_light
+        tap_action:
+          action: perform-action
+          perform_action: script.hatch_set_effect
+          data:
+            effect: None
+        layout: vertical
+      - type: tile
+        entity: number.nursery_hatch_reactive_smoothing
+        name: Smoothing
+        icon: mdi:sine-wave
+        vertical: true
+        features:
+        - type: numeric-input
+          style: slider
+      - type: tile
+        entity: number.nursery_hatch_reactive_depth
+        name: Depth
+        icon: mdi:arrow-expand-vertical
+        vertical: true
+        features:
+        - type: numeric-input
+          style: slider
+    - type: horizontal-stack
+      cards:
+      - type: custom:mushroom-template-card
+        primary: Beat
+        icon: mdi:pulse
+        icon_color: pink
+        entity: light.nursery_hatch_light
+        layout: vertical
+        tap_action:
+          action: perform-action
+          perform_action: script.hatch_set_effect
+          data:
+            effect: Beat
+      - type: tile
+        entity: number.nursery_hatch_beat_sensitivity
+        name: Beat sens.
+        icon: mdi:tune-vertical
+        vertical: true
+        features:
+        - type: numeric-input
+          style: slider
+      - type: tile
+        entity: number.nursery_hatch_beat_decay
+        name: Beat decay
+        icon: mdi:chart-bell-curve
+        vertical: true
+        features:
+        - type: numeric-input
+          style: slider
+    - type: custom:mushroom-title-card
+      title: ''
+      subtitle: Display
+    - type: horizontal-stack
+      cards:
+      - type: custom:mushroom-select-card
+        entity: select.nursery_hatch_display
+        name: Display
+        icon: mdi:monitor-shimmer
+        fill_container: true
+      - type: tile
+        entity: number.nursery_hatch_ticker_speed
+        name: Ticker speed
+        icon: mdi:speedometer
+        vertical: true
+        features:
+        - type: numeric-input
+          style: slider
+    - type: entities
+      entities:
+      - entity: text.nursery_hatch_display_text
+        name: Display text
+    - type: custom:mushroom-title-card
+      title: ''
+      subtitle: Stories
+    - type: custom:mushroom-select-card
+      entity: input_select.nursery_hatch_collection
+      name: Collection
+      icon: mdi:bookshelf
+      fill_container: true
+    - type: conditional
+      conditions:
+      - condition: state
+        entity: input_select.nursery_hatch_collection
+        state: Grimm (Hunt)
+      card:
+        type: custom:mushroom-select-card
+        entity: input_select.nursery_hatch_story_grimm_hunt
+        name: Pick a story
+        icon: mdi:book-open-page-variant
+        fill_container: true
+    - type: conditional
+      conditions:
+      - condition: state
+        entity: input_select.nursery_hatch_collection
+        state: Jacobs (English)
+      card:
+        type: custom:mushroom-select-card
+        entity: input_select.nursery_hatch_story_jacobs_english
+        name: Pick a story
+        icon: mdi:book-open-page-variant
+        fill_container: true
+    - type: conditional
+      conditions:
+      - condition: state
+        entity: input_select.nursery_hatch_collection
+        state: Misc
+      card:
+        type: custom:mushroom-select-card
+        entity: input_select.nursery_hatch_story_misc
+        name: Pick a story
+        icon: mdi:book-open-page-variant
+        fill_container: true
+    - type: horizontal-stack
+      cards:
+      - type: custom:mushroom-template-card
+        primary: Play
+        icon: mdi:play
+        icon_color: green
+        entity: script.hatch_play_story
+        tap_action:
+          action: perform-action
+          perform_action: script.hatch_play_story
+          target:
+            entity_id: script.hatch_play_story
+        layout: vertical
+      - type: custom:mushroom-template-card
+        primary: Next
+        icon: mdi:skip-next
+        icon_color: teal
+        entity: script.hatch_play_next_story
+        tap_action:
+          action: perform-action
+          perform_action: script.hatch_play_next_story
+          target:
+            entity_id: script.hatch_play_next_story
+        layout: vertical
+      - type: custom:mushroom-template-card
+        primary: Bedtime stories
+        icon: mdi:book-multiple
+        icon_color: indigo
+        entity: script.hatch_bedtime_stories
+        tap_action:
+          action: perform-action
+          perform_action: script.hatch_bedtime_stories
+          target:
+            entity_id: script.hatch_bedtime_stories
+        layout: vertical
+      - type: custom:mushroom-template-card
+        primary: Stop
+        icon: mdi:stop
+        icon_color: red
+        entity: script.hatch_stop
+        tap_action:
+          action: perform-action
+          perform_action: script.hatch_stop
+          target:
+            entity_id: script.hatch_stop
+        layout: vertical
+    - type: horizontal-stack
+      cards:
+      - type: tile
+        entity: input_number.nursery_hatch_story_count
+        name: Stories per bedtime
+        icon: mdi:counter
+        features:
+        - type: numeric-input
+          style: slider
+      - type: tile
+        entity: input_boolean.nursery_hatch_story_shuffle
+        name: Shuffle
+        icon: mdi:shuffle-variant
+        tap_action:
+          action: toggle
+    - type: custom:mushroom-entity-card
+      entity: input_text.nursery_hatch_last_story
+      name: Last story played
+      icon: mdi:history
+    - type: custom:mushroom-title-card
+      title: ''
+      subtitle: Theme Songs
+    - type: horizontal-stack
+      cards:
+      - type: custom:mushroom-select-card
+        entity: input_select.nursery_hatch_song
+        name: Pick a song
+        icon: mdi:music-box-multiple
+        fill_container: true
+      - type: custom:mushroom-entity-card
+        entity: input_boolean.nursery_hatch_song_repeat
+        name: Repeat
+        icon: mdi:repeat
+        tap_action:
+          action: toggle
+    - type: horizontal-stack
+      cards:
+      - type: custom:mushroom-template-card
+        primary: Play
+        icon: mdi:play
+        icon_color: green
+        entity: script.hatch_play_song
+        tap_action:
+          action: perform-action
+          perform_action: script.hatch_play_song
+          target:
+            entity_id: script.hatch_play_song
+        layout: vertical
+      - type: custom:mushroom-template-card
+        primary: Play all
+        icon: mdi:playlist-play
+        icon_color: teal
+        entity: script.hatch_play_songs
+        tap_action:
+          action: perform-action
+          perform_action: script.hatch_play_songs
+          target:
+            entity_id: script.hatch_play_songs
+        layout: vertical
+      - type: custom:mushroom-template-card
+        primary: Toot
+        icon: mdi:weather-windy
+        icon_color: brown
+        entity: script.hatch_toot
+        layout: vertical
+        tap_action:
+          action: perform-action
+          perform_action: script.hatch_toot
+          target:
+            entity_id: script.hatch_toot
+      - type: custom:mushroom-template-card
+        primary: Stop
+        icon: mdi:stop
+        icon_color: red
+        entity: script.hatch_stop
+        tap_action:
+          action: perform-action
+          perform_action: script.hatch_stop
+          target:
+            entity_id: script.hatch_stop
+        layout: vertical
+    - type: custom:mushroom-title-card
+      title: ''
+      subtitle: Routines
+    - type: horizontal-stack
+      cards:
+      - type: custom:mushroom-template-card
+        primary: Bedtime
+        icon: mdi:weather-night
+        icon_color: indigo
+        entity: automation.nursery_nap_time_automation
+        tap_action:
+          action: perform-action
+          perform_action: automation.trigger
+          target:
+            entity_id: automation.nursery_nap_time_automation
+          data:
+            skip_condition: true
+        layout: vertical
+      - type: custom:mushroom-template-card
+        primary: Wake
+        icon: mdi:weather-sunny
+        icon_color: orange
+        entity: automation.wake_up
+        tap_action:
+          action: perform-action
+          perform_action: automation.trigger
+          target:
+            entity_id: automation.wake_up
+          data:
+            skip_condition: true
+        layout: vertical
+      - type: custom:mushroom-entity-card
+        entity: input_boolean.nursery_sleep_mode
+        name: Sleep mode
+        icon: mdi:sleep
+        tap_action:
+          action: toggle

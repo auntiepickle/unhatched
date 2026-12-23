@@ -1,0 +1,251 @@
+# Hatch Studio write-back (2026-10-03). The portal edits per-item overrides; tools/hatch/portal_set.py validates and
+# merges them into /config/www/hatch/overrides.json (served at /local/hatch/overrides.json; the laptop's Playtime reads
+# it every round). sensor.hatch_overrides mirrors the file so HA's Theme Songs scripts can honour it (skip disabled
+# songs, override colour/effect). Scripts return {ok, message} so the portal can show a rejection.
+hatch_portal:
+  shell_command:
+    hatch_portal_write: "python3 /config/tools/hatch/portal_set.py {{ mode }} {{ b64 }}"
+
+  command_line:
+    - sensor:
+        name: Hatch overrides
+        unique_id: hatch_overrides
+        icon: mdi:playlist-edit
+        command: "cat /config/www/hatch/overrides.json"
+        value_template: "{{ value_json['items'] | count }}"
+        json_attributes:
+          - items
+          - updated
+        scan_interval: 60
+
+  script:
+    hatch_portal_set:
+      alias: Hatch Studio - set an item override
+      icon: mdi:playlist-edit
+      mode: queued
+      fields:
+        path:
+          description: library path, e.g. themes/moana_how_far.flac or jokes/qa/fa_03.flac
+          example: themes/moana_how_far.flac
+          required: true
+          selector:
+            text:
+        field:
+          description: enabled, colour_rgb or effect
+          example: colour_rgb
+          required: true
+          selector:
+            select:
+              options: [enabled, colour_rgb, effect]
+        value:
+          description: true/false, [r, g, b] 0-1, or Beat / Audio Reactive / None
+          example: "[0.0, 0.35, 1.0]"
+          required: true
+          selector:
+            object:
+      sequence:
+        - action: shell_command.hatch_portal_write
+          data:
+            mode: set
+            b64: "{{ {'path': path, 'field': field, 'value': value} | to_json | base64_encode }}"
+          response_variable: res
+        - action: homeassistant.update_entity
+          continue_on_error: true
+          target:
+            entity_id: sensor.hatch_overrides
+        - variables:
+            out:
+              ok: "{{ res.returncode == 0 }}"
+              message: "{{ (res.stdout | default('')) ~ (res.stderr | default('')) }}"
+        - stop: done
+          response_variable: out
+
+    hatch_portal_reset:
+      alias: Hatch Studio - drop an item's overrides
+      icon: mdi:playlist-remove
+      mode: queued
+      fields:
+        path:
+          description: library path whose overrides are removed
+          example: themes/moana_how_far.flac
+          required: true
+          selector:
+            text:
+      sequence:
+        - action: shell_command.hatch_portal_write
+          data:
+            mode: reset
+            b64: "{{ {'path': path} | to_json | base64_encode }}"
+          response_variable: res
+        - action: homeassistant.update_entity
+          continue_on_error: true
+          target:
+            entity_id: sensor.hatch_overrides
+        - variables:
+            out:
+              ok: "{{ res.returncode == 0 }}"
+              message: "{{ (res.stdout | default('')) ~ (res.stderr | default('')) }}"
+        - stop: done
+          response_variable: out
+
+    # 2026-10-10 Hatch Studio 2.2.2: the portal's speaker button for library speech items (jokes, facts, phonics, chipmunks,
+    # silly lines, song tags, dubs, scene clips). Card first, like the song/story scripts. It does not wait for what is playing:
+    # it takes over (Playtime / a task scene off, HA's story and song runs end without advancing, the current card item or
+    # stream stopped). Only a toot in progress (toot hold) is waited for, at most 15 s. It streams only as a daytime fallback
+    # on fresh Hatch state (the same gate as hatch_play_song); otherwise it notifies and stops. Songs use hatch_play_song,
+    # stories hatch_play_story, toots hatch_toot. now_playing gets the card path (never stories/ or themes/, so the toot and
+    # story logic never treats it as resumable).
+    hatch_play_item:
+      alias: Hatch Studio - play a library item (card first)
+      icon: mdi:play-box-outline
+      mode: restart
+      fields:
+        path:
+          description: the item's SD card path, e.g. jokes/qa/fa_03.wav
+          example: jokes/qa/fa_03.wav
+          required: true
+          selector:
+            text:
+        file:
+          description: optional stream fallback under /local/hatch (default show/<path>.flac)
+          example: show/jokes/qa/fa_03.flac
+          selector:
+            text:
+      sequence:
+        - alias: blocked while Grandparents Mode or sleep mode is on (the same rule as the portal's night guard)
+          condition: template
+          value_template: "{{ is_state('input_boolean.grandparents_mode', 'off') and is_state('input_boolean.nursery_sleep_mode', 'off') }}"
+        - variables:
+            p: "{{ path | default('') | string }}"
+            src: "{{ (file | default('') | string) or ('show/' ~ p[:-4] ~ '.flac') }}"
+        - alias: speech items only, and only paths that look like the library's
+          condition: template
+          value_template: >-
+            {{ '..' not in p and p is match('^(jokes|learn|scenes|tags|tts|dubs)/[a-z0-9_./-]+\.wav$')
+               and '..' not in src and src is match('^show/[a-z0-9_./-]+\.(flac|mp3)$') }}
+        - alias: a toot in progress finishes first (it resumes what it interrupted), at most 15 s
+          wait_template: "{{ is_state('input_boolean.nursery_hatch_toot_hold', 'off') }}"
+          timeout: "00:00:15"
+        - alias: one player at a time - Playtime (or a task scene run by the show) ends first
+          if: "{{ is_state('input_boolean.playtime_mode', 'on') or is_state('sensor.playtime_status', 'on') }}"
+          then:
+            - action: script.playtime_stop
+              continue_on_error: true
+        - alias: take over - HA's story/song runs end without advancing to the next item
+          action: script.turn_off
+          continue_on_error: true
+          target:
+            entity_id:
+              - script.hatch_bedtime_stories
+              - script.hatch_play_next_story
+              - script.hatch_play_story
+              - script.hatch_play_songs
+              - script.hatch_play_song
+              - script.hatch_toot
+        - action: input_boolean.turn_off
+          continue_on_error: true
+          target:
+            entity_id:
+              - input_boolean.nursery_hatch_toot_hold
+              - input_boolean.nursery_hatch_songs_paused
+        - action: input_text.set_value
+          continue_on_error: true
+          target:
+            entity_id: input_text.nursery_hatch_now_playing
+          data:
+            value: ""
+        - alias: stop what the card is playing (an item, or a loop sound by day)
+          if: "{{ is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'on') }}"
+          then:
+            - action: text.set_value
+              continue_on_error: true
+              target:
+                entity_id: text.nursery_hatch_card_play
+              data:
+                value: STOP
+            - if: "{{ states('select.nursery_hatch_sound') not in ['Off', 'unknown', 'unavailable'] }}"
+              then:
+                - action: select.select_option
+                  continue_on_error: true
+                  target:
+                    entity_id: select.nursery_hatch_sound
+                  data:
+                    option: "Off"
+            - wait_template: "{{ is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'off') }}"
+              timeout: "00:00:05"
+        - alias: stop a stream (it would hold the speaker and delay the card start)
+          if: "{{ states('media_player.nursery_hatch_speaker') in ['playing', 'buffering', 'announcing'] }}"
+          then:
+            - action: media_player.media_stop
+              continue_on_error: true
+              target:
+                entity_id: media_player.nursery_hatch_speaker
+            - wait_template: "{{ states('media_player.nursery_hatch_speaker') not in ['playing', 'buffering', 'announcing'] }}"
+              timeout: "00:00:05"
+        - variables:
+            t_req: "{{ now().timestamp() }}"
+        - action: text.set_value
+          continue_on_error: true
+          target:
+            entity_id: text.nursery_hatch_card_play
+          data:
+            value: "{{ p }}"
+        - wait_template: "{{ is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'on') }}"
+          timeout: "00:00:04"
+        - alias: the Hatch's state can arrive seconds late (2026-10-09 19:43); give a card start 11 s more before deciding
+          if: "{{ is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'off') }}"
+          then:
+            - wait_template: "{{ is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'on') }}"
+              timeout: "00:00:11"
+        - variables:
+            via_card: "{{ is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'on') }}"
+            night: "{{ is_state('input_boolean.nursery_sleep_mode', 'on') or now().hour >= 19 or now().hour < 6 }}"
+            fresh: >-
+              {{ states.sensor.nursery_hatch_wifi_signal is not none
+                 and (now() - states.sensor.nursery_hatch_wifi_signal.last_reported).total_seconds() < 90
+                 and not is_state('button.nursery_hatch_restart', 'unavailable')
+                 and as_timestamp(states.button.nursery_hatch_restart.last_changed) < (t_req | float(0)) }}
+        - if: "{{ not via_card and (night or not fresh) }}"
+          then:
+            - action: notify.mobile_app_PHONE
+              continue_on_error: true
+              data:
+                title: Nursery Hatch
+                message: >-
+                  Hatch Studio item "{{ p }}" did not start from the SD card.
+                  Not streaming: {{ 'night' if night else 'Hatch state not fresh' }}.
+            - stop: "Item did not start from the card; no stream (night or stale Hatch state)"
+        - if: "{{ not via_card }}"
+          then:
+            - action: media_player.play_media
+              target:
+                entity_id: media_player.nursery_hatch_speaker
+              data:
+                media_content_id: "http://homeassistant.local:8123/local/hatch/{{ src }}"
+                media_content_type: music
+                extra:
+                  bypass_proxy: true   # 48 kHz mono like the songs: the device decodes them as-is
+        - variables:
+            mine: "{{ p if via_card else src }}|{{ now().timestamp() | round(1) }}"
+        - action: input_text.set_value
+          target:
+            entity_id: input_text.nursery_hatch_now_playing
+          data:
+            value: "{{ mine }}"
+        - delay: "00:00:05"
+        - action: switch.turn_on
+          continue_on_error: true
+          target:
+            entity_id: switch.nursery_hatch_amp_enable
+        - alias: when it ends, clear now_playing unless something else has taken over since
+          wait_template: >-
+            {{ is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'off') if via_card
+               else states('media_player.nursery_hatch_speaker') not in ['playing', 'buffering', 'announcing'] }}
+          timeout: "00:10:00"
+        - if: "{{ states('input_text.nursery_hatch_now_playing') == mine }}"
+          then:
+            - action: input_text.set_value
+              target:
+                entity_id: input_text.nursery_hatch_now_playing
+              data:
+                value: ""

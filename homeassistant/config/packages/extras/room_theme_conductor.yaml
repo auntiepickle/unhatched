@@ -1,0 +1,226 @@
+# Room Theme light conductor (2026-10-04, the parent via the laptop session "hatch-driver").
+# A process on the workstation (next to the Playtime show) can take over the nursery floods (flood_1/flood_2), the
+# upstairs hallway bathroom flood and galaxy #1 at beat level over LAN (LIFX LAN protocol / OBK HTTP).
+# HA keeps: snapshot/restore, the Hue lamp (conductor sends "lamp" through the webhook, rate-limited here),
+# and all night/exit safety. HA cannot block LAN-direct commands, so the conductor MUST poll
+# /local/hatch/room_theme_state.json (~1 s) and stop the moment "go" is false.
+room_theme_conductor:
+  input_boolean:
+    room_theme_conductor:
+      name: Room Theme conductor (the workstation drives floods + galaxy)
+      icon: mdi:music-clef-treble
+
+  input_datetime:
+    room_theme_conductor_seen:
+      name: Room Theme conductor last heartbeat
+      has_date: true
+      has_time: true
+    room_theme_lamp_last:
+      name: Room Theme lamp last write
+      has_date: true
+      has_time: true
+
+  shell_command:
+    room_theme_state_write: "python3 /config/tools/room_theme/state_write.py {{ b64 }}"
+
+  rest_command:
+    nursery_galaxy_stop_scripts:
+      url: "http://192.0.2.135/cm?cmnd=stopAllScripts"
+      method: GET
+      timeout: 5
+
+  automation:
+    - id: room_theme_conductor_webhook
+      alias: Room Theme - conductor webhook (start / stop / heartbeat / lamp)
+      mode: queued
+      max: 20
+      max_exceeded: silent
+      triggers:
+        - trigger: webhook
+          webhook_id: <WEBHOOK_ID>
+          allowed_methods:
+            - POST
+          local_only: true
+      variables:
+        act: "{{ (trigger.json.action | default('')) | string }}"
+        ok_now: >-
+          {{ is_state('input_boolean.room_theme', 'on') and is_state('binary_sensor.room_theme_allowed', 'on')
+             and is_state('input_boolean.nursery_sleep_mode', 'off') }}
+      conditions:
+        - "{{ act in ['start', 'stop', 'heartbeat', 'lamp'] }}"
+      actions:
+        - choose:
+            - conditions: "{{ act == 'stop' }}"
+              sequence:
+                - action: input_boolean.turn_off
+                  target:
+                    entity_id: input_boolean.room_theme_conductor
+            - conditions: "{{ act == 'start' and ok_now }}"
+              sequence:
+                - action: input_datetime.set_datetime
+                  target:
+                    entity_id: input_datetime.room_theme_conductor_seen
+                  data:
+                    timestamp: "{{ now().timestamp() }}"
+                - action: input_boolean.turn_on
+                  target:
+                    entity_id: input_boolean.room_theme_conductor
+            - conditions: "{{ act == 'heartbeat' and is_state('input_boolean.room_theme_conductor', 'on') }}"
+              sequence:
+                - action: input_datetime.set_datetime
+                  target:
+                    entity_id: input_datetime.room_theme_conductor_seen
+                  data:
+                    timestamp: "{{ now().timestamp() }}"
+            - alias: lamp (Hue, Zigbee) - at most one write per 4.5 s, colour rule, only while allowed and conducting
+              conditions:
+                - "{{ act == 'lamp' and ok_now and is_state('input_boolean.room_theme_conductor', 'on') }}"
+                - "{{ now().timestamp() - (state_attr('input_datetime.room_theme_lamp_last', 'timestamp') | float(0)) >= 4.5 }}"
+                - "{{ trigger.json.rgb is defined and trigger.json.rgb is list and trigger.json.rgb | count == 3 }}"
+              sequence:
+                - variables:
+                    r: "{{ [[trigger.json.rgb[0] | int(0), 0] | max, 255] | min }}"
+                    g: "{{ [[trigger.json.rgb[1] | int(0), 0] | max, 255] | min }}"
+                    b: "{{ [[trigger.json.rgb[2] | int(0), 0] | max, 255] | min }}"
+                    hue: >-
+                      {% set mx = [r, g, b] | max %}{% set mn = [r, g, b] | min %}{% set d = mx - mn %}
+                      {% if d == 0 %}0{% elif mx == r %}{{ (60 * (((g - b) / d) % 6)) | round(0) }}
+                      {% elif mx == g %}{{ (60 * ((b - r) / d + 2)) | round(0) }}{% else %}{{ (60 * ((r - g) / d + 4)) | round(0) }}{% endif %}
+                    sat: "{{ 0 if ([r, g, b] | max) == 0 else ((([r, g, b] | max) - ([r, g, b] | min)) / ([r, g, b] | max)) }}"
+                    safe: "{{ [255, 100, 170] if (sat | float > 0.15 and (hue | float < 40 or hue | float > 340)) else [r, g, b] }}"
+                    bri: "{{ [[trigger.json.brightness | default(30) | int(30), 3] | max, 70] | min }}"
+                    tr: "{{ [[trigger.json.transition | default(3) | float(3), 0] | max, 10] | min }}"
+                - action: input_datetime.set_datetime
+                  target:
+                    entity_id: input_datetime.room_theme_lamp_last
+                  data:
+                    timestamp: "{{ now().timestamp() }}"
+                - action: input_datetime.set_datetime
+                  target:
+                    entity_id: input_datetime.room_theme_conductor_seen
+                  data:
+                    timestamp: "{{ now().timestamp() }}"
+                - action: script.turn_off
+                  target:
+                    entity_id: script.room_theme_lamp_loop
+                - action: light.turn_on
+                  continue_on_error: true
+                  target:
+                    entity_id: light.nursery_lamp
+                  data:
+                    rgb_color: "{{ safe }}"
+                    brightness_pct: "{{ bri }}"
+                    transition: "{{ tr }}"
+
+    - id: room_theme_conductor_watchdog
+      alias: Room Theme - conductor watchdog (no heartbeat 60 s, or Room Theme not allowed = conductor off)
+      mode: single
+      triggers:
+        - trigger: time_pattern
+          seconds: "/15"
+        - trigger: state
+          entity_id:
+            - input_boolean.room_theme
+            - binary_sensor.room_theme_allowed
+            - input_boolean.nursery_sleep_mode
+      conditions:
+        - condition: state
+          entity_id: input_boolean.room_theme_conductor
+          state: 'on'
+        - >-
+          {{ now().timestamp() - (state_attr('input_datetime.room_theme_conductor_seen', 'timestamp') | float(0)) > 60
+             or is_state('input_boolean.room_theme', 'off') or is_state('binary_sensor.room_theme_allowed', 'off')
+             or is_state('input_boolean.nursery_sleep_mode', 'on') }}
+      actions:
+        - action: input_boolean.turn_off
+          target:
+            entity_id: input_boolean.room_theme_conductor
+
+    - id: room_theme_conductor_handover
+      alias: Room Theme - conductor handover (HA steps back / resumes its own animation)
+      mode: queued
+      triggers:
+        - trigger: state
+          entity_id: input_boolean.room_theme_conductor
+          from: 'off'
+          to: 'on'
+          id: take
+        - trigger: state
+          entity_id: input_boolean.room_theme_conductor
+          from: 'on'
+          to: 'off'
+          id: give_back
+      actions:
+        - choose:
+            - conditions:
+                - condition: trigger
+                  id: take
+              sequence:
+                - alias: floods and galaxy belong to the conductor now (one writer)
+                  action: lifx.effect_stop
+                  continue_on_error: true
+                  target:
+                    entity_id:
+                      - light.flood_1
+                      - light.flood_2
+                      - light.bathroom_flood
+                - if:
+                    - condition: state
+                      entity_id: switch.galaxy_power
+                      state: 'on'
+                  then:
+                    - action: rest_command.nursery_galaxy_stop_scripts
+                      continue_on_error: true
+            - conditions:
+                - condition: trigger
+                  id: give_back
+                - condition: state
+                  entity_id: input_boolean.room_theme
+                  state: 'on'
+                - condition: state
+                  entity_id: binary_sensor.room_theme_allowed
+                  state: 'on'
+              sequence:
+                - alias: Room Theme still on - HA resumes its own animation on the current Hatch colour
+                  action: script.room_theme_apply
+                  data:
+                    rgb: "{{ state_attr('light.nursery_hatch_light', 'rgb_color') | default([255, 100, 170], true) | list }}"
+                    brightness: "{{ state_attr('light.nursery_hatch_light', 'brightness') | default(128, true) }}"
+          # give_back with Room Theme off: room_theme_off / room_theme_night already restored (or switched off).
+
+    - id: room_theme_state_file
+      alias: Room Theme - publish state for the conductor (/local/hatch/room_theme_state.json)
+      mode: queued
+      max: 10
+      max_exceeded: silent
+      triggers:
+        - trigger: state
+          entity_id:
+            - input_boolean.room_theme
+            - binary_sensor.room_theme_allowed
+            - input_boolean.room_theme_conductor
+            - input_boolean.nursery_sleep_mode
+            - switch.galaxy_power
+            - light.bathroom_flood
+        - trigger: time_pattern
+          minutes: "/1"
+        - trigger: homeassistant
+          event: start
+      actions:
+        - variables:
+            st:
+              room_theme: "{{ is_state('input_boolean.room_theme', 'on') }}"
+              allowed: "{{ is_state('binary_sensor.room_theme_allowed', 'on') }}"
+              conductor: "{{ is_state('input_boolean.room_theme_conductor', 'on') }}"
+              sleep_mode: "{{ is_state('input_boolean.nursery_sleep_mode', 'on') }}"
+              galaxy_power: "{{ is_state('switch.galaxy_power', 'on') }}"
+              # 2026-10-04: = "the conductor may drive the bathroom flood" (a third nursery flood now), not its power state
+              bathroom_flood_on: >-
+                {{ is_state('input_boolean.room_theme', 'on') and is_state('binary_sensor.room_theme_allowed', 'on')
+                   and is_state('input_boolean.nursery_sleep_mode', 'off') }}
+              go: >-
+                {{ is_state('input_boolean.room_theme', 'on') and is_state('binary_sensor.room_theme_allowed', 'on')
+                   and is_state('input_boolean.room_theme_conductor', 'on') and is_state('input_boolean.nursery_sleep_mode', 'off') }}
+        - action: shell_command.room_theme_state_write
+          data:
+            b64: "{{ st | to_json | base64_encode }}"

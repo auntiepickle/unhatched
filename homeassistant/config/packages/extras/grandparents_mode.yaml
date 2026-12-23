@@ -1,0 +1,144 @@
+# Grandparents Mode (the parent 2026-10-02, babysitters tonight): "no bedtime story tonight… when I toggle it it should just
+# do the safest usual for us". Turning it ON runs the usual nursery night setup MINUS the story and anything new:
+# stop any stream / song list / story, sleep mode on, Hatch Water at 0.48 with the normal fade-in, Hatch clock display
+# off, Hatch light off, display Clock, nursery galaxy on its usual all-night look (Nursery Night: green+blue, no red).
+# Deliberately NOT included: the nap-time scene (its floor lamp is red), kitchen/first-floor lights-off (people are
+# still up downstairs), the master-bedroom Apple TV playlist. While it's ON, songs, toots, stories, YouTube and Wake
+# are blocked (each script/automation checks this flag). Turning it OFF only clears the flag (Water keeps playing).
+grandparents_mode:
+  script:
+    grandparents_bedtime:
+      alias: Grandparents Mode - nursery night setup
+      icon: mdi:human-cane
+      mode: single
+      sequence:
+        - alias: Room Theme off first (lamp + floods off, never the last song colour; night wins)
+          if: "{{ states.script.room_theme_night is not none }}"   # only with extras/room_theme.yaml
+          then:
+            - action: script.room_theme_night
+              continue_on_error: true
+        - alias: Playtime (the Playtime show) off FIRST
+          action: script.playtime_stop
+          continue_on_error: true
+        - action: script.hatch_light_calm
+          continue_on_error: true
+        - alias: stop any story / song list / stream
+          action: script.hatch_stop
+          continue_on_error: true
+        # Live test 2026-10-02 16:23: selecting Water right after the stop lost the race with the stop's own
+        # ramp-out to Off (select bounced back to Off and the stream fallback played). Let the stop settle first.
+        - alias: let the stop (stream/card ramp-out) finish
+          wait_template: >-
+            {{ states('media_player.nursery_hatch_speaker') not in ['playing', 'announcing', 'buffering']
+               and not is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'on') }}
+          timeout: "00:00:10"
+          continue_on_timeout: true
+        - delay: "00:00:03"
+        - action: input_boolean.turn_on
+          target:
+            entity_id: input_boolean.nursery_sleep_mode
+        - alias: Water from the card, starting quiet
+          action: media_player.volume_set
+          continue_on_error: true
+          target:
+            entity_id: media_player.nursery_hatch_speaker
+          data:
+            volume_level: "{{ [state_attr('media_player.nursery_hatch_speaker', 'volume_level') | float(0.48), 0.05] | min }}"
+        - action: select.select_option
+          continue_on_error: true
+          target:
+            entity_id: select.nursery_hatch_sound
+          data:
+            option: Water
+        - delay: "00:00:05"
+        - alias: retry the card once if the select bounced back to Off
+          if:
+            - condition: template
+              value_template: "{{ is_state('select.nursery_hatch_sound', 'Off') or not is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'on') }}"
+          then:
+            - delay: "00:00:03"
+            - action: select.select_option
+              continue_on_error: true
+              target:
+                entity_id: select.nursery_hatch_sound
+              data:
+                option: Water
+            - delay: "00:00:05"
+        - alias: card only, never a stream (the parent 2026-10-09 "make it from the card"); still not playing after 20 s more -> tell the parent
+          if:
+            - condition: template
+              value_template: "{{ not (is_state('select.nursery_hatch_sound', 'Water') and is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'on')) }}"
+          then:
+            - delay: "00:00:20"
+            - if:
+                - condition: template
+                  value_template: "{{ not (is_state('select.nursery_hatch_sound', 'Water') and is_state('binary_sensor.nursery_hatch_sd_sound_playing', 'on')) }}"
+              then:
+                - action: notify.mobile_app_PHONE
+                  continue_on_error: true
+                  data:
+                    title: Nursery Hatch
+                    message: "Grandparents Mode: Water did not start from the SD card (sound {{ states('select.nursery_hatch_sound') }}, SD playing {{ states('binary_sensor.nursery_hatch_sd_sound_playing') }}). Not streaming; check the Hatch."
+        # 16:30: clock / display / light AFTER the card has started, so the select isn't sent in the same burst
+        - action: switch.turn_off
+          continue_on_error: true
+          target:
+            entity_id: switch.nursery_hatch_clock_display
+        - action: select.select_option
+          continue_on_error: true
+          target:
+            entity_id: select.nursery_hatch_display
+          data:
+            option: Clock
+        - action: light.turn_off
+          continue_on_error: true
+          target:
+            entity_id: light.nursery_hatch_light
+        - alias: fade up to the usual night level (0.48) over ~45 s
+          repeat:
+            while:
+              - condition: template
+                value_template: "{{ (state_attr('media_player.nursery_hatch_speaker', 'volume_level') | float(0)) < 0.475 and repeat.index <= 25 }}"
+            sequence:
+              - action: media_player.volume_set
+                continue_on_error: true
+                target:
+                  entity_id: media_player.nursery_hatch_speaker
+                data:
+                  volume_level: "{{ [(state_attr('media_player.nursery_hatch_speaker', 'volume_level') | float(0)) + 0.02, 0.48] | min }}"
+              - delay: "00:00:02"
+        - alias: nursery galaxy, usual all-night look
+          if: "{{ states.script.nursery_galaxy_sleepy_glow is not none }}"   # that house's projector, not in this export
+          then:
+            - action: script.nursery_galaxy_sleepy_glow
+              continue_on_error: true
+
+  automation:
+    # the parent 2026-10-03: Grandparents Mode clears itself at 06:00 so morning stories and songs work (it was still on at
+    # 06:44 and blocked a story). Clears the flag ONLY: Water keeps playing, sleep mode and lights untouched; the usual
+    # 06:00 clock-on and 06:25 galaxy dawn run as before.
+    - id: grandparents_mode_off_0600
+      alias: Grandparents Mode - off at 06:00
+      mode: single
+      triggers:
+        - trigger: time
+          at: "06:00:00"
+      conditions:
+        - condition: state
+          entity_id: input_boolean.grandparents_mode
+          state: 'on'
+      actions:
+        - action: input_boolean.turn_off
+          target:
+            entity_id: input_boolean.grandparents_mode
+
+    - id: grandparents_mode_on
+      alias: Grandparents Mode - turn on runs the nursery night setup
+      mode: single
+      triggers:
+        - trigger: state
+          entity_id: input_boolean.grandparents_mode
+          from: 'off'
+          to: 'on'
+      actions:
+        - action: script.grandparents_bedtime

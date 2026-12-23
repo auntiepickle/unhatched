@@ -1,0 +1,45 @@
+# =============================================================================
+# The maintainer's Hatch: the Unhatched device package plus this unit's name and
+# credentials. Copy this file for your own unit and keep secrets.yaml next to it
+# (never commit it):
+#   wifi_ssid: "..."
+#   wifi_password: "..."
+#   ap_password: "..."            # fallback AP, >= 8 chars
+#   api_encryption_key: "..."     # generate: openssl rand -base64 32
+#   ota_password: "..."
+#   web_username: "..."            # the device's own web page
+#   web_password: "..."
+#   ha_url: "http://homeassistant.local:8123"
+# =============================================================================
+
+substitutions:
+  name: nursery-hatch
+  friendly_name: Nursery Hatch
+  ha_url: !secret ha_url
+  components_source: components   # build from this checkout
+  timezone: America/Los_Angeles   # yours, in IANA form (Europe/Berlin, ...)
+
+packages:
+  unhatched: !include unhatched.yaml
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  ap:
+    password: !secret ap_password
+
+api:
+  encryption:
+    key: !secret api_encryption_key
+
+web_server:
+  auth:
+    username: !secret web_username
+    password: !secret web_password
+
+ota:
+  - id: !extend ota_esphome
+    password: !secret ota_password
+
+# Credentials are compiled in, so the release image must never be installed over this build: no update entity.
+update: !remove

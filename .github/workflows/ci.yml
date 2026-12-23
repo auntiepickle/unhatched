@@ -1,0 +1,95 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  ESPHOME_VERSION: "2026.7.4"   # components/speaker is a patched copy of this release
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Install ESPHome
+        run: pip install "esphome==${ESPHOME_VERSION}"
+      - name: Secrets for validation (throwaway values, never a real key)
+        run: |
+          key="$(openssl rand -base64 32)"
+          sed "s|^api_encryption_key: \"REPLACE\"|api_encryption_key: \"${key}\"|" secrets.yaml.example > secrets.yaml
+      - name: Validate the ESPHome configurations
+        run: |
+          for y in unhatched.yaml unhatched.factory.yaml hatch-rest.yaml hatch-rest-minimal.yaml hatch-rest-ble.yaml; do
+            echo "::group::$y"; esphome -s components_source components config "$y" > /dev/null; echo "::endgroup::"
+          done
+      - name: Python compiles
+        run: python -m compileall -q components custom_components homeassistant runtime scripts tests
+      - name: Shell syntax
+        run: for f in scripts/*.sh; do bash -n "$f"; done
+      - name: Conductor tests (content-dependent tests skip without extracted/)
+        run: python scripts/conductor/test_conductor.py
+
+  build:
+    needs: checks
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.platformio
+            ~/.cache/esphome
+          key: esphome-${{ env.ESPHOME_VERSION }}-${{ hashFiles('unhatched.yaml') }}
+          restore-keys: esphome-${{ env.ESPHOME_VERSION }}-
+      - name: Install ESPHome
+        run: pip install "esphome==${ESPHOME_VERSION}"
+      - name: Secrets for the build (throwaway values; the image is not published)
+        run: |
+          key="$(openssl rand -base64 32)"
+          sed "s|^api_encryption_key: \"REPLACE\"|api_encryption_key: \"${key}\"|" secrets.yaml.example > secrets.yaml
+      - name: Compile the full firmware
+        run: esphome compile hatch-rest.yaml
+      - name: Image size
+        run: ls -l .esphome/build/*/build/firmware.ota.bin .esphome/build/*/build/firmware.factory.bin
+
+  integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"   # matches the Home Assistant release the tests resolve to
+      - name: Install the Home Assistant test harness
+        run: pip install pytest-homeassistant-custom-component
+      - name: Integration tests
+        run: python -m pytest -q
+
+  hassfest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: home-assistant/actions/hassfest@master
+
+  hacs:
+    runs-on: ubuntu-latest
+    # Advisory until the GitHub repository has a description, topics and issues enabled (the HACS checks
+    # "description", "topics", "issues"); then remove continue-on-error. The brand check passes from
+    # custom_components/hatch_rest/brand/icon.png, so nothing is ignored.
+    continue-on-error: true
+    steps:
+      - uses: hacs/action@main
+        with:
+          category: integration

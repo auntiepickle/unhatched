@@ -1,0 +1,42 @@
+# Hatch Rest 2nd gen + passive Bluetooth proxy (EXPERIMENTAL).
+# Everything from hatch-rest.yaml, plus a passive BLE scanner that forwards advertisements to Home Assistant
+# (room temperature/humidity sensors, presence by signal strength). No active connections.
+# Build in the daytime and soak before trusting it overnight: the ESP32 has ONE radio shared with Wi-Fi.
+packages:
+  base: !include hatch-rest.yaml
+
+esp32_ble:
+  use_psram: true                # host-stack allocations go to PSRAM; the controller stays in internal RAM
+
+esp32_ble_tracker:
+  id: ble_tracker
+  scan_parameters:
+    active: false
+    continuous: false            # started/stopped by the interval below, never on its own
+    interval: 320ms
+    window: 30ms                 # ~9 % listen time; keep explicit (newer ESPHome defaults are much wider)
+
+bluetooth_proxy:
+  active: false
+
+switch:
+  # Kill switch that needs no reflash. Off = radio is all Wi-Fi's.
+  - platform: template
+    id: ble_scanning
+    name: Bluetooth Scanning
+    icon: mdi:bluetooth
+    entity_category: config
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+
+interval:
+  # Scan only while nothing is streaming: a stream needs the whole radio on a weak Wi-Fi link.
+  # (Card playback uses no radio, so scanning continues during it.)
+  - interval: 2s
+    then:
+      - lambda: |-
+          static bool scanning = false;
+          bool want = id(ble_scanning).state && id(hatch_player).state == media_player::MEDIA_PLAYER_STATE_IDLE;
+          if (want && !scanning) { id(ble_tracker).start_scan(); scanning = true; }
+          else if (!want && scanning) { id(ble_tracker).stop_scan(); scanning = false; }
+          else if (want) { id(ble_tracker).start_scan(); }   // keep it going: each scan ends by itself

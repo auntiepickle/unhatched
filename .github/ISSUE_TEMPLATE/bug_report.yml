@@ -1,0 +1,66 @@
+name: Bug report
+description: Something on the device, in the firmware, in the Home Assistant integration, in Hatch Studio or in the show does not work
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Remove secrets first.** Never paste `secrets.yaml`, API keys, Wi-Fi credentials, flash dumps or NVS dumps.
+        A flash or SD-card image contains your Wi-Fi password and the device's cloud certificate and key.
+  - type: dropdown
+    id: hardware
+    attributes:
+      label: Hardware
+      options:
+        - Hatch Rest 2nd gen (HBREST2)
+        - Hatch Rest+ 2nd gen (untested)
+        - Other (say which below)
+    validations:
+      required: true
+  - type: input
+    id: firmware_version
+    attributes:
+      label: Firmware version
+      description: As the device reports it (the ESPHome device page in Home Assistant, or `scripts/hatch-status.py`).
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: esphome_version
+    attributes:
+      label: ESPHome version
+      description: The version you built the firmware with. Only 2026.7.4 is supported.
+      placeholder: "2026.7.4"
+    validations:
+      required: true
+  - type: input
+    id: ha_version
+    attributes:
+      label: Home Assistant version
+      placeholder: "2026.10.4"
+  - type: input
+    id: integration_version
+    attributes:
+      label: Integration version
+      description: Unhatched in HACS or `custom_components/hatch_rest/manifest.json`; "not installed" if you only use the ESPHome entities.
+      placeholder: "0.1.0"
+  - type: textarea
+    id: what_happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected, what happened instead. For audio, say how it was played (card, Home Assistant, direct URL, show, Spotify) and the file's format and sample rate.
+    validations:
+      required: true
+  - type: textarea
+    id: device_log
+    attributes:
+      label: Device log excerpt
+      description: The relevant part of `esphome logs hatch-rest.yaml --device <device-ip>` (and the Home Assistant log if it is involved).
+      render: text
+  - type: checkboxes
+    id: backup
+    attributes:
+      label: Flash backup
+      options:
+        - label: I have a verified full 16 MB flash backup of this unit, taken before the first flash.
+          required: true

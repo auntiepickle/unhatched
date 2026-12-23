@@ -1,0 +1,15 @@
+# Nursery Hatch clock display (switch.nursery_hatch_clock_display, ESPHome; state survives reboots).
+# the parent 2026-10-01: off for the night (the nap/bedtime automations turn it off), back on at 06:00.
+hatch_clock:
+  automation:
+    - id: nursery_hatch_clock_on_morning
+      alias: Nursery Hatch - Clock display on at 06:00
+      mode: single
+      triggers:
+        - trigger: time
+          at: "06:00:00"
+      actions:
+        - action: switch.turn_on
+          continue_on_error: true
+          target:
+            entity_id: switch.nursery_hatch_clock_display
