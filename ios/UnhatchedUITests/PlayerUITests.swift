@@ -84,6 +84,8 @@ final class PlayerUITests: XCTestCase {
         waitFor(app.navigationBars["Playlist"])
         expectText("player-title", name)
 
+        waitFor(app.buttons["Play playlist"].firstMatch)
+        XCTAssertFalse(app.buttons["Play"].exists, "One Play is enough")
         tap(app.buttons["Play playlist"].firstMatch)
         waitFor(app.buttons["1, Rain, playing"].firstMatch)
         expectText("player-line", "From \(name), 30 min left")

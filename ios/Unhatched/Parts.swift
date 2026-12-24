@@ -192,9 +192,11 @@ struct Swatches: View {
     let pick: @MainActor (LightPreset) -> Void
     /// nil: no colour of one's own here.
     let pickOwn: (@MainActor (RGB) -> Void)?
+    @ScaledMetric(relativeTo: .caption) private var scale: CGFloat = 1
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 72), spacing: 4, alignment: .top)], spacing: 8) {
+        // Fewer in a line with larger text, or a name would break in the middle of a word.
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: min(125, 72 * max(1, scale))), spacing: 4, alignment: .top)], spacing: 8) {
             ForEach(presets) { preset in
                 let isOn = isChosen(preset)
                 Button { pick(preset) } label: { Swatch(name: preset.name, colour: Color(preset.colour), isOn: isOn) }
@@ -250,6 +252,7 @@ private struct Swatch: View {
             Circle().fill(colour).frame(width: 36, height: 36).padding(5)
                 .overlay { if isOn { Circle().strokeBorder(Color.bright, lineWidth: 2) } }
             Text(name).font(.caption).multilineTextAlignment(.center).foregroundStyle(isOn ? Color.bright : Color.dim)
+                .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         }
         .frame(maxWidth: .infinity, minHeight: 72, alignment: .top)
         .contentShape(Rectangle())
@@ -269,6 +272,7 @@ private struct OwnColour: View {
                 .labelsHidden()
                 .frame(width: 46, height: 46)
             Text("Your own").font(.caption).foregroundStyle(isOn ? Color.bright : Color.dim).accessibilityHidden(true)
+                .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         }
         .frame(maxWidth: .infinity, minHeight: 72, alignment: .top)
         .task(id: chosen) {

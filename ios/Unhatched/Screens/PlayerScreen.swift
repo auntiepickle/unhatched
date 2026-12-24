@@ -18,7 +18,7 @@ struct PlayerScreen: View {
         // The head stands still and the list scrolls below it. With very large text there is no room for both.
         VStack(spacing: 0) {
             if !typeSize.isAccessibilitySize {
-                PlayerHead(device: device, shelf: shelf, id: id).padding(.horizontal, 20).padding(.vertical, 8)
+                PlayerHead(device: device, shelf: shelf, id: id, isPanel: true).padding(.horizontal, 10).padding(.vertical, 4)
             }
             PlayerList(device: device, shelf: shelf, id: id, shown: shown, hasHead: typeSize.isAccessibilitySize) { remove($0) }
         }
@@ -97,6 +97,9 @@ private struct PlayerHead: View {
     let device: Device
     let shelf: Shelf
     let id: String?
+    /// A panel of glass in front of the cover's colors; not in a list.
+    var isPanel = false
+    @State private var picture: URL?
 
     /// Only in the player, and only for a song from the internet.
     private var song: String { id == nil && !shelf.isStarting ? shelf.track?.id ?? "" : "" }
@@ -123,13 +126,23 @@ private struct PlayerHead: View {
     }
 
     var body: some View {
+        if isPanel {
+            content.padding(.horizontal, 14).padding(.vertical, 12).glassPanel(radius: 26).background { CoverLight(picture: hasCover ? picture : nil) }
+        } else {
+            content
+        }
+    }
+
+    private var hasCover: Bool { list.map { !$0.isOwn } ?? false }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 12) {
                 if let list, !list.isOwn {
                     if song.isEmpty {
-                        Cover(address: list.cover, others: shelf.pictures(of: list.id), size: 60)
+                        Cover(address: list.cover, others: shelf.pictures(of: list.id), size: 60) { picture = $0 }
                     } else {
-                        Cover(address: nil, others: [song] + shelf.pictures(of: list.id), size: 96)
+                        Cover(address: nil, others: [song] + shelf.pictures(of: list.id), size: 96) { picture = $0 }
                     }
                 }
                 words
@@ -163,6 +176,25 @@ private struct PlayerHead: View {
                     .accessibilityIdentifier("player-place")
             }
         }
+    }
+}
+
+/// The cover once more, soft and dim: light for the glass in front of it. Dim, because the room is dark.
+private struct CoverLight: View {
+    let picture: URL?
+
+    var body: some View {
+        AsyncImage(url: picture) { image in
+            image.resizable().scaledToFill()
+        } placeholder: {
+            Color.clear
+        }
+        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
+        .clipped()
+        .blur(radius: 36)
+        .opacity(0.5)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 
@@ -299,7 +331,7 @@ private struct PlayerList: View {
             let isLast = row + 1 == shelf.rows[list]?.rows.count
             return isLast && shelf.list(list)?.end == .last ? "goes on" : OwnPlaylist.words(minutes: minutes)
         }
-        guard let seconds = track.s else { return "" }
+        guard let seconds = track.s, seconds > 0 else { return "" }         // 0: nobody has told the Hatch yet
         return String(format: "%d:%02d", seconds / 60, seconds % 60)
     }
 
@@ -367,7 +399,7 @@ private struct SongRow: View {
             HStack(spacing: 12) {
                 mark.frame(minWidth: 28)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(name).fontWeight(isOn ? .semibold : .regular).foregroundStyle(Color.bright)
+                    Text(name).fontWeight(isOn ? .semibold : .regular).foregroundStyle(track.name.isEmpty && !isOn ? Color.dim : Color.bright)
                     if !below.isEmpty { Text(below).font(.subheadline).foregroundStyle(Color.dim) }
                 }
                 Spacer(minLength: 8)
@@ -408,6 +440,8 @@ struct Cover: View {
     /// What to ask the music service about when there is no address, the best one first.
     let others: [String]
     let size: CGFloat
+    /// Which picture it is, for those who draw it, too.
+    var shows: (@MainActor (URL?) -> Void)?
     @State private var found: URL?
 
     var body: some View {
@@ -420,6 +454,7 @@ struct Cover: View {
         .background(Color.surface2)
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         .accessibilityHidden(true)
+        .onChange(of: address ?? found, initial: true) { _, picture in shows?(picture) }
         .task(id: others) {
             guard address == nil else { return }
             let new = await SongPicture.find(others)

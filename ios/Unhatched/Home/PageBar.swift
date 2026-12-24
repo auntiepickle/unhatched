@@ -75,7 +75,9 @@ private struct PageBar: ViewModifier {
     func body(content: Content) -> some View {
         var items: [BarItem] = [BarItem.fullScreen(model, .pinned)]
         items.append(contentsOf: actions)
-        items.append(BarItem.stop(device, model))
+        // A page that has something to play itself has the only Play: a second one beside it would start another sound.
+        let last = BarItem.stop(device, model)
+        if last.symbol != "play.fill" || !actions.contains(where: { $0.symbol == last.symbol }) { items.append(last) }
         return content.bars(items)
     }
 }

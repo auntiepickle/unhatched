@@ -72,6 +72,14 @@ struct TrackReply: Decodable, Equatable, Sendable {
     var tracks: [Track]?
 
     var rows: [Track] { tracks ?? [] }
+
+    /// While the Hatch gets the names one by one, each answer has more of them. One that is here already stays.
+    func keeping(_ old: TrackReply?) -> TrackReply {
+        guard let old = old?.rows, !rows.isEmpty, old.count == rows.count else { return self }
+        var new = self
+        new.tracks = zip(rows, old).map { row, known in row.name.isEmpty && row.id == known.id ? known : row }
+        return new
+    }
 }
 
 /// The answer to GET /playlists?all=1: what the music account has.
@@ -418,10 +426,15 @@ final class Shelf {
 
     /// Reads the rows of a list, for as long as it is on the screen and the Hatch is still getting them.
     func showRows(of id: String) async {
-        let until = Date.now.addingTimeInterval(patience)
+        var until = Date.now.addingTimeInterval(patience), named = 0
         while !Task.isCancelled {
             let isDone = await readRows(of: id)
             if isDone || Task.isCancelled { return }
+            let known = rows[id]?.rows.filter { !$0.name.isEmpty }.count ?? 0
+            if known > named {              // a long list takes its time, and it goes on
+                named = known
+                until = Date.now.addingTimeInterval(patience)
+            }
             if Date.now >= until { break }
             try? await Task.sleep(for: pause)
         }
@@ -437,10 +450,10 @@ final class Shelf {
         switch await ask("GET", "/playlists?tracks=" + name) {
         case .data(let data, _):
             guard let new = try? JSONDecoder().decode(TrackReply.self, from: data), new.id == id else { return true }
-            // Names that are here already stay while the Hatch gets them again.
-            if new.state == ShelfState.loading.rawValue, rows[id]?.rows.isEmpty == false { return false }
-            rows[id] = new
-            return new.state != ShelfState.loading.rawValue
+            let isLoading = new.state == ShelfState.loading.rawValue
+            if isLoading, new.rows.isEmpty, rows[id]?.rows.isEmpty == false { return false }       // it gets them again
+            rows[id] = new.keeping(rows[id])
+            return !isLoading
         case .code:
             if rows[id] == nil { rows[id] = TrackReply(id: id, state: ShelfState.gone.rawValue, tracks: nil) }
             return true

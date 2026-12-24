@@ -223,6 +223,24 @@ final class ShelfTests: XCTestCase {
         XCTAssertEqual(shelf.line, "From Quiet Piano")
     }
 
+    /// The Hatch gets the names of a list one by one. Each is shown as soon as it is there, and none goes away again.
+    func testNamesComeOneByOne() async {
+        await open(Answer.old())
+        let ask = "GET /playlists?tracks=333"
+        func songs(_ state: String, _ one: String, _ two: String) -> String {
+            #"{"id":"333","state":"\#(state)","tracks":[{"id":"track:a","name":"\#(one)","s":60},{"id":"track:b","name":"\#(two)","s":0}]}"#
+        }
+        way.set(ask, songs("loading", "One", ""))
+        let reading = Task { await self.shelf.showRows(of: "333") }
+        await wait("the first name") { self.shelf.rows["333"]?.rows.first?.name == "One" }
+        way.set(ask, songs("loading", "", "Two"))
+        await wait("the second name") { self.shelf.rows["333"]?.rows.last?.name == "Two" }
+        XCTAssertEqual(shelf.rows["333"]?.rows.first?.name, "One", "It stays")
+        way.set(ask, songs("ready", "One", "Two"))
+        await reading.value
+        XCTAssertEqual(shelf.rows["333"]?.state, "ready")
+    }
+
     func testHowFarASongIs() {
         XCTAssertEqual(SongTime(length: 270, left: 200, passed: 5)?.played, 75)
         XCTAssertEqual(SongTime(length: 270, left: 10, passed: 60)?.played, 270, "Not past its end")

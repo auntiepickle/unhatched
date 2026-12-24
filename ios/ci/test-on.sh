@@ -27,6 +27,7 @@ trap 'xcrun simctl shutdown "$udid" || true' EXIT
 only=(${ONLY:+"-only-testing:UnhatchedUITests/UnhatchedUITests/$ONLY"})
 some='\(only ([A-Za-z/ ]+)\)'
 if [[ "${MESSAGE:-}" =~ $some ]]; then
+  only+=("-only-testing:UnhatchedTests")         # the quick ones always
   for test in ${BASH_REMATCH[1]}; do only+=("-only-testing:UnhatchedUITests/$test"); done
 fi
 echo "Tests: ${only[*]:-all}"
