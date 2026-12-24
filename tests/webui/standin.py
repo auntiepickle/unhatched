@@ -499,6 +499,10 @@ class Shelf:
             row = self.rows(out["now"])[self.row]
             left = self.left if self.paused else None if self.until is None else max(0, int(self.until - time.monotonic()))
             out["at"] = {"n": self.row, "id": row.get("id") or row["name"], **({} if left is None else {"left": left})}
+        # As the add-on in hatch_spotify_cspot.cc says it, but with a made-up service.
+        out["source"] = {"receiver": "ready", "as": "Hatch Direct", "id": "test", "name": "Test Music",
+                         "steps": ["Turn the volume down.", "On the Hatch's own Wi-Fi, open the Test Music app and play anything.", "Tap the speaker icon and pick \"{as}\"."],
+                         "note": "Once is enough.", "canSignOut": True, "help": {"ready": "Start a playlist here. Or pick \"{as}\" in the Test Music app."}}
         out["ownMax"], out["own"] = self.OWN_MAX, [{"id": l["id"], "name": l["name"], "n": len(l["rows"]), "end": l["end"]} for l in self.own]
         return out
 

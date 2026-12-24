@@ -180,7 +180,6 @@ enum ID {
 
     static let ringAtNight = "switch-ring_at_night"
 
-    static let receiver = "text_sensor-spotify_connect"
     static let cardCopy = "button-card_sync"
     static let cardCopyStatus = "text_sensor-card_sync_status"
 

@@ -14,9 +14,8 @@ extension ShelfState {
         }
     }
 
-    /// `list` and `sound` are names. `minutesLeft` nil: it goes on until somebody stops it. `hatch` is what the Hatch calls
-    /// itself in the Spotify app.
-    func words(list: String = "the playlist", sound: String = "", minutesLeft: Int? = nil, hatch: String = "Hatch") -> String {
+    /// `list` and `sound` are names. `minutesLeft` nil: it goes on until somebody stops it.
+    func words(list: String = "the playlist", sound: String = "", minutesLeft: Int? = nil) -> String {
         switch self {
         case .idle: return "Not playing. Choose a sound or a playlist."
         case .starting: return "The Hatch has just started. Online playlists work in about a minute and a half. Its own sounds work now."
@@ -30,7 +29,7 @@ extension ShelfState {
         case .offline: return "The Hatch can't reach the internet. Its own sounds work."
         case .noAnswer: return "The music service isn't answering. Try again in a few minutes."
         case .noLogin:
-            return "The Hatch isn't signed in for online playlists. Turn the volume down, open the Spotify app on this Wi-Fi, play anything, tap the speaker icon and pick \"\(hatch)\". You need Spotify Premium."
+            return "The Hatch isn't signed in for online playlists. How to sign it in: Settings, \"Music\"."
         case .gone: return "The Hatch can't open \(list). It was deleted, or it is private in another account."
         case .empty: return "\(list) has no songs.".asSentence
         case .unplayable: return "None of the songs in \(list) can be played here."
@@ -91,7 +90,7 @@ extension Shelf {
         default:
             // What went wrong is over when something else plays.
             if current == nil, state.isTrouble || state == .ended, let soundLine { return soundLine }
-            return state.words(list: name, hatch: device.name.isEmpty ? "Hatch" : device.name)
+            return state.words(list: name)
         }
     }
 
@@ -146,12 +145,10 @@ extension ShelfReply.Online {
     }
 
     /// Its picture is on the internet, and the phone gets it from there: only from the address that the Hatch gives, and only
-    /// by https. Today's Hatch gives the picture's number, forty letters and digits.
-    var cover: URL? {
+    /// by https. The Hatch has the whole address, or the picture's number and its source has the rest.
+    func cover(from source: Source?) -> URL? {
         guard let image, !image.isEmpty else { return nil }
-        if image.count == 40, image.allSatisfy({ $0.isHexDigit }) { return URL(string: "https://i.scdn.co/image/" + image) }
-        guard let url = URL(string: image), url.scheme == "https", url.host != nil else { return nil }
-        return url
+        return source?.picture(image) ?? Source.safe(image)
     }
 }
 

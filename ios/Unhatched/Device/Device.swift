@@ -612,7 +612,7 @@ final class Device {
         sceneRun += 1
         let run = sceneRun
         dropDrafts()
-        let wasSpotify = state.nowPlaying?.kind == .spotify
+        let wasOnline = state.nowPlaying?.kind == .online
         let steps = self.steps(of: scene)
         let mine = scene.sound != nil || scene.list != nil ? chose() : choice
         if let sound = scene.sound, sound != "Off" { tried = Tried(name: sound, at: clock()) }
@@ -637,7 +637,7 @@ final class Device {
             isSceneFresh = !isOverruled
             if let list = scene.list {
                 if mine == choice { startList?(list) }          // unless Stop or another sound was tapped meanwhile
-            } else if wasSpotify, scene.sound == "Off", !state.has(ID.stopSound) {
+            } else if wasOnline, scene.sound == "Off", !state.has(ID.stopSound) {
                 say("The music is still playing. Pause it in the app that has started it.")
             }
             try? await Task.sleep(for: .milliseconds(2600))

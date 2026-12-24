@@ -40,6 +40,8 @@ struct ShelfReply: Decodable, Equatable, Sendable {
     var at: Place?
     var ownMax: Int?
     var own: [Own]?
+    /// nil: no add-on has brought one, or the firmware is older than add-ons.
+    var source: Source?
 }
 
 /// What the Hatch says about the playlist that it is to play (`ShelfReply.state`).
@@ -221,14 +223,14 @@ final class Shelf {
     var knowsRows: Bool { reply?.paused != nil || reply?.at != nil }
     var canPause: Bool { reply?.paused != nil && isOn }
     var canStopAfter: Bool { reply?.last != nil && isOn }
-    var canSkip: Bool { reply != nil && (isOn || device.state.nowPlaying?.kind == .spotify) }
+    var canSkip: Bool { reply != nil && (isOn || device.state.nowPlaying?.kind == .online) }
 
     // MARK: - The lists
 
     /// The Hatch's own first: they play without the internet.
     var lists: [ShelfList] {
         guard let reply else { return [] }
-        return (reply.own ?? []).map { Self.shown($0) } + reply.lists.map { Self.shown($0) }
+        return (reply.own ?? []).map { Self.shown($0) } + reply.lists.map { Self.shown($0, from: reply.source) }
     }
 
     func list(_ id: String) -> ShelfList? { lists.first { $0.id == id } }
@@ -239,8 +241,8 @@ final class Shelf {
         return ShelfList(id: own.id, name: own.name, detail: "On the Hatch, " + count, isOwn: true, end: end)
     }
 
-    private static func shown(_ online: ShelfReply.Online) -> ShelfList {
-        ShelfList(id: online.id, name: online.title, detail: "Online", cover: online.cover, isAuto: online.auto == true)
+    private static func shown(_ online: ShelfReply.Online, from source: Source?) -> ShelfList {
+        ShelfList(id: online.id, name: online.title, detail: "Online", cover: online.cover(from: source), isAuto: online.auto == true)
     }
 
     /// As the editor wants it; nil as long as its rows are not here.
@@ -361,6 +363,7 @@ final class Shelf {
               let new = try? JSONDecoder().decode(ShelfReply.self, from: data) else { return false }
         isMissing = false
         reply = new
+        SongPicture.pattern = new.source?.pictures?.song
         readAt = device.now
         readFor = choice
         if !new.now.isEmpty, gaveUpOn >= 0 { gaveUpOn = -1 }        // it was only late

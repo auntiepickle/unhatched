@@ -19,25 +19,26 @@ struct SongTime: Equatable, Sendable {
     }
 }
 
-/// The picture of a song or a playlist. The Hatch does not know it, but the music service tells it to anybody who knows the
+/// The picture of a song or a playlist. The Hatch does not know it, but its online source tells it to anybody who knows the
 /// number, without an account. The phone asks for that and nothing else, and once for each.
 enum SongPicture {
     private struct Card: Decodable { var thumbnail_url: String? }
 
-    /// Where to ask. `id` is what the Hatch calls the song: "track:" or "episode:", a list is "playlist:", and 22 letters and digits.
-    static func question(for id: String) -> URL? {
+    /// Where to ask (`Source.Pictures.song`). nil: there is nobody to ask.
+    @MainActor static var pattern: String?
+
+    /// The question. `id` is what the Hatch calls the song: "track:" or "episode:", a list is "playlist:", and 22 letters and digits.
+    static func question(for id: String, in pattern: String?) -> URL? {
         let parts = id.split(separator: ":", omittingEmptySubsequences: false)
-        guard parts.count == 2, ["track", "episode", "playlist"].contains(parts[0]), parts[1].count == 22,
+        guard let pattern, parts.count == 2, ["track", "episode", "playlist"].contains(parts[0]), parts[1].count == 22,
               parts[1].allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) }) else { return nil }
-        return URL(string: "https://open.spotify.com/oembed?url=https://open.spotify.com/\(parts[0])/\(parts[1])")
+        return Source.safe(pattern.replacingOccurrences(of: "{kind}", with: parts[0]).replacingOccurrences(of: "{id}", with: parts[1]))
     }
 
-    /// The answer names a picture. Only one of the service's own, and only by https.
+    /// The answer names a picture. Only by https.
     static func address(in answer: Data) -> URL? {
-        guard let text = (try? JSONDecoder().decode(Card.self, from: answer))?.thumbnail_url, let url = URL(string: text),
-              url.scheme == "https", let host = url.host()?.lowercased(),
-              [".spotifycdn.com", ".scdn.co"].contains(where: { host.hasSuffix($0) }) else { return nil }
-        return url
+        guard let text = (try? JSONDecoder().decode(Card.self, from: answer))?.thumbnail_url else { return nil }
+        return Source.safe(text)
     }
 
     @MainActor private static var known: [String: URL] = [:]
@@ -49,7 +50,7 @@ enum SongPicture {
     static func find(_ ids: [String]) async -> URL? {
         for id in ids where !without.contains(id) {
             if let address = known[id] { return address }
-            guard let question = question(for: id), let (answer, response) = try? await URLSession.shared.data(from: question),
+            guard let question = question(for: id, in: pattern), let (answer, response) = try? await URLSession.shared.data(from: question),
                   let code = (response as? HTTPURLResponse)?.statusCode else { continue }
             if let address = code == 200 ? address(in: answer) : nil {
                 known[id] = address

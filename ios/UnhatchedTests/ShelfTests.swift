@@ -93,8 +93,8 @@ final class ShelfReplyTests: XCTestCase {
         XCTAssertNil(reply.at)
         XCTAssertNil(reply.own)
         XCTAssertEqual(reply.lists.map { $0.title }, ["Bedtime Stories", "Quiet Piano"])
-        XCTAssertNil(reply.lists[0].cover)
-        XCTAssertEqual(reply.lists[1].cover?.absoluteString, "https://i.scdn.co/image/0123456789abcdef0123456789abcdef01234567")
+        XCTAssertNil(reply.lists[0].cover(from: Source.sample))
+        XCTAssertEqual(reply.lists[1].cover(from: Source.sample)?.absoluteString, "https://pictures.example.org/0123456789abcdef0123456789abcdef01234567")
     }
 
     func testTheNewReply() throws {
@@ -107,7 +107,7 @@ final class ShelfReplyTests: XCTestCase {
 
     /// Pictures come from the internet by https, and from nowhere else.
     func testCovers() {
-        func cover(_ image: String) -> URL? { ShelfReply.Online(id: "a", name: "A", image: image).cover }
+        func cover(_ image: String) -> URL? { ShelfReply.Online(id: "a", name: "A", image: image).cover(from: nil) }
         XCTAssertNotNil(cover("https://example.com/a.jpg"))
         XCTAssertNil(cover("http://example.com/a.jpg"))
         XCTAssertNil(cover("file:///etc/hosts"))
@@ -126,7 +126,7 @@ final class ShelfReplyTests: XCTestCase {
         XCTAssertEqual(bedtime(.empty), "Bedtime has no songs.")
         XCTAssertEqual(ShelfState.missing.words(sound: "Rain"), "Rain isn't on this Hatch. The next one plays.")
         XCTAssertEqual(ShelfState.fallback.words(list: "Bedtime", sound: "Water"), "Bedtime couldn't start, so Water is playing.")
-        XCTAssertTrue(ShelfState.noLogin.words(hatch: "Nursery").contains("\"Nursery\""))
+        XCTAssertTrue(ShelfState.noLogin.words().contains("Settings"))
         XCTAssertEqual(bedtime(ShelfState(text: "something new")), "The Hatch couldn't start Bedtime. Try again.")
     }
 }
@@ -234,16 +234,30 @@ final class ShelfTests: XCTestCase {
     }
 
     func testThePictureOfASong() {
-        XCTAssertEqual(SongPicture.question(for: "track:0123456789abcdefABCDEF")?.absoluteString,
-                       "https://open.spotify.com/oembed?url=https://open.spotify.com/track/0123456789abcdefABCDEF")
+        let pattern = Source.sample.pictures?.song
+        XCTAssertEqual(SongPicture.question(for: "track:0123456789abcdefABCDEF", in: pattern)?.absoluteString,
+                       "https://music.example.org/about?song=track/0123456789abcdefABCDEF")
         for id in ["Rain", "track:piano01", "track:0123456789abcdefABCD/F", "user:0123456789abcdefABCDEF", ""] {
-            XCTAssertNil(SongPicture.question(for: id), id)
+            XCTAssertNil(SongPicture.question(for: id, in: pattern), id)
         }
+        XCTAssertNil(SongPicture.question(for: "track:0123456789abcdefABCDEF", in: nil), "Nobody to ask")
         func address(_ text: String) -> URL? { SongPicture.address(in: Data(#"{"thumbnail_url":"\#(text)"}"#.utf8)) }
-        XCTAssertNotNil(address("https://image-cdn-fa.spotifycdn.com/image/ab"))
-        XCTAssertNil(address("http://i.scdn.co/image/ab"))
-        XCTAssertNil(address("https://spotifycdn.com.example.com/image/ab"))
+        XCTAssertNotNil(address("https://pictures.example.org/ab"))
+        XCTAssertNil(address("http://pictures.example.org/ab"))
+        XCTAssertNil(address("https://localhost/ab"))
         XCTAssertNil(SongPicture.address(in: Data("{}".utf8)))
+    }
+
+    func testTheSource() throws {
+        let source = Source.sample
+        XCTAssertEqual(source.signingIn, ["Play anything.", "Pick \"Nursery\"."])
+        XCTAssertEqual(source.status.name, "Ready")
+        XCTAssertEqual(source.status.does, "Pick \"Nursery\" there.")
+        XCTAssertNil(source.picture("../a"))
+        XCTAssertNil(try decode(Answer.old(now: "")).source, "Older firmware, or no add-on")
+        let least = try JSONDecoder().decode(Source.self, from: Data(#"{"id":"x","name":"X","new":1}"#.utf8))
+        XCTAssertEqual(least.status.name, "Not ready yet")
+        XCTAssertEqual(least.signingIn, [])
     }
 
     func testTheNewFirmware() async {
@@ -419,4 +433,12 @@ final class ShelfTests: XCTestCase {
         XCTAssertNil(id, "The editor stays open")
         XCTAssertEqual(device.note, "The Hatch has room for 12 playlists of your own. Remove one first.")
     }
+}
+
+extension Source {
+    static let sample = try! JSONDecoder().decode(Source.self, from: Data(#"""
+        {"receiver":"ready","as":"Nursery","id":"test","name":"Test Music","steps":["Play anything.","Pick \"{as}\"."],"note":"Once.",
+         "canSignOut":true,"help":{"ready":"Pick \"{as}\" there."},
+         "pictures":{"list":"https://pictures.example.org/{image}","song":"https://music.example.org/about?song={kind}/{id}"}}
+        """#.utf8))
 }
