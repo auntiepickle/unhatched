@@ -254,7 +254,7 @@ final class ShelfTests: XCTestCase {
         XCTAssertEqual(source.status.name, "Ready")
         XCTAssertEqual(source.status.does, "Pick \"Nursery\" there.")
         XCTAssertNil(source.picture("../a"))
-        XCTAssertNil(try decode(Answer.old(now: "")).source, "It is off, or older firmware")
+        XCTAssertNil(try JSONDecoder().decode(ShelfReply.self, from: Data(Answer.old(now: "").utf8)).source, "It is off, or older firmware")
         let least = try JSONDecoder().decode(Source.self, from: Data(#"{"id":"x","name":"X","new":1}"#.utf8))
         XCTAssertEqual(least.status.name, "Not ready yet")
         XCTAssertEqual(least.signingIn, [])
