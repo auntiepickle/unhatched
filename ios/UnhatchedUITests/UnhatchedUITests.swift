@@ -124,11 +124,11 @@ final class UnhatchedUITests: XCTestCase {
 
     @MainActor
     func testAPanelGoesAwayByItself() throws {
-        launch(home + ["-testRest", "4"])
+        launch(home + ["-testRest", "20"])       // long enough for a slow machine to open the panel first
         waitForLamp()
         if min(app.frame.width, app.frame.height) >= 600 { throw XCTSkip("An open iPhone Duo keeps its tools beside the lamp") }
         openPanel("Sound", with: "All sounds")
-        XCTAssertTrue(app.buttons["All sounds"].firstMatch.waitForNonExistence(timeout: patience), "Nobody has touched it for four seconds")
+        XCTAssertTrue(app.buttons["All sounds"].firstMatch.waitForNonExistence(timeout: patience), "Nobody has touched it for twenty seconds")
         waitForLamp()
         launch(home + ["-testRest", "2", "-testOpen", "settings"])
         waitFor(app.navigationBars["Settings"])

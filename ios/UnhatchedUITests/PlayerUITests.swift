@@ -108,6 +108,12 @@ final class PlayerUITests: XCTestCase {
         picture("sounds-largest-text")
         let list = row("Quiet Piano")
         reach(list)
+        // A row this tall can have its middle under the bar at the bottom, and a tap goes to the middle.
+        if list.frame.midY > app.frame.maxY - 140 {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.6))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.35)))
+            sleep(1)
+        }
         list.tap()
         waitFor(app.navigationBars["Playlist"])
         sleep(2)

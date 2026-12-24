@@ -23,6 +23,8 @@ env:
   DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
   NSUnbufferedIO: "YES"
   # "(quick)" in the commit's message: only one test, on the iPhone Duo.
+  # "(only PlayerUITests/testLargestText)": these tests, on every phone (ios/ci/test-on.sh).
+  MESSAGE: ${{ github.event.head_commit.message }}
   ONLY: ${{ contains(github.event.head_commit.message, '(quick)') && 'testStartsWhileItPlays' || '' }}
 
 jobs:
