@@ -3,7 +3,7 @@ import SwiftUI
 /// In a choice of sounds that has playlists, too: the web page writes them the same way.
 enum SoundTag {
     static func of(_ list: String) -> String { "list:" + list }
-    static func name(_ list: String?) -> String { list.map { "Playlist: " + $0 } ?? "A playlist" }
+    static func name(_ list: String?, isPack: Bool = false) -> String { list.map { (isPack ? "Sound pack: " : "Playlist: ") + $0 } ?? "A playlist" }
     /// The playlist's id; nil when it is a sound.
     static func list(in tag: String) -> String? { tag.hasPrefix("list:") ? String(tag.dropFirst("list:".count)) : nil }
 }
@@ -18,7 +18,7 @@ struct ScenesScreen: View {
             Section {
                 ForEach(scenes.filter { HatchScene.isBuiltIn($0.name) }, id: \.name) { SceneRow(device: device, scene: $0, summary: summary(of: $0)) }
             } footer: {
-                Text("Tap a scene to start it. Your changes to them stay on this iPhone.")
+                Text("Tap a scene to change it. To start one, go to Scenes beside the lamp. Your changes stay on this iPhone.")
             }
             .asRows()
             if !own.isEmpty {
@@ -30,7 +30,7 @@ struct ScenesScreen: View {
                 .asRows()
             }
             Section {
-                NavigationLink("Save what's on now as a scene", value: Screen.newScene).foregroundStyle(Color.bright)
+                NavigationLink(value: Screen.newScene) { ActionLabel("Save what's on now as a scene", "plus") }
             }
             .asRows()
         }
@@ -46,37 +46,24 @@ struct ScenesScreen: View {
     }
 }
 
-/// A tap starts the scene; the button at the end changes it.
+/// A tap opens the scene and starts nothing: one that lights the room starts only beside the lamp.
 private struct SceneRow: View {
     let device: Device
     let scene: HatchScene
     let summary: String
-    @Environment(AppModel.self) private var model
 
     var body: some View {
         let isOn = device.runningScene == scene.name
-        HStack(spacing: 14) {
-            TwiceButton(needsAsking: device.state.rouses(scene)) {
-                device.once("scene \(scene.name)") { device.start(scene) }
-            } label: { isAsking in
-                HStack(spacing: 14) {
-                    SceneDot(light: scene.light, size: 18)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(isAsking ? "Tap again, it is bright" : scene.name).foregroundStyle(isAsking ? Color.coral : Color.bright)
-                        Text(summary).asFootnote()
-                    }
-                    Spacer(minLength: 0)
-                    if isOn { Image(systemName: "checkmark").foregroundStyle(Color.coral).accessibilityHidden(true) }
+        NavigationLink(value: Screen.editScene(scene.name)) {
+            HStack(spacing: 14) {
+                SceneDot(light: scene.light, size: 18)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(scene.name).foregroundStyle(Color.bright)
+                    Text(isOn ? "On now. " + summary : summary).asFootnote()
                 }
-                .contentShape(Rectangle())
             }
-            .accessibilityAddTraits(isOn ? .isSelected : [])
-            Button { model.screens.append(.editScene(scene.name)) } label: {
-                Image(systemName: "slider.horizontal.3").frame(width: 44, height: 44).contentShape(Rectangle())
-            }
-            .accessibilityLabel("Change \(scene.name)")
         }
-        .buttonStyle(.borderless)           // or a tap anywhere in the row would press both
+        .accessibilityHint("Opens the scene, to change it")
     }
 }
 
@@ -147,6 +134,14 @@ struct SceneEditor: View {
             Section { lightRows }.asRows()
             Section { soundRows }.asRows()
             Section { clockRows }.asRows()
+            if from == HatchScene.bedtime.name, device.state.has(ID.startBedtime) {
+                Section {
+                    LinkRow(name: "Schedule", screen: .schedule)
+                } footer: {
+                    Text("This is the scene that you start yourself. What the Hatch does every evening is under Schedule.")
+                }
+                .asRows()
+            }
             Section {
                 TwiceButton(needsAsking: device.state.rouses(scene)) { tryIt() } label: { isAsking in
                     Text(isAsking ? "Tap again, it is bright" : "Try it")
@@ -206,7 +201,9 @@ struct SceneEditor: View {
         Picker("Sound", selection: Binding<String>(get: { soundTag }, set: { choose($0) })) {
             Text(Self.leave).tag(Self.leave)
             Text("Turn it off").tag("Off")
-            ForEach(lists, id: \.id) { list in Text(SoundTag.name(list.name)).tag(SoundTag.of(list.id)) }
+            ForEach(lists, id: \.id) { list in
+                Text(SoundTag.name(list.name, isPack: list.id.hasPrefix("pack-"))).tag(SoundTag.of(list.id))
+            }
             ForEach(sounds, id: \.self) { sound in Text(sound).tag(sound) }
         }
         .pickerStyle(.navigationLink)

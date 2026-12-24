@@ -39,7 +39,6 @@ struct RootView: View {
             }
             .environment(model)
             .preferredColorScheme(.dark)
-            .fontDesign(.rounded)
             .tint(.coral)
         }
         .task { await model.start() }
@@ -139,7 +138,7 @@ private struct ZoneStepView: View {
 
     var body: some View {
         LampScreen {
-            Text("What time is it there?").asTitle()
+            Text("Set the Hatch's clock").asTitle()
             Text("Your Hatch doesn't know its time zone yet. Its clock and the bedtime schedule go by it.").asDetail()
             if let note = device.note { Text(note).font(.callout).foregroundStyle(Color.coral) }
             Button("Use this iPhone's time, \(DayTime.text(DayTime.minutes(of: device.minute)))") { device.useZone() }

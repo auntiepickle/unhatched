@@ -20,6 +20,7 @@ struct ShelfReply: Decodable, Equatable, Sendable {
         let name: String
         let n: Int                  // how many sounds
         var end: String?            // `OwnPlaylist.End`
+        var pack: Bool?             // a sound pack (Packs.swift): its id begins with "pack-"
     }
 
     struct Place: Decodable, Hashable, Sendable {
@@ -33,6 +34,8 @@ struct ShelfReply: Decodable, Equatable, Sendable {
     var now: String                 // the id of the list that plays or is paused, or ""
     var bedtime: String
     var minutes: Int
+    /// The bedtime list is a sound pack: the story that the next night begins with, the first one is 0.
+    var bedtimeRow: Int?
     var max: Int?
     var lists: [Online]
     var paused: Bool?
@@ -65,6 +68,7 @@ struct TrackReply: Decodable, Equatable, Sendable {
         var by: String?
         var s: Int?                 // seconds
         var min: Int?               // of an own list: how long it plays, 0 is once
+        var on: Bool?               // of a pack: false while the story is not on the card yet
     }
 
     let id: String
@@ -115,8 +119,7 @@ struct OwnPlaylist: Hashable, Sendable {
 
     /// No alarms beside a sleeping child.
     static func offered(_ sounds: [String]) -> [SoundGroup] {
-        let quiet = SoundGroup.offered(sounds.filter { !$0.contains("Alarm") })
-        return quiet.filter { $0.name != "Alarms" }
+        SoundGroup.offered(sounds.filter { !SoundGroup.isAlarm($0) })
     }
 
     /// Thirty letters, and never more than sixty bytes of them.
@@ -141,6 +144,8 @@ struct ShelfList: Hashable, Identifiable, Sendable {
     let detail: String              // "Online", "On the Hatch, 4 sounds"
     var cover: URL?
     var isOwn = false
+    /// It is one of the Hatch's own, and nothing in it can be changed.
+    var isPack = false
     var end: OwnPlaylist.End?
     /// It shows by itself because of its name, so it cannot be taken away here.
     var isAuto = false
@@ -220,7 +225,10 @@ final class Shelf {
         self.patience = patience
         device.onPlaying = { [weak self] wait in self?.readSoon(wait) }
         device.startList = { [weak self] list in self?.play(list.id, name: list.name) }
-        device.resumeList = { [weak self] in self?.resumeIfPaused() ?? false }
+        device.resumeList = { [weak self] in
+            guard let self else { return false }
+            return self.resumeIfPaused() || self.playLast()
+        }
     }
 
     // MARK: - What this Hatch can do
@@ -244,6 +252,9 @@ final class Shelf {
     func list(_ id: String) -> ShelfList? { lists.first { $0.id == id } }
 
     private static func shown(_ own: ShelfReply.Own) -> ShelfList {
+        if own.pack == true {
+            return ShelfList(id: own.id, name: own.name, detail: "Sound pack, " + PackWords.stories(own.n), isOwn: true, isPack: true)
+        }
         let count = own.n == 1 ? "1 sound" : "\(own.n) sounds"
         let end = OwnPlaylist.End(rawValue: own.end ?? "") ?? .last
         return ShelfList(id: own.id, name: own.name, detail: "On the Hatch, " + count, isOwn: true, end: end)
@@ -255,7 +266,7 @@ final class Shelf {
 
     /// As the editor wants it; nil as long as its rows are not here.
     func own(_ id: String) -> OwnPlaylist? {
-        guard let list = self.list(id), list.isOwn, let known = rows[id], known.state == "ready" else { return nil }
+        guard let list = self.list(id), list.isOwn, !list.isPack, let known = rows[id], known.state == "ready" else { return nil }
         let own = known.rows.map { OwnPlaylist.Row(sound: $0.name, minutes: $0.min ?? 30) }
         return OwnPlaylist(id: id, name: list.name, rows: own, end: list.end ?? .last)
     }
@@ -375,7 +386,12 @@ final class Shelf {
         readAt = device.now
         readFor = choice
         if !new.now.isEmpty, gaveUpOn >= 0 { gaveUpOn = -1 }        // it was only late
-        if let on = list(new.now) { lastList = on }
+        if let on = list(new.now) {
+            lastList = on
+            device.keepLastList(HatchScene.List(id: on.id, name: on.name))
+        } else if new.now.isEmpty, choice == device.choice, let playing = device.state.nowPlaying, playing.kind == .sound, !device.state.isFading {
+            device.keepLastList(nil)            // somebody has started a single sound
+        }
         settle(new)
         if isUnderWay { follow(anew: false) }
         return true
@@ -525,6 +541,16 @@ final class Shelf {
         return true
     }
 
+    /// Play while nothing is on. False: a single sound was on last, or the list is gone.
+    private func playLast() -> Bool {
+        guard let last = lastToPlay else { return false }
+        play(last.id)
+        return true
+    }
+
+    /// The playlist that Play starts, if it is one.
+    var lastToPlay: ShelfList? { device.kept.lastList.flatMap { list($0.id) } }
+
     func pausePlaying() { go("pause") }
     func next() { go("next") }
     func back() { go("back") }
@@ -604,10 +630,13 @@ final class Shelf {
         }
     }
 
-    /// nil: the bedtime sound plays at bedtime. It plays as long as the last one was set to.
-    func setBedtime(_ id: String?) {
-        let list = BedtimeList(id: id ?? "", minutes: reply?.minutes ?? BedtimeList.usual)
-        Task { _ = await sendBedtime(list) }
+    /// This list begins at bedtime in place of the bedtime sound, or no longer. Nothing begins while the schedule is off, so
+    /// that comes on with it.
+    func playAtBedtime(_ list: ShelfList, _ isOn: Bool) {
+        let new = BedtimeList(id: isOn ? list.id : "", minutes: BedtimeList.minutes(for: list, now: reply?.minutes))
+        Task {
+            if await sendBedtime(new), isOn { device.startSchedule() }
+        }
     }
 
     /// False: the Hatch did not take it, and the user has been told.

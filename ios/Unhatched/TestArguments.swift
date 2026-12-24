@@ -14,7 +14,7 @@ enum TestArguments {
     /// -testWebPort 8080: the web port of Hatches that are found on the network.
     static var webPort: Int? { value(after: "-testWebPort").flatMap { Int($0) } }
 
-    /// -testOpen sound: this panel, or "settings", as soon as the Hatch is there.
+    /// -testOpen sound: this panel, or "settings" or "packs", as soon as the Hatch is there.
     static var open: String? { value(after: "-testOpen") }
     /// -testRest 3: a panel goes away after so many seconds without a touch.
     static var rest: Double? { value(after: "-testRest").flatMap { Double($0) } }

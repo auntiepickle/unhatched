@@ -72,11 +72,13 @@ final class AppModel {
     private(set) var device: Device?
     /// Its playlists; there as long as `device` is.
     private(set) var shelf: Shelf?
+    private(set) var packs: Packs?
 
     let finder = Finder()
     @ObservationIgnored let lamp = Lamp()
 
     @ObservationIgnored private let store = HatchStore()
+    @ObservationIgnored private let network = HomeNetwork()
     @ObservationIgnored private var login: Login? { didSet { hasLogin = login != nil } }
     @ObservationIgnored private var asking: Task<Void, Never>?      // keeps asking until the Hatch answers
     @ObservationIgnored private var patience: Task<Void, Never>?    // gives the connection time to mend itself
@@ -89,6 +91,7 @@ final class AppModel {
     func start() async {
         guard !isStarted else { return }
         if TestArguments.reset {
+            UserDefaults.standard.removeObject(forKey: Safety.key)
             store.hatches.forEach { store.keep(nil, for: $0.id) }
             store.hatches = []
             store.currentID = nil
@@ -147,12 +150,17 @@ final class AppModel {
     }
 
     private func add(_ hatch: Hatch) {
+        for demo in hatches where demo.isDemo { store.keep(nil, for: demo.id) }     // over as soon as there is a real one
+        hatches.removeAll { $0.isDemo }
         hatches.append(hatch)
         store.hatches = hatches
         sheet = nil
         choose(hatch)
         isNew = true
     }
+
+    /// A look around without a Hatch.
+    func startDemo() { add(.demo) }
 
     /// The time zone is set, or it can wait: the notice over the lamp stays until it is.
     func finishSetup() { isNew = false }
@@ -281,10 +289,12 @@ final class AppModel {
         let client = HatchClient(address: hatch.address, login: login)
         if device?.client != client {
             dropDevice()
-            let new = Device(client: client, kept: store.kept(for: hatch.id) ?? KeptOnPhone())
+            let demo = hatch.isDemo ? DemoHatch() : nil
+            let new = Device(client: client, transport: demo, kept: store.kept(for: hatch.id) ?? KeptOnPhone())
             new.onEvent = { [weak self] event in self?.deviceSays(event) }
             device = new
-            shelf = Shelf(device: new)
+            shelf = Shelf(device: new, way: demo)
+            packs = Packs(device: new, way: demo)
         }
         device?.start()             // its first reports change `link`
         waitForDevice()
@@ -295,6 +305,7 @@ final class AppModel {
         device?.stop()
         device = nil
         shelf = nil
+        packs = nil
         toLamp()
     }
 
@@ -343,7 +354,11 @@ final class AppModel {
         hasOpenedForTest = true
         Task {
             try? await Task.sleep(for: .seconds(1))         // the home has to be there first: it says where the lamp has room
-            if let panel = Panel(rawValue: name) { open(panel) } else if name == "settings" { open(Screen.settings) }
+            switch name {
+            case "settings": open(Screen.settings)
+            case "packs": open(Screen.packs)
+            default: if let panel = Panel(rawValue: name) { open(panel) }
+            }
         }
     }
 
@@ -364,6 +379,7 @@ final class AppModel {
     }
 
     private func ask(_ address: HatchAddress, login: Login?) async -> Attempt {
+        if address == .demo { return .done }
         do {
             try await HatchClient(address: address, login: login).check()
             return .done
@@ -386,6 +402,7 @@ final class AppModel {
             stopFinding()
             link = .shown
             shelf?.refresh()
+            if let packs { Task { await packs.refresh() } }
             openForTest()
         case .lost:
             // It comes back to this every few seconds, so only the first time counts.
@@ -400,9 +417,10 @@ final class AppModel {
         }
     }
 
-    /// It connects again by itself. A restart of the Hatch is over in about this time.
+    /// It connects again by itself. A restart of the Hatch is over in about this time. Away from Wi-Fi it is more likely that the
+    /// way to it is missing, and that is worth saying sooner.
     private func waitForDevice() {
-        leaveAlone(for: .seconds(12)) { $0.lookAgain() }
+        leaveAlone(for: network.isAway ? .seconds(4) : .seconds(12)) { $0.lookAgain() }
     }
 
     private func leaveAlone(for time: Duration, then act: @escaping @MainActor (AppModel) -> Void) {

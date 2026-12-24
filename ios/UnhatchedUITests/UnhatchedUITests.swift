@@ -13,9 +13,25 @@ final class UnhatchedUITests: XCTestCase {
 
     // MARK: - The tests
 
+    /// Without a Hatch: what somebody sees who only wants to know what this is.
+    @MainActor
+    func testDemo() {
+        launch()
+        waitFor(app.staticTexts["Before you start"])
+        app.buttons["Got it"].tap()
+        tap(app.buttons["Try the app without a Hatch"])
+        waitForLamp()
+        picture("demo")
+        tap(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Find my Hatch'")).firstMatch)
+        waitFor(app.staticTexts["Let's find your Hatch"])
+    }
+
     @MainActor
     func testFirstRunByAddress() {
         launch()
+        waitFor(app.staticTexts["Before you start"])
+        picture("before-you-start")
+        app.buttons["Got it"].tap()
         waitFor(app.staticTexts["Let's find your Hatch"])
         picture("first-run")
         app.buttons["Find my Hatch"].tap()
@@ -205,6 +221,7 @@ final class UnhatchedUITests: XCTestCase {
             waitFor(line)
             sleep(1)
             picture("glass-rest")
+            waitFor(app.buttons["Stop"].firstMatch)     // the line says before, too, what Play would start
             line.tap()
             waitFor(app.navigationBars["Player"])
         }
@@ -325,6 +342,7 @@ final class UnhatchedUITests: XCTestCase {
     @MainActor
     func testFoundOnTheNetwork() throws {
         launch("-testWebPort", "8080")
+        tap(app.buttons["Got it"])
         tap(app.buttons["Find my Hatch"])
         allowLocalNetwork()
         let found = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Nursery Hatch'")).firstMatch
@@ -338,6 +356,11 @@ final class UnhatchedUITests: XCTestCase {
     @MainActor
     func testLargestText() {
         launch("-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL")
+        let gotIt = app.buttons["Got it"]
+        waitFor(gotIt)
+        picture("before-you-start-largest-text")
+        for _ in 0..<6 where !gotIt.isHittable { app.swipeUp() }
+        gotIt.tap()
         waitFor(app.staticTexts["Let's find your Hatch"])
         picture("first-run-largest-text")
         let find = app.buttons["Find my Hatch"]
@@ -345,6 +368,20 @@ final class UnhatchedUITests: XCTestCase {
         find.tap()
         waitFor(app.buttons["Type its address instead"])
         picture("looking-largest-text")
+    }
+
+    /// What a parent has to know can be read again, and so can what the app does with what it knows.
+    @MainActor
+    func testSafetyAndPrivacy() {
+        launch(home + ["-testOpen", "settings"])
+        tap(app.buttons["App settings"].firstMatch)
+        tap(app.buttons["Sound and your baby"].firstMatch)
+        waitFor(app.navigationBars["Sound and your baby"])
+        picture("safety")
+        app.navigationBars["Sound and your baby"].buttons.firstMatch.tap()
+        tap(app.buttons["Privacy"].firstMatch)
+        waitFor(app.navigationBars["Privacy"])
+        picture("privacy")
     }
 
     // MARK: - Steps

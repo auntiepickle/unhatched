@@ -42,6 +42,9 @@ xcodebuild test-without-building -project ios/Unhatched.xcodeproj -scheme Unhatc
 xcrun simctl spawn "$udid" log show --last 90m --style compact --predicate 'subsystem == "io.github.auntiepickle.unhatched"' \
   > "$pictures/app-log.txt" || true
 
+# What the stand-in was asked so far, to be read next to a test that failed.
+cp standin.log "$pictures/" || true
+
 # simctl cannot fold the iPhone Duo, but it takes pictures of each of its screens (1 = outside, 3 = inside).
 if [[ "$slug" == iphone-duo && -z "${only[*]-}" ]]; then
   xcrun simctl io "$udid" enumerate > "$pictures/duo-screens.txt" || true

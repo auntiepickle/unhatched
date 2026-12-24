@@ -60,6 +60,22 @@ extension View {
         }
     }
 
+    /// What stands still over a list: the rows go under it, and iOS makes them fade there.
+    @ViewBuilder
+    func listHead<Head: View>(@ViewBuilder _ head: () -> Head) -> some View {
+        if #available(iOS 26.0, *) {
+            safeAreaBar(edge: .top, spacing: 0, content: head)
+        } else {
+            safeAreaInset(edge: .top, spacing: 0, content: head)
+        }
+    }
+
+    /// The rows end before the buttons of the lower bar: words that show between them disturb.
+    @ViewBuilder
+    func clearLowerEdge() -> some View {
+        if #available(iOS 26.0, *) { scrollEdgeEffectStyle(.hard, for: .bottom) } else { self }
+    }
+
     /// The same piece of glass, whatever shape it has at the moment.
     @ViewBuilder
     func sameGlass(_ name: String, in space: Namespace.ID) -> some View {
@@ -101,7 +117,7 @@ private struct BarButton: View {
         Button(item.title, systemImage: item.symbol, action: item.act)
             .symbolVariant(.fill)
             .fontWeight(.semibold)
-            .tint(item.isOn || item.place == .confirming ? Color.coral : Color.bright)
+            .tint(item.isOn || item.place == .confirming ? Color.coral : item.isQuiet ? Color.dim : Color.bright)
             .disabled(!item.isEnabled)
             .accessibilityAddTraits(item.isOn ? .isSelected : [])
     }
@@ -123,9 +139,11 @@ private struct MoreItems: View {
 }
 
 private extension [BarItem] {
-    /// Between two buttons of the lower bar.
+    /// Between two buttons of the lower bar that do not belong together. One that is alone there stands at the end, too:
+    /// Stop and Play have the same place on every screen.
     func hasSpacer(before at: Int) -> Bool {
-        at > 0 && at < count && self[at].place == .bottom && self[at - 1].place == .bottom
+        guard at < count, self[at].place == .bottom, !self[at].isJoined else { return false }
+        return at > 0 && self[at - 1].place == .bottom || filter { $0.place == .bottom }.count == 1
     }
 }
 
@@ -168,6 +186,8 @@ private struct NewBar: ToolbarContent {
     private func place(_ at: Int) -> some ToolbarContent {
         if isSpread, items.hasSpacer(before: at) {
             ToolbarSpacer(.flexible, placement: .bottomBar)
+        } else if !isSpread, !isOneBar, at > 1, at == items.count - 1, items.hasSpacer(before: at) {
+            ToolbarSpacer(.fixed, placement: .bottomBar)            // in the column Stop has a piece of glass of its own, too
         }
         if at < items.count {
             ToolbarItem(placement: placement(items[at].place)) { BarButton(item: items[at]) }

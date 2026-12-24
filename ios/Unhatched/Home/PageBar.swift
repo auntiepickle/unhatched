@@ -12,6 +12,10 @@ struct BarItem: Identifiable {
     var isImportant = false
     /// The open one: its symbol has the color of the app, the others are white.
     var isOn = false
+    /// Another one is open: this one steps back.
+    var isQuiet = false
+    /// It shares a piece of glass with the one before it.
+    var isJoined = false
     var isEnabled = true
     /// Beside the title in "More".
     var detail = ""
@@ -44,7 +48,7 @@ extension BarItem {
             }.needing(device)
         }
         let canStop = playing.map { device.state.canStop($0) } ?? true
-        return BarItem(title: "Stop", symbol: "stop.fill", isImportant: true, isEnabled: canStop) { model.stopSound() }.needing(device)
+        return BarItem(title: "Stop", symbol: "stop.fill", isImportant: true, isEnabled: canStop && device.takesStop) { model.stopSound() }
     }
 }
 

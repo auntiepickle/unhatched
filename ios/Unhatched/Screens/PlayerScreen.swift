@@ -15,13 +15,7 @@ struct PlayerScreen: View {
     private var wanted: String { shelf.knowsRows ? shown ?? "" : "" }
 
     var body: some View {
-        // The head stands still and the list scrolls below it. With very large text there is no room for both.
-        VStack(spacing: 0) {
-            if !typeSize.isAccessibilitySize {
-                PlayerHead(device: device, shelf: shelf, id: id, isPanel: true).padding(.horizontal, 10).padding(.vertical, 4)
-            }
-            PlayerList(device: device, shelf: shelf, id: id, shown: shown, hasHead: typeSize.isAccessibilitySize) { remove($0) }
-        }
+        page
         .needsHatch(device)
         .pageBar(device, id == nil ? playerItems : listItems)
         .task(id: wanted) {
@@ -34,6 +28,19 @@ struct PlayerScreen: View {
         .onDisappear { shelf.viewers -= 1 }
     }
 
+    /// The head stands still and the list scrolls under it. With very large text there is no room for both.
+    @ViewBuilder
+    private var page: some View {
+        let list = PlayerList(device: device, shelf: shelf, id: id, shown: shown, hasHead: typeSize.isAccessibilitySize) { remove($0) }
+        if typeSize.isAccessibilitySize {
+            list
+        } else {
+            list.listHead {
+                PlayerHead(device: device, shelf: shelf, id: id, isPanel: true).padding(.horizontal, 16).padding(.bottom, 8)
+            }
+        }
+    }
+
     // MARK: - The bar
 
     private var playerItems: [BarItem] {
@@ -43,22 +50,22 @@ struct PlayerScreen: View {
             if shelf.canPause { items.append(pauseItem) }
             items.append(BarItem(title: "Next", symbol: "forward.fill") { shelf.next() }.needing(device))
         }
-        items.append(BarItem(title: "Sounds", symbol: "speaker.wave.2") { showSounds() })
+        items.append(BarItem(title: "All sounds", symbol: "square.grid.2x2", isImportant: true) { showSounds() })
         return items
     }
 
     private var listItems: [BarItem] {
         guard let id, let list = shelf.list(id) else { return [] }
         var items: [BarItem] = []
+        if list.isOwn, !list.isPack {
+            items.append(BarItem(title: "Edit", symbol: "pencil") { model.open(.editPlaylist(id)) }.needing(device))
+        }
         if shelf.current != id {
-            items.append(BarItem(title: "Play playlist", symbol: "play.fill", isImportant: true) {
+            items.append(BarItem(title: list.isPack ? "Play stories" : "Play playlist", symbol: "play.fill", isImportant: true) {
                 device.once("list") { shelf.play(id) }
             }.needing(device))
         } else if shelf.canPause {
             items.append(pauseItem)
-        }
-        if list.isOwn {
-            items.append(BarItem(title: "Edit", symbol: "pencil") { model.open(.editPlaylist(id)) }.needing(device))
         }
         return items
     }
@@ -87,6 +94,7 @@ struct PlayerScreen: View {
     private func remove(_ id: String) {
         Task {
             guard await shelf.remove(id) else { return }
+            await model.packs?.refresh()
             if model.screens.last == .playlist(id) { model.screens.removeLast() }
         }
     }
@@ -127,13 +135,22 @@ private struct PlayerHead: View {
 
     var body: some View {
         if isPanel {
-            content.padding(.horizontal, 14).padding(.vertical, 12).glassPanel(radius: 26).background { CoverLight(picture: hasCover ? picture : nil) }
+            content.padding(.horizontal, 14).padding(.vertical, 12).glassPanel(radius: 26)
+                .background { CoverLight(picture: hasCover ? picture : nil, kind: kind) }
         } else {
             content
         }
     }
 
     private var hasCover: Bool { list.map { !$0.isOwn } ?? false }
+
+    /// One of the Hatch's own sounds: the one that plays, or the first one of a list to look at.
+    private var kind: SoundKind? {
+        if hasCover { return nil }
+        if list?.isPack == true { return .story }
+        if isLive { return device.state.nowPlaying.flatMap { $0.kind == .sound ? SoundKind(of: $0.name) : nil } }
+        return list.flatMap { shelf.rows[$0.id]?.rows.first }.map { SoundKind(of: $0.name) }
+    }
 
     private var content: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -144,12 +161,17 @@ private struct PlayerHead: View {
                     } else {
                         Cover(address: nil, others: [song] + shelf.pictures(of: list.id), size: 96) { picture = $0 }
                     }
+                } else if let kind {
+                    SoundPicture(kind: kind, size: id == nil ? 96 : 60)
                 }
                 words
                 Spacer(minLength: 0)
             }
             if !song.isEmpty { SongProgress(shelf: shelf) }
-            if id == nil { LevelRow.number(device, "Volume", ID.volume, by: 2) }
+            if id == nil {
+                PlayerVolume(device: device)
+                PlayerChoices(device: device, shelf: shelf)
+            }
         }
     }
 
@@ -179,20 +201,77 @@ private struct PlayerHead: View {
     }
 }
 
+/// In one line, so that the songs keep their room.
+private struct PlayerVolume: View {
+    let device: Device
+
+    var body: some View {
+        if let now = device.state.number(ID.volume) {
+            HStack(spacing: 4) {
+                LevelSlider(device: device, name: "Volume", key: ID.volume, now: now.rounded(), range: device.state.limits(ID.volume), by: 2,
+                            symbols: ("speaker.minus", "speaker.plus")) { device.setNumber(ID.volume, to: $0) }
+                Text("\(Int(device.drafts[ID.volume] ?? now))%")
+                    .font(.footnote)
+                    .foregroundStyle(Color.dim)
+                    .monospacedDigit()
+                    .frame(minWidth: 40, alignment: .trailing)
+                    .accessibilityHidden(true)
+            }
+            .foregroundStyle(Color.bright)
+        }
+    }
+}
+
+/// How it ends: always in sight, because that is what one wants to know at a child's bed.
+private struct PlayerChoices: View {
+    let device: Device
+    let shelf: Shelf
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        HStack(spacing: 8) {
+            if shelf.canStopAfter {
+                let isLast = shelf.reply?.last == true
+                Button { shelf.stopAfterThis(!isLast) } label: { Text("Stop after this one").frame(maxWidth: .infinity) }
+                    .buttonStyle(ChipStyle(isOn: isLast))
+                    .accessibilityAddTraits(isLast ? .isSelected : [])
+            }
+            if device.state.hasTimer {
+                let left = device.state.minutesLeft
+                Button { model.open(Screen.timer) } label: {
+                    Label(left > 0 ? "Off in \(left) min" : "Sleep timer", systemImage: "timer").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(ChipStyle(isOn: left > 0))
+                .accessibilityHint("Opens the sleep timer")
+            }
+        }
+        .padding(.top, 2)
+    }
+}
+
 /// The cover once more, soft and dim: light for the glass in front of it. Dim, because the room is dark.
 private struct CoverLight: View {
     let picture: URL?
+    let kind: SoundKind?
 
     var body: some View {
-        AsyncImage(url: picture) { image in
-            image.resizable().scaledToFill()
-        } placeholder: {
-            Color.clear
+        Group {
+            if let kind {
+                kind.image(isSmall: true).resizable().scaledToFill()
+            } else {
+                AsyncImage(url: picture) { image in
+                    image.resizable().scaledToFill()
+                } placeholder: {
+                    Color.clear
+                }
+            }
         }
         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
         .clipped()
-        .blur(radius: 36)
-        .opacity(0.5)
+        .saturation(0.6)
+        .blur(radius: 36, opaque: true)
+        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))      // the light stays inside its glass
+        .opacity(kind == .other ? 0.35 : 0.5)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
@@ -249,8 +328,8 @@ private struct PlayerList: View {
                 if hasHead {
                     Section { PlayerHead(device: device, shelf: shelf, id: id) }.asRows()
                 }
-                if id == nil { Section { settings }.asRows() }
                 if let shown {
+                    if id != nil { AtBedtime(device: device, shelf: shelf, id: shown) }
                     songs(of: shown)
                     ending(of: shown)
                     if id != nil { keeping(of: shown) }
@@ -271,36 +350,26 @@ private struct PlayerList: View {
         }
     }
 
-    @ViewBuilder
-    private var settings: some View {
-        if device.state.hasTimer { LinkRow(name: "Sleep timer", detail: timer, screen: .timer) }
-        if shelf.canStopAfter {
-            HatchToggle("Stop after this one", isOn: shelf.reply?.last == true) { shelf.stopAfterThis($0) }
-        }
-    }
-
-    private var timer: String {
-        let left = device.state.minutesLeft
-        return left > 0 ? "Off in \(left) min" : "Off"
-    }
-
     // MARK: - Its songs
 
     @ViewBuilder
     private func songs(of list: String) -> some View {
-        let reply = shelf.rows[list], tracks = numbered(reply)
+        let reply = shelf.rows[list], tracks = numbered(reply), missing = tracks.filter { $0.track.on == false }.count
         if shelf.knowsRows {
             Section {
                 ForEach(tracks) { one in
                     SongRow(number: one.id + 1, track: one.track, detail: detail(one.id, one.track, of: list), state: state(of: one.id, in: list)) {
                         shelf.play(list, row: one.id)
                     }
+                    .disabled(one.track.on == false)
                 }
                 if tracks.isEmpty { Text(noSongs(reply, list)).foregroundStyle(Color.dim) }
             } footer: {
                 if reply?.state == ShelfState.noNames.rawValue {
                     Text(ShelfState.noNames.words())
-                } else if tracks.count >= 100 {
+                } else if missing > 0 {
+                    Text("\(PackWords.stories(missing)) not on the Hatch yet.")
+                } else if tracks.count >= 100, shelf.list(list)?.isPack != true {
                     Text("The Hatch plays the first 100 songs.")
                 }
             }
@@ -357,26 +426,62 @@ private struct PlayerList: View {
     private func keeping(of id: String) -> some View {
         if let list = shelf.list(id) {
             Section {
-                HatchToggle("Play it at bedtime", isOn: shelf.reply?.bedtime == id) { shelf.setBedtime($0 ? id : nil) }
-            } footer: {
-                Text("It takes the place of the bedtime sound. The time is under Schedule.")
-            }
-            .asRows()
-            Section {
                 if !list.isAuto {
                     TwiceButton { remove(id) } label: { isAsking in
-                        Text(isAsking ? "Tap again to remove it" : "Remove playlist").foregroundStyle(Color.bright)
+                        ActionLabel(isAsking ? "Tap again to remove it" : list.isPack ? "Remove sound pack" : "Remove playlist", "trash")
                     }
                 }
             } footer: {
                 if list.isAuto {
                     Text("It is here because its name in your music account begins with \"Hatch\".")
+                } else if list.isPack {
+                    Text("Its stories are deleted from the Hatch's memory card. You can add the pack again.")
                 } else if !list.isOwn {
                     Text("It stays in your music account.")
                 }
             }
             .asRows()
         }
+    }
+}
+
+/// Does this list begin at bedtime? Then: when, for how long, and what comes after it.
+private struct AtBedtime: View {
+    let device: Device
+    let shelf: Shelf
+    let id: String
+
+    var body: some View {
+        if let list = shelf.list(id), let reply = shelf.reply {
+            let isOn = reply.bedtime == id
+            Section {
+                HatchToggle("Play it at bedtime", isOn: isOn) { shelf.playAtBedtime(list, $0) }
+                if isOn, device.state.has(ID.schedule) { LinkRow(name: "Schedule", detail: time ?? "Off", screen: .schedule) }
+            } footer: {
+                Text(isOn ? words(list, reply) : "Starts every day at \(clock), in place of the bedtime sound.")
+            }
+            .asRows()
+        }
+    }
+
+    private var clock: String { device.state.minutes(ID.bedtime).map { DayTime.text($0) } ?? "bedtime" }
+
+    /// nil: the schedule is off.
+    private var time: String? { device.state.isOn(ID.schedule) ? clock : nil }
+
+    private func words(_ list: ShelfList, _ reply: ShelfReply) -> String {
+        guard time != nil || !device.state.has(ID.schedule) else { return "The schedule is off, so nothing starts by itself." }
+        let sound = device.state.value(ID.bedtimeSound, or: "your bedtime sound")
+        var words = reply.minutes > 0 ? "Plays for \(reply.minutes) minutes, then \(sound)." : "Plays to its end, then \(sound)."
+        if reply.minutes == 0, list.goesOnAllNight { words = "Plays until wake-up time." }
+        if list.isPack { words += " " + nextNight(reply) }
+        return words
+    }
+
+    private func nextNight(_ reply: ShelfReply) -> String {
+        let goesOn = "Each night goes on after the last story."
+        guard let row = reply.bedtimeRow, let rows = shelf.rows[id]?.rows, rows.indices.contains(row) else { return goesOn }
+        return "The next night starts with \(row + 1). \(rows[row].name). " + goesOn
     }
 }
 
@@ -399,7 +504,7 @@ private struct SongRow: View {
             HStack(spacing: 12) {
                 mark.frame(minWidth: 28)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(name).fontWeight(isOn ? .semibold : .regular).foregroundStyle(track.name.isEmpty && !isOn ? Color.dim : Color.bright)
+                    Text(name).fontWeight(isOn ? .semibold : .regular).foregroundStyle((track.name.isEmpty && !isOn) || track.on == false ? Color.dim : Color.bright)
                     if !below.isEmpty { Text(below).font(.subheadline).foregroundStyle(Color.dim) }
                 }
                 Spacer(minLength: 8)
@@ -452,8 +557,7 @@ struct Cover: View {
         }
         .frame(width: size, height: size)
         .background(Color.surface2)
-        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .accessibilityHidden(true)
+        .asTile(size)
         .onChange(of: address ?? found, initial: true) { _, picture in shows?(picture) }
         .task(id: others) {
             guard address == nil else { return }

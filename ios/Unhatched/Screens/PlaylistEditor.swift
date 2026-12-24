@@ -42,7 +42,7 @@ struct PlaylistEditor: View {
         .needsHatch(device)
         .editorBar(canSave: canSave, barItems, cancel: { cancel() }, save: { save() })
         .sheet(isPresented: $isAdding) {
-            SoundPicker(device: device, count: lines.count) { add($0) }
+            SoundPicker(device: device, count: lines.count, add: { add($0) }, takeBack: { takeBack($0) })
         }
         .alert("Leave without saving?", isPresented: $isAsking) {
             Button("Leave") { close() }
@@ -81,7 +81,7 @@ struct PlaylistEditor: View {
             if before == nil {
                 Text("Getting the sounds...").foregroundStyle(Color.dim).asRows()
             } else if lines.count < OwnPlaylist.most {
-                Button { isAdding = true } label: { Text("Add sounds").foregroundStyle(Color.bright) }
+                Button { isAdding = true } label: { ActionLabel("Add sounds", "plus") }
                     .buttonStyle(.borderless)
                     .asRows()
             }
@@ -117,6 +117,11 @@ struct PlaylistEditor: View {
     private func add(_ sound: String) {
         guard lines.count < OwnPlaylist.most else { return }
         lines.append(Line(row: OwnPlaylist.row(sound)))
+    }
+
+    /// The one that was added last.
+    private func takeBack(_ sound: String) {
+        if let at = lines.lastIndex(where: { $0.row.sound == sound }) { lines.remove(at: at) }
     }
 
     private func set(_ minutes: Int, of id: UUID) {
@@ -242,6 +247,7 @@ private struct SoundPicker: View {
     /// In the list already.
     let count: Int
     let add: @MainActor (String) -> Void
+    let takeBack: @MainActor (String) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var search = ""
     /// The ones added since this was opened.
@@ -278,10 +284,14 @@ private struct SoundPicker: View {
         let wanted = search.trimmingCharacters(in: .whitespaces)
         if wanted.isEmpty {
             ForEach(all) { group in
+                let kind = SoundKind.shared(by: group.sounds)
                 Section {
-                    ForEach(group.sounds, id: \.self) { sound in soundRow(sound) }
+                    ForEach(group.sounds, id: \.self) { sound in soundRow(sound, hasPicture: kind == nil) }
                 } header: {
-                    Text(group.name).textCase(nil)
+                    HStack(spacing: 10) {
+                        if let kind { SoundPicture(kind: kind, size: 32) }
+                        Text(group.name).textCase(nil)
+                    }
                 }
                 .asRows()
             }
@@ -304,25 +314,31 @@ private struct SoundPicker: View {
         return names
     }
 
-    private func soundRow(_ sound: String) -> some View {
-        let times = added.filter { $0 == sound }.count
+    private func soundRow(_ sound: String, hasPicture: Bool = true) -> some View {
+        let isAdded = added.contains(sound)
         return Button { choose(sound) } label: {
-            HStack {
+            HStack(spacing: 12) {
+                if hasPicture { SoundPicture(sound: sound, size: 40) }
                 Text(sound).foregroundStyle(Color.bright)
                 Spacer()
-                if times > 0 { Text(times == 1 ? "Added" : "Added \(times) times").font(.subheadline).foregroundStyle(Color.coral) }
-                Image(systemName: "plus.circle").foregroundStyle(Color.dim).accessibilityHidden(true)
+                if isAdded { Text("Added").font(.subheadline).foregroundStyle(Color.coral) }
+                Image(systemName: isAdded ? "checkmark.circle.fill" : "plus.circle")
+                    .foregroundStyle(isAdded ? Color.coral : Color.dim).accessibilityHidden(true)
             }
             .contentShape(Rectangle())
         }
-        .disabled(isFull)
-        .accessibilityLabel("Add \(sound)")
-        .accessibilityValue(times > 0 ? "Added" : "")
+        .disabled(isFull && !isAdded)
+        .accessibilityLabel(isAdded ? "Take \(sound) out again" : "Add \(sound)")
     }
 
+    /// A second tap takes it back.
     private func choose(_ sound: String) {
-        guard !isFull else { return }
-        added.append(sound)
-        add(sound)
+        if added.contains(sound) {
+            added.removeAll { $0 == sound }
+            takeBack(sound)
+        } else if !isFull {
+            added.append(sound)
+            add(sound)
+        }
     }
 }

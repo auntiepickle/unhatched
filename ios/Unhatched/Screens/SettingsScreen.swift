@@ -14,6 +14,9 @@ struct SettingsScreen: View {
                 LinkRow(name: "Scenes", detail: ownScenes, screen: .scenes)
                 if state.has(ID.zone) { LinkRow(name: "Time zone", detail: zone, screen: .zones) }
                 LinkRow(name: "Music", detail: model.shelf?.reply?.source?.name ?? "", screen: .music)
+                if let packs = model.packs, packs.reply != nil {
+                    LinkRow(name: "Sound packs", detail: packs.packs.isEmpty ? "Add one" : "\(packs.packs.count)", screen: .packs)
+                }
                 LinkRow(name: "Buttons", screen: .buttons)
                 LinkRow(name: "This Hatch", detail: state.hasUpdate ? "Update ready" : "", screen: .hatch)
                     .accessibilityIdentifier("more-settings")           // for the UI tests

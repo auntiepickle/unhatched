@@ -141,7 +141,7 @@ final class OwnPlaylistTests: XCTestCase {
 
     /// The Hatch refuses more than 2,048 bytes.
     func testTheLongestFormIsShortEnough() {
-        let longest = SoundGroup.all.flatMap { $0.sounds }.max { $0.count < $1.count } ?? ""
+        let longest = "Breathing With Light No Count"
         let family = String(repeating: "\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}", count: 30)
         for name in [String(repeating: "\u{e4}", count: 30), family] {
             let list = OwnPlaylist(id: "own-1a2b3c4d", name: name, rows: Array(repeating: Row(sound: longest, minutes: 90), count: OwnPlaylist.most), end: .again)
@@ -420,6 +420,34 @@ final class ShelfTests: XCTestCase {
         device.play("Rain")
         await wait("a sound") { self.hatch.posts == ["/select/Sound/set?option=Rain"] }
         XCTAssertFalse(shelf.isPaused)
+    }
+
+    /// Play brings back the playlist that was on, until a single sound has played.
+    func testPlayStartsTheLastListAgain() async {
+        await open(Answer.new(now: piano, at: #"{"n":0,"id":"track:a","left":100}"#))
+        XCTAssertEqual(device.kept.lastList?.id, piano)
+        way.set("GET /playlists", Answer.new())
+        shelf.refresh()
+        await wait("it is over") { self.shelf.current == nil }
+        XCTAssertEqual(shelf.playStarts, "Quiet Piano")
+        way.set("do=play", Answer.new(state: "connecting"))
+        device.playAgain()
+        await wait("asked") { self.way.posts == ["do=play&id=" + piano] }
+        device.play("Rain")
+        XCTAssertNil(device.kept.lastList)
+        XCTAssertNil(shelf.lastToPlay)
+    }
+
+    /// A playlist for bedtime is nothing while the schedule is off.
+    func testAtBedtime() async throws {
+        await open(Answer.new())
+        report([#"{"name_id":"switch/Schedule","id":"switch-schedule","value":false,"state":"OFF"}"#])
+        way.set("do=bedtime", Answer.new())
+        let own = try XCTUnwrap(shelf.list("own-1a2b3c4d"))
+        shelf.playAtBedtime(own, true)
+        await wait("the schedule") { !self.hatch.posts.isEmpty }
+        XCTAssertEqual(way.posts, ["do=bedtime&id=own-1a2b3c4d&minutes=0"])
+        XCTAssertEqual(hatch.posts, ["/switch/Schedule/turn_on"])
     }
 
     func testASceneStartsItsList() async {

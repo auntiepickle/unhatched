@@ -7,16 +7,19 @@ struct HomeView: View {
     let device: Device
     @Environment(AppModel.self) private var model
     @Environment(\.columnEdge) private var columnEdge
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var rooms: [Place: Pose.Room] = [:]
     /// How high the panel's content is, or the line at rest.
     @State private var need: CGFloat = 0
+    /// The highest panel since the window has this size: the lamp does not grow and shrink from tool to tool.
+    @State private var highest: CGFloat = 0
     @State private var lastTouch = LastTouch()
 
     private enum Place: Hashable { case home, screen(Screen) }
 
     var body: some View {
         GeometryReader { window in
-            let pose = self.pose(in: window), moment = self.moment
+            let pose = self.pose(in: window), moment = self.moment, need = model.panel == nil ? self.need : max(self.need, highest)
             NavigationStack(path: path) {
                 HomePage(device: device) { keep($0, of: .home) }
                     .navigationDestination(for: Screen.self) { screen in
@@ -26,7 +29,10 @@ struct HomeView: View {
             .overlay {
                 LampStage(device: device, place: pose.lamp(moment, need: need), isSeen: pose.isLampSeen(moment))
             }
-            .overlay { HomeFront(device: device, pose: pose, need: $need) }
+            .overlay { HomeFront(device: device, pose: pose, room: need, need: $need) }
+            .onChange(of: self.need) { _, new in if model.panel != nil, new > highest { highest = new } }
+            .onChange(of: window.size) { highest = 0 }
+            .onChange(of: typeSize) { highest = 0 }
             .onChange(of: pose.fold != nil, initial: true) { _, isOpen in model.unfolded(isOpen) }
             .overlay { if model.screens.isEmpty { notes(in: pose.isWide ? pose.page(moment, need: need) : pose.free) } }
         }
@@ -116,6 +122,8 @@ private struct HomePage: View {
 private struct HomeFront: View {
     let device: Device
     let pose: Pose
+    /// How much of the height it has beside the lamp.
+    let room: CGFloat
     /// How high it is, for the lamp to give way.
     @Binding var need: CGFloat
     @Environment(AppModel.self) private var model
@@ -123,7 +131,7 @@ private struct HomeFront: View {
     @Namespace private var glass
 
     var body: some View {
-        let page = pose.page(model.panel == nil ? .rest : .panel, need: need)
+        let page = pose.page(model.panel == nil ? .rest : .panel, need: room)
         GeometryReader { _ in
             ZStack {
                 if model.screens.isEmpty {
@@ -156,7 +164,7 @@ private struct HomeFront: View {
                         }
                     }
                 }
-                .padding(.horizontal, 10)
+                .padding(.horizontal, 16)
                 .padding(.vertical, 4)
                 .frame(maxWidth: 520)
                 .onHeightChange { new in if abs(new - need) >= 0.5 { need = new } }
@@ -189,17 +197,20 @@ private struct RestLine: View {
     let device: Device
     let glass: Namespace.ID
     @Environment(AppModel.self) private var model
+    /// It takes longer than usual to connect. A moment is not worth a word.
+    @State private var isSlow = false
 
     var body: some View {
         VStack(spacing: 8) {
             ZoneNotice(device: device, isAlone: true)
+            if device.isDemo { DemoNotice() }
             if words.isEmpty {
                 Color.clear.frame(height: 44)
             } else {
                 Button { if Shelf.hasScreens { model.open(Screen.player) } else { model.open(Panel.sound) } } label: {
                     Text(words)
                         .font(.headline)
-                        .foregroundStyle(Color.bright)
+                        .foregroundStyle(isIdle ? Color.dim : Color.bright)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 20)
                         .padding(.vertical, 8)
@@ -212,14 +223,26 @@ private struct RestLine: View {
                 .accessibilityIdentifier("playing")
             }
         }
+        .task(id: device.isConnecting) {
+            isSlow = false
+            guard device.isConnecting else { return }
+            try? await Task.sleep(for: .seconds(1.5))
+            if !Task.isCancelled { isSlow = true }
+        }
     }
+
+    /// Nothing plays: the line says what Play would start.
+    private var isIdle: Bool { device.state.nowPlaying == nil && words.hasPrefix("Play ") }
 
     private var words: String {
         let state = device.state, left = state.minutesLeft
+        if isSlow, device.isConnecting { return "Connecting..." }
         if state.nowPlaying == nil, state.isFading { return "Fading out" }
         if let line = model.shelf?.homeLine, !line.isEmpty { return line }      // knows playlists, and "Paused"
         if let playing = state.nowPlaying { return left > 0 ? "\(playing.name), \(left) min left" : playing.name }
-        return left > 0 && state.timerTakesLight ? "Light off in \(left) min" : ""
+        if left > 0, state.timerTakesLight { return "Light off in \(left) min" }
+        guard device.isCurrent, !model.isStopping else { return "" }
+        return "Play starts \(model.shelf?.playStarts ?? device.lastSound)"
     }
 }
 

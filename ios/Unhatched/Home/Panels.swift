@@ -36,11 +36,13 @@ private struct Heading: ViewModifier {
 private struct PanelLink: View {
     let name: String
     let screen: Screen
+    let detail: String
     @Environment(AppModel.self) private var model
 
-    init(_ name: String, _ screen: Screen) {
+    init(_ name: String, _ screen: Screen, detail: String = "") {
         self.name = name
         self.screen = screen
+        self.detail = detail
     }
 
     var body: some View {
@@ -48,6 +50,7 @@ private struct PanelLink: View {
             HStack {
                 Text(name)
                 Spacer(minLength: 8)
+                if !detail.isEmpty { Text(detail).foregroundStyle(Color.dim) }
                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Color.dim).accessibilityHidden(true)
             }
             .frame(minHeight: 44)
@@ -83,20 +86,42 @@ private struct LightPanel: View {
 
 private struct SoundPanel: View {
     let device: Device
+    @Environment(AppModel.self) private var model
     /// The sounds one is likely to want. Their order stays while one is looking at them.
     @State private var offered: [String] = []
 
     var body: some View {
         let playing = device.state.nowPlaying
-        Text("Sound").modifier(Heading()).onAppear { offered = likely }
-        if Shelf.hasScreens, let playing {
-            PanelLink(playing.name, .player)
-        } else {
-            Text(playing?.name ?? "Not playing").foregroundStyle(playing == nil ? Color.dim : Color.bright).frame(minHeight: 44)
+        HStack(spacing: 16) {
+            Text("Sound").modifier(Heading()).layoutPriority(1)
+            Spacer(minLength: 0)
+            if let playing {
+                Button { model.open(Screen.player) } label: {
+                    HStack(spacing: 8) {
+                        Text(playing.name).lineLimit(1)
+                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Color.dim).accessibilityHidden(true)
+                    }
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Opens the player")
+            } else {
+                Text("Not playing").foregroundStyle(Color.dim)
+            }
         }
+        .onAppear { offered = likely }
         LevelRow.number(device, "Volume", ID.volume, by: 2)
         ChipGrid(minimum: 100) {
-            ForEach(offered, id: \.self) { sound in
+            ForEach(lists) { list in
+                let isOn = model.shelf?.current == list.id
+                Button { device.once("list") { if !isOn { model.shelf?.play(list.id) } } } label: {
+                    Label(list.name, systemImage: "music.note.list").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(ChipStyle(isOn: isOn))
+                .accessibilityAddTraits(isOn ? .isSelected : [])
+            }
+            ForEach(offered.prefix(6 - lists.count), id: \.self) { sound in
                 let isOn = playing?.kind == .sound && playing?.name == sound
                 Button { if !isOn { device.play(sound) } } label: { Text(sound).frame(maxWidth: .infinity) }
                     .buttonStyle(ChipStyle(isOn: isOn))
@@ -104,13 +129,24 @@ private struct SoundPanel: View {
             }
         }
         PanelLink("All sounds", .sounds)
+        if device.state.hasTimer {
+            let left = device.state.minutesLeft
+            PanelLink("Sleep timer", .timer, detail: left > 0 ? "Off in \(left) min" : "")
+        }
+    }
+
+    /// The playlist that was on last, and the one for bedtime. They take the place of two sounds.
+    private var lists: [ShelfList] {
+        guard let shelf = model.shelf else { return [] }
+        let known = [shelf.lastToPlay, shelf.reply.flatMap { shelf.list($0.bedtime) }].compactMap { $0 }
+        return known.count == 2 && known[0].id == known[1].id ? [known[0]] : known
     }
 
     /// The family's favorites, then what played last, then the usual ones.
     private var likely: [String] {
         let known = Set(device.state.sounds)
         var names: [String] = []
-        for name in device.kept.favourites + device.kept.recentSounds + SoundGroup.usual where known.contains(name) && !names.contains(name) {
+        for name in device.kept.favourites + device.kept.recentSounds + SoundGroup.usual(device.state.sounds) where known.contains(name) && !names.contains(name) {
             names.append(name)
         }
         return Array(names.prefix(6))

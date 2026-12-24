@@ -221,11 +221,22 @@ final class PlaylistAtBedtimeTests: XCTestCase {
     }
 
     func testTheSummary() {
-        let whole = state.scheduleSummary(with: sleepy, minutes: 0)
-        XCTAssertTrue(whole.contains("Sleepy plays until wake-up time."), whole)
-        let half = state.scheduleSummary(with: piano, minutes: 30)
-        XCTAssertTrue(half.contains("Quiet Piano plays for 30 minutes."), half)
-        XCTAssertTrue(half.contains("If the playlist can't start, your sound starts instead."), half)
+        let whole = state.schedulePoints(with: sleepy, minutes: 0)
+        XCTAssertTrue(whole[0].hasSuffix("Sleepy plays until wake-up time."), whole[0])
+        let half = state.schedulePoints(with: piano, minutes: 30)
+        XCTAssertTrue(half[0].hasSuffix("Quiet Piano plays for 30 minutes."), half[0])
+        XCTAssertEqual(half[1], "The story or song that is on may finish, then your sound takes over.")
+        XCTAssertTrue(half.contains("If it can't start, your sound starts instead."))
+        XCTAssertGreaterThan(state.schedulePoints.count, 1)
+    }
+
+    /// An own playlist says itself how long each sound plays. The others have hours.
+    func testHowLongAListPlaysAtFirst() {
+        XCTAssertEqual(BedtimeList.minutes(for: sleepy, now: 30), 0)
+        XCTAssertEqual(BedtimeList.minutes(for: piano, now: 0), 30)
+        XCTAssertEqual(BedtimeList.minutes(for: piano, now: 45), 45)
+        XCTAssertEqual(BedtimeList.minutes(for: ShelfList(id: "pack-tales", name: "Tales", detail: "", isOwn: true, isPack: true), now: nil), 30)
+        XCTAssertEqual(BedtimeList.minutes(for: nil, now: 45), 45, "No list: what is set stays")
     }
 }
 

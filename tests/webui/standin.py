@@ -150,6 +150,7 @@ class Hatch:
         self.set_zone()
         self.last_sound = "White Noise" if args.state == "playing" else "Off"
         self.start("power-on event", first=True)
+        self.packs = Packs(self)
         self.shelf = Shelf(self)
         threading.Thread(target=self.clock, daemon=True).start()
 
@@ -219,7 +220,7 @@ class Hatch:
         self.schedule_light("Bedtime Light", "15 ff4d8c")
         self.set("number", "Volume", self.values["number", "Bedtime Volume"])
         if self.shelf.kind == "new" and self.shelf.old["bedtime"]:
-            self.shelf.play(self.shelf.old["bedtime"], 0)
+            self.shelf.play(self.shelf.old["bedtime"], self.shelf.night if self.shelf.old["bedtime"].startswith("pack-") else 0)
         else:
             self.set("select", "Sound", self.values["select", "Bedtime Sound"])
 
@@ -455,6 +456,81 @@ class Hatch:
         self.later(wait, go)
 
 
+# ---- Its sound packs ----
+
+class Packs:
+    """components/hatch_rest/hatch_packs.h: what is added comes in by itself, a story a second, while it is
+    quiet. The packs are made up, and the same server offers them, without a login, as a collection (SHOP)."""
+    SHOP = "/shop/"
+    OFFERS = {"seaside-tales": ("Seaside Tales", "Read by Little Harbour", [("The Paper Boat", 184), ("The Lazy Gull", 201), ("Fog on the Pier", 233)]),
+              "garden-tales": ("Garden Tales", "Read by Little Harbour", [(f"Garden Tale {i + 1}", 120 + 7 * i) for i in range(24)])}
+    BYTES, MAX = 1_400_000, 8
+
+    def __init__(self, hatch):
+        self.hatch, self.v = hatch, []                   # {"id", "url", "on", "want", "why"}
+
+    def find(self, which):
+        return next((p for p in self.v if p["id"] == which), None)
+
+    def rows(self, which):
+        pack = self.find(which.removeprefix("pack-"))
+        return [{"name": n, "s": s, **({} if i < pack["on"] else {"on": False})} for i, (n, s) in enumerate(self.OFFERS[pack["id"]][2])]
+
+    def answer(self):
+        out = []
+        for p in self.v:
+            name, by, stories = self.OFFERS.get(p["id"], (p["id"], "", []))
+            state = "error" if p["why"] else "ready" if not p["want"] else "loading" if self.quiet() else "waiting"
+            why = p["why"] or ("sound" if state == "waiting" else "")
+            out.append({"id": p["id"], "name": name, "by": by, "n": len(stories), "on": p["on"], "bytes": len(stories) * self.BYTES, "state": state, **({"why": why} if why else {})})
+        return {"packs": out, "free": 9_400_000_000, "max": self.MAX}
+
+    def quiet(self):
+        return self.hatch.values["select", "Sound"] == "Off" and self.hatch.values["text_sensor", "Now Playing"] in ("", "idle")
+
+    def post(self, what, which, url):
+        pack = self.find(which)
+        if not re.fullmatch(r"[a-z0-9-]{1,32}", which or "") or what not in ("add", "stop", "remove") or (what == "add" and not re.match(r"https?://", url or (pack or {}).get("url", ""))):
+            return 400
+        if what == "remove":
+            self.v = [p for p in self.v if p is not pack]
+            return None
+        if what == "stop":
+            if not pack:
+                return 400
+            pack["want"] = False
+            return None
+        if not pack:
+            if len(self.v) >= self.MAX:
+                return 409
+            pack = {"id": which, "url": url, "on": 0, "want": True, "why": ""}
+            self.v.append(pack)
+        pack.update(want=True, why="" if which in self.OFFERS else "not-found")
+        self.hatch.later(1, lambda: self.load(pack))
+
+    def load(self, pack):
+        if not pack["want"] or pack["why"] or pack not in self.v:
+            return
+        if self.quiet():
+            pack["on"] += pack["on"] < len(self.OFFERS[pack["id"]][2])
+        if pack["on"] == len(self.OFFERS[pack["id"]][2]):
+            pack["want"] = False
+        else:
+            self.hatch.later(1, lambda: self.load(pack))
+
+    def shop(self, path):
+        """The collection, as a file: packs.json, or a pack's pack.txt."""
+        name = path[len(self.SHOP):]
+        if name == "packs.json":
+            return json.dumps({"unhatched_packs": 1, "name": "Little Harbour", "packs": [
+                {"id": i, "name": n, "about": "Made up for the tests", "by": by, "licence": "Public domain", "n": len(v), "seconds": sum(s for _, s in v), "bytes": len(v) * self.BYTES, "url": i + "/"}
+                for i, (n, by, v) in self.OFFERS.items()]})
+        pack = self.OFFERS.get(name.removesuffix("/pack.txt")) if name.endswith("/pack.txt") else None
+        if not pack:
+            return None
+        return f"unhatched-pack\t1\t{pack[0]}\t{pack[1]}\n" + "".join(f"{i:02d}.mp3\t{self.BYTES}\t00000000\t{s}\t{n}\n" for i, (n, s) in enumerate(pack[2]))
+
+
 # ---- Its playlists ----
 
 class Shelf:
@@ -474,6 +550,7 @@ class Shelf:
         self.run = 0                                     # which start is the last one: the timers of the others do nothing
         self.row, self.until, self.left = 0, 0, 0        # until: when the row is over, None: it goes on; left: while paused
         self.paused = self.last = False
+        self.night = 0                                   # a pack at bedtime: the story that the next night begins with
         self.asked = set()
 
     @staticmethod
@@ -481,9 +558,14 @@ class Shelf:
         return str(i + 1) * 21 + "L"
 
     def mine(self, which):
+        if which.startswith("pack-"):
+            pack = self.hatch.packs.find(which[5:])
+            return {"id": which, "end": "stop", "rows": self.hatch.packs.rows(which)} if pack and pack["on"] else None
         return next((l for l in self.own if l["id"] == which), None)
 
     def rows(self, which):
+        if which.startswith("pack-") and self.mine(which):
+            return self.hatch.packs.rows(which)
         if own := self.mine(which):
             return [{"name": sound, "min": minutes} for minutes, sound in own["rows"]]
         if which == self.known(2):
@@ -499,11 +581,14 @@ class Shelf:
             row = self.rows(out["now"])[self.row]
             left = self.left if self.paused else None if self.until is None else max(0, int(self.until - time.monotonic()))
             out["at"] = {"n": self.row, "id": row.get("id") or row["name"], **({} if left is None else {"left": left})}
+        if out["bedtime"].startswith("pack-"):
+            out["bedtimeRow"] = self.night
         # As the add-on in hatch_spotify_cspot.cc says it, but with a made-up service.
         out["source"] = {"receiver": "ready", "as": "Hatch Direct", "id": "test", "name": "Test Music",
                          "steps": ["Turn the volume down.", "On the Hatch's own Wi-Fi, open the Test Music app and play anything.", "Tap the speaker icon and pick \"{as}\"."],
                          "note": "Once is enough.", "canSignOut": True, "help": {"ready": "Start a playlist here. Or pick \"{as}\" in the Test Music app."}}
         out["ownMax"], out["own"] = self.OWN_MAX, [{"id": l["id"], "name": l["name"], "n": len(l["rows"]), "end": l["end"]} for l in self.own]
+        out["own"] += [{"id": "pack-" + p["id"], "name": p["name"], "n": p["n"], "end": "stop", "pack": True} for p in self.hatch.packs.answer()["packs"] if p["on"]]
         return out
 
     def tracks(self, which):
@@ -548,7 +633,13 @@ class Shelf:
         self.run += 1
         self.paused, self.row = False, row
         run, hatch, item, own = self.run, self.hatch, self.rows(self.old["now"])[row], self.mine(self.old["now"])
-        if own:
+        if self.old["now"].startswith("pack-"):
+            if item.get("on") is False:                  # it is not there yet: the next one
+                return hatch.later(.3, lambda: run == self.run and self.over())
+            seconds = seconds or item["s"]
+            hatch.set("select", "Sound", "Off")
+            hatch.now(f"card|/sdcard/Playtime/packs/{self.old['now'][5:]}/{row:02d}.mp3|0.0|")
+        elif own:
             sound, goes_on = item["name"], own["end"] == "last" and row == len(own["rows"]) - 1
             if sound not in hatch.facts["select", "Sound"]["options"]:
                 self.old["state"] = "missing"
@@ -591,7 +682,7 @@ class Shelf:
                 rows = self.rows(which)
                 if row >= len(rows) or (track and track != (rows[row].get("id") or rows[row]["name"])):
                     return 409
-            if which.startswith("own-") and not self.mine(which):
+            if which.startswith(("own-", "pack-")) and not self.mine(which):
                 return 400
             self.play(which, row)
         elif what in ("next", "back"):
@@ -617,10 +708,13 @@ class Shelf:
             if self.mine(which) and old["now"] == which:
                 self.silence()
                 self.chosen()
+            if which.startswith("pack-"):
+                self.hatch.packs.post("remove", which[5:], None)
             old["lists"], self.own = [l for l in old["lists"] if l["id"] != which], [l for l in self.own if l["id"] != which]
             if old["bedtime"] == which:
                 old["bedtime"] = ""
         elif what == "bedtime":
+            self.night = int(arg("n") or 0) if arg("n") or which != old["bedtime"] else self.night
             old.update(bedtime=which, minutes=int(arg("minutes") or 0))
         elif what == "forget":
             old.update(login=False, lists=[l for l in old["lists"] if not l.get("auto")])
@@ -769,10 +863,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
         path, _, self.query = self.path.partition("?")
         path = unquote_plus(path)
         get, domain = self.command == "GET", path[1:].partition("/")[0]
+        if get and path.startswith(Packs.SHOP):          # somebody's server on the internet, not the Hatch
+            text = hatch.packs.shop(path)
+            return self.send(200, "text/plain; charset=utf-8", text) if text else self.send(404, "text/plain", "Not Found")
         if path == "/spotify_info":                      # the one address without a login: a Spotify app cannot send one
             return self.spotify(post)
         control = domain in ORDER and path.startswith(f"/{domain}/") and (get or (post and domain not in READ_ONLY))
-        if not (path in ("/", "/0.js", "/0.css") or control or (get and path in ("/events", "/card-list", "/card-file", "/sound-path", "/lamp")) or path in ("/playlists", "/login")):
+        if not (path in ("/", "/0.js", "/0.css") or control or (get and path in ("/events", "/card-list", "/card-file", "/sound-path", "/lamp")) or path in ("/playlists", "/packs", "/login")):
             return self.send(404, "text/plain", "Not Found")
         if not self.logged_in():
             return
@@ -785,6 +882,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                              ("Cache-Control", "private, max-age=31536000, immutable"))
         if path == "/playlists":
             return self.playlists(post)
+        if path == "/packs":
+            return self.packs(post)
         if path == "/login":
             return self.login(post)
         if path == "/sound-path":
@@ -859,6 +958,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
                       "resolverVersion": "1", "scope": "streaming", "clientID": "", "activeUser": "", "deviceID": hashlib.sha1(name.encode()).hexdigest(),
                       "remoteName": name, "publicKey": base64.b64encode(bytes(96)).decode(), "deviceType": "deviceType"}
         self.send(200, "application/json", json.dumps(answer, separators=(",", ":")))
+
+    def packs(self, post):
+        packs = self.server.hatch.packs
+        if self.server.hatch.shelf.kind != "new":
+            return self.send(404, "text/plain", "Not Found")
+        with self.server.hatch.lock:
+            if post and not self.headers.get("X-Hatch"):
+                return self.send(403, "text/plain", "not from this page")
+            problem = post and packs.post(self.arg("do"), self.arg("id"), self.arg("url"))
+            text = json.dumps(packs.answer(), separators=(",", ":"), ensure_ascii=False)
+        self.send(problem, "text/plain", "no") if problem else self.send(200, "application/json", text)
 
     def playlists(self, post):
         shelf = self.server.hatch.shelf

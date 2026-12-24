@@ -19,6 +19,7 @@ struct LevelSlider: View {
     let now: Double
     var range: ClosedRange<Double> = 0...100
     var by: Double = 1
+    var symbols = (less: "minus", more: "plus")
     let send: @MainActor (Double) -> Void
     @State private var isHeld = false
 
@@ -26,7 +27,7 @@ struct LevelSlider: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            button("minus", "\(name) down", -by)
+            button(symbols.less, "\(name) down", -by)
             Slider(value: Binding(get: { value }, set: { moved(to: $0.rounded()) }), in: range) {
                 Text(name)
             } onEditingChanged: { held in
@@ -34,7 +35,7 @@ struct LevelSlider: View {
                 if !held { device.settle(key, send) }
             }
             .accessibilityValue("\(Int(value)) percent")
-            button("plus", "\(name) up", by)
+            button(symbols.more, "\(name) up", by)
         }
     }
 
@@ -105,7 +106,7 @@ struct HatchToggle: View {
 
     var body: some View {
         Toggle(name, isOn: Binding(get: { isOn }, set: { flip($0) }))
-            .tint(Color.coral.opacity(0.75))
+            .tint(Color.coral)
             .foregroundStyle(Color.bright)
     }
 
@@ -130,7 +131,7 @@ struct ChipStyle: ButtonStyle {
             .foregroundStyle(isOn ? Color.ground : Color.bright)
             .padding(.horizontal, 12)
             .frame(minWidth: 46, minHeight: 46)
-            .background(isOn ? Color.bright : Color.white.opacity(0.1), in: Capsule())
+            .background(isOn ? Color.coral : Color.white.opacity(0.1), in: Capsule())
             .opacity(configuration.isPressed ? 0.7 : 1)
     }
 }
@@ -305,12 +306,12 @@ private struct NoteBanner: View {
         if let text = device.note ?? device.standingNote {
             Text(text)
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Color.ground)
+                .foregroundStyle(Color.bright)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
                 .frame(maxWidth: 420, alignment: .leading)
-                .glassButton(tint: Color.bright, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .glassPanel(radius: 20)
                 .allowsHitTesting(false)
                 .transition(.opacity)
                 .accessibilityIdentifier("note")
@@ -324,6 +325,27 @@ extension View {
         overlay(alignment: .top) {
             NoteBanner(device: device).padding(8).animation(.easeOut(duration: 0.2), value: device.note)
         }
+    }
+}
+
+/// A row that does something, with its symbol: it looks like none that only says something.
+struct ActionLabel: View {
+    let name: String
+    let symbol: String
+
+    init(_ name: String, _ symbol: String) {
+        self.name = name
+        self.symbol = symbol
+    }
+
+    var body: some View {
+        Label {
+            Text(name).foregroundStyle(Color.bright)
+        } icon: {
+            Image(systemName: symbol).foregroundStyle(Color.coral)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
     }
 }
 
@@ -373,6 +395,27 @@ struct ZoneNotice: View {
             }
             .buttonStyle(.plain)
             .disabled(!device.isCurrent)
+        }
+    }
+}
+
+/// Over the lamp of the demo: what it is, and the way out of it.
+struct DemoNotice: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text("Demo without sound").font(.subheadline).foregroundStyle(Color.dim)
+            Button { if let hatch = model.current, hatch.isDemo { model.forget(hatch) } } label: {
+                Text("Find my Hatch")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.bright)
+                    .padding(.horizontal, 16)
+                    .frame(minHeight: 44)
+                    .glassButton(in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Ends the demo")
         }
     }
 }

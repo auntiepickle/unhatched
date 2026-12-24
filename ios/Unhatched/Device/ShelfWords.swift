@@ -107,6 +107,9 @@ extension Shelf {
         return ShelfState.playing.words(sound: title, minutesLeft: first)
     }
 
+    /// What the play button starts: the playlist or the sound that was on last.
+    var playStarts: String { lastToPlay?.name ?? device.lastSound }
+
     /// The song or the sound of the list that is on, as far as the Hatch has told it.
     var track: TrackReply.Track? {
         guard let id = current, let row = self.row(in: id) else { return nil }

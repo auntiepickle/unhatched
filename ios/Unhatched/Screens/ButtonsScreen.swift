@@ -157,7 +157,7 @@ enum ButtonWords {
         Line(name: "Start Bedtime", does: "Start bedtime does what the schedule does at bedtime, right away."),
         Line(name: "Wake Up", does: "Start wake-up does what the schedule does at wake-up time, right away: the sound stops and the clock comes back. It works while the clock is off, too."),
         Line(name: "Everything Off", does: "All off stops the sound and turns the light off."),
-        Line(name: "Toot", does: "The silly noise needs Home Assistant, and plays only while the clock is on."),
+        Line(name: "Toot", does: "The silly noise needs a home server, and plays only while the clock is on."),
     ]
 
     /// For the ones in use, each once.
@@ -194,6 +194,6 @@ enum ButtonWords {
         Line(name: "Volume + and \u{2212}", does: "One step louder or quieter for each press."),
         Line(name: "Brightness + and \u{2212}", does: "One step brighter or dimmer for each press. + also turns the light on, \u{2212} turns it off at the end."),
         Line(name: "Night light", does: "Turns the light off if it is on. If it is off: warm white, fairly dim."),
-        Line(name: "Two arrows", does: "By day, a silly noise. It needs Home Assistant."),
+        Line(name: "Two arrows", does: "By day, a silly noise. It needs a home server."),
     ]
 }

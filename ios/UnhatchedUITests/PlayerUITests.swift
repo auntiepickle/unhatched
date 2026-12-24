@@ -40,7 +40,11 @@ final class PlayerUITests: XCTestCase {
         tap(app.buttons["Next"].firstMatch)
         expectText("player-title", "Quiet Piece No. 4")
 
-        tap(app.buttons["Sounds"].firstMatch)
+        tap(app.buttons["Stop after this one"].firstMatch)        // always in sight
+        expectText("player-line", "Stops after this one")
+        tap(app.buttons["Stop after this one"].firstMatch)
+        expectText("player-line", "From Quiet Piano")
+        tap(app.buttons["All sounds"].firstMatch)
         waitFor(app.navigationBars["Sounds"])
         find("Rain")
         waitFor(app.buttons["Rain"].firstMatch)
@@ -104,6 +108,46 @@ final class PlayerUITests: XCTestCase {
         XCTAssertTrue(row(name).waitForNonExistence(timeout: patience))
     }
 
+    /// A link, a pack, its stories, and away with it.
+    @MainActor
+    func testASoundPack() {
+        open("packs")
+        waitFor(app.navigationBars["Sound packs"])
+        let link = app.textFields["pack-link"].firstMatch
+        reach(link)
+        link.tap()
+        link.typeText("http://localhost:8080/shop\n")
+        reach(app.buttons["Add Seaside Tales"].firstMatch)
+        picture("packs-offered")
+        app.buttons["Add Seaside Tales"].firstMatch.tap()
+
+        let pack = row("Seaside Tales, 3 stories")
+        waitFor(pack)                               // it comes in by itself
+        picture("packs-on-the-hatch")
+        reach(pack)
+        pack.tap()
+        waitFor(app.navigationBars["Sound pack"])
+        waitFor(row("3, Fog on the Pier"))
+        let night = app.switches["Play it at bedtime"].firstMatch
+        waitFor(night)
+        night.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        waitFor(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'The next night starts with 1. The Paper Boat.'")).firstMatch)
+        picture("pack-at-bedtime")
+        night.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        waitFor(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Starts every day at'")).firstMatch)
+        tap(app.buttons["Play stories"].firstMatch)
+        waitFor(app.buttons["1, The Paper Boat, playing"].firstMatch)
+        picture("pack-plays")
+        tap(app.buttons["Stop"].firstMatch)
+        goBack(from: "Sound pack")
+
+        tap(app.buttons["Options for Seaside Tales"].firstMatch)
+        tap(app.buttons["Remove"].firstMatch)
+        waitFor(app.staticTexts["Its stories are deleted from the Hatch's memory card. You can add the pack again."].firstMatch)
+        tap(app.buttons["Remove"].firstMatch)
+        waitFor(app.buttons["Add Seaside Tales"].firstMatch)
+    }
+
     @MainActor
     func testLargestText() {
         openSounds("-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL")
@@ -125,10 +169,15 @@ final class PlayerUITests: XCTestCase {
     // MARK: - Steps
 
     @MainActor
-    private func openSounds(_ more: String...) {
+    private func open(_ name: String, _ more: [String] = []) {
         XCUIDevice.shared.orientation = .portrait
-        app.launchArguments = ["-testHost", "localhost:8080", "-testLogin", "hatch:test", "-testOpen", "sound", "-testReset", "-testRest", "600"] + more
+        app.launchArguments = ["-testHost", "localhost:8080", "-testLogin", "hatch:test", "-testOpen", name, "-testReset", "-testRest", "600"] + more
         app.launch()
+    }
+
+    @MainActor
+    private func openSounds(_ more: String...) {
+        open("sound", more)
         let all = app.buttons["All sounds"].firstMatch
         waitFor(all)
         reach(all)
