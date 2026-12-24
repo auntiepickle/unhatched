@@ -14,9 +14,9 @@ struct HatchScreen: View {
     var body: some View {
         List {
             facts
-            software
+            if !device.isDemo { software }
             if state.has(ID.restart), !isInstalling { restarting }
-            page
+            if !device.isDemo { page }
         }
         .task(id: run?.since) { await follow() }
     }
@@ -26,7 +26,7 @@ struct HatchScreen: View {
             if !device.name.isEmpty { FactRow(name: "Name", value: device.name) }
             if !state.version.isEmpty { FactRow(name: "Version", value: state.version) }
             if state.has(ID.signal) { FactRow(name: "Wi-Fi", value: state.signalWord) }
-            FactRow(name: "Address", value: device.client.address.text)
+            FactRow(name: "Address", value: device.isDemo ? "Only in this iPhone" : device.client.address.text)
         }
         .asRows()
     }
@@ -106,7 +106,7 @@ struct HatchScreen: View {
     private var restarting: some View {
         Section {
             TwiceButton { restart() } label: { isAsking in
-                Text(isAsking ? "Tap again to restart" : "Restart the Hatch")
+                ActionLabel(isAsking ? "Tap again to restart" : "Restart the Hatch", "arrow.clockwise")
             }
         } footer: {
             Text("The sound stops, and the Hatch is away for half a minute. A story or an online playlist doesn't come back by itself.")
@@ -134,7 +134,8 @@ struct HatchScreen: View {
             .accessibilityHint("Opens the Hatch's own page in Safari")
             .accessibilityIdentifier("hatch-page")
         } footer: {
-            Text("With these the Hatch lets you in. You set, change or remove them on its own page, which opens in Safari: Settings, then Password. After that this app asks for the new ones.")
+            Points(verbatim: ["You set, change or remove them on the Hatch's own page, which opens in Safari: Settings, then Password.",
+                              "After that this app asks for the new ones."], isSmall: true)
         }
         .asRows()
     }

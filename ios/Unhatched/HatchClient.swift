@@ -46,10 +46,8 @@ struct HatchClient: Equatable, Sendable {
         var request = URLRequest(url: address.url(path))
         request.httpMethod = method
         if method == "POST" { request.httpBody = Data(Self.text(of: form).utf8) }   // with a Content-Length: the Hatch insists on one
-        if !form.isEmpty {
-            request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
-            request.setValue("1", forHTTPHeaderField: "X-Hatch")        // a page from somewhere else cannot send this one
-        }
+        request.setValue("1", forHTTPHeaderField: "X-Hatch")            // a page from somewhere else cannot send this one
+        if !form.isEmpty { request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type") }
 
         // A session for each request, closed right after it: the Hatch has room for only a few connections.
         let session = URLSession(configuration: Self.configuration, delegate: LoginAnswer(address: address, login: login), delegateQueue: nil)

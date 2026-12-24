@@ -3,7 +3,7 @@ import SwiftUI
 /// The screens that open from the home.
 enum Screen: Hashable {
     case light, clock
-    case sounds, soundGroup(String), timer
+    case sounds, soundGroup(String), timer, packs
     case player, playlist(String), newPlaylist, editPlaylist(String)
     case schedule, bedtimeLight, wakeLight, zones
     case scenes, newScene, editScene(String)
@@ -40,8 +40,9 @@ enum Screen: Hashable {
         case .sounds: "Sounds"
         case .soundGroup(let name): name
         case .timer: "Sleep timer"
+        case .packs: "Sound packs"
         case .player: "Player"
-        case .playlist: "Playlist"
+        case .playlist(let id): id.hasPrefix("pack-") ? "Sound pack" : "Playlist"
         case .newPlaylist: "New playlist"
         case .editPlaylist: "Edit playlist"
         case .schedule: "Schedule"
@@ -67,6 +68,11 @@ struct ScreenView: View {
     var body: some View {
         page
             .scrollContentBackground(.hidden)
+            // 16 points at each side, as the panels of the home and the player's head. One of them lies outside the list: a list
+            // that touches the edge of the safe area reaches below it, and its cards then end under the iPhone Duo's column.
+            .contentMargins(.horizontal, 15, for: .scrollContent)
+            .padding(.horizontal, 1)
+            .clearLowerEdge()
             .background(Color.ground.ignoresSafeArea())
             .navigationTitle(screen.title)
             .navigationBarTitleDisplayMode(.inline)
@@ -99,6 +105,7 @@ struct ScreenView: View {
         case .sounds: SoundsScreen(device: device)
         case .soundGroup(let name): SoundGroupScreen(device: device, name: name)
         case .timer: TimerScreen(device: device)
+        case .packs: if let packs = model.packs { PacksScreen(device: device, packs: packs) }
         case .schedule: ScheduleScreen(device: device)
         case .bedtimeLight: ScheduleLightScreen(device: device, isMorning: false)
         case .wakeLight: ScheduleLightScreen(device: device, isMorning: true)
@@ -145,6 +152,8 @@ struct ScreenView: View {
 struct LinkRow: View {
     let name: String
     var detail = ""
+    /// The picture of a sound that is behind it.
+    var picture: SoundKind?
     let screen: Screen
 
     var body: some View {
@@ -152,7 +161,10 @@ struct LinkRow: View {
             LabeledContent {
                 Text(detail).foregroundStyle(Color.dim)
             } label: {
-                Text(name).foregroundStyle(Color.bright)
+                HStack(spacing: 12) {
+                    if let picture { SoundPicture(kind: picture, size: 40) }
+                    Text(name).foregroundStyle(Color.bright)
+                }
             }
         }
     }
@@ -223,7 +235,7 @@ struct LightScreen: View {
 
     private var effectNote: String {
         switch device.state.light.effect {
-        case LightEffect.sound: "Works while the clock is on. For the sounds in Basics it also picks the color."
+        case LightEffect.sound: "Works while the clock is on. For some sounds it also picks the color."
         case LightEffect.beat: "Works while the clock is on."
         default: ""
         }

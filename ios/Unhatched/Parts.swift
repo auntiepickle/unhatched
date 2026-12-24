@@ -19,6 +19,7 @@ struct LevelSlider: View {
     let now: Double
     var range: ClosedRange<Double> = 0...100
     var by: Double = 1
+    var symbols = (less: "minus", more: "plus")
     let send: @MainActor (Double) -> Void
     @State private var isHeld = false
 
@@ -26,7 +27,7 @@ struct LevelSlider: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            button("minus", "\(name) down", -by)
+            button(symbols.less, "\(name) down", -by)
             Slider(value: Binding(get: { value }, set: { moved(to: $0.rounded()) }), in: range) {
                 Text(name)
             } onEditingChanged: { held in
@@ -34,7 +35,7 @@ struct LevelSlider: View {
                 if !held { device.settle(key, send) }
             }
             .accessibilityValue("\(Int(value)) percent")
-            button("plus", "\(name) up", by)
+            button(symbols.more, "\(name) up", by)
         }
     }
 
@@ -105,7 +106,7 @@ struct HatchToggle: View {
 
     var body: some View {
         Toggle(name, isOn: Binding(get: { isOn }, set: { flip($0) }))
-            .tint(Color.coral.opacity(0.75))
+            .tint(Color.coral)
             .foregroundStyle(Color.bright)
     }
 
@@ -118,7 +119,7 @@ struct HatchToggle: View {
     }
 }
 
-/// One of several short choices.
+/// One of several short choices. It lies on a panel of glass or in a list, so it is not glass itself.
 struct ChipStyle: ButtonStyle {
     var isOn = false
 
@@ -130,7 +131,7 @@ struct ChipStyle: ButtonStyle {
             .foregroundStyle(isOn ? Color.ground : Color.bright)
             .padding(.horizontal, 12)
             .frame(minWidth: 46, minHeight: 46)
-            .background(isOn ? Color.bright : Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .background(isOn ? Color.coral : Color.white.opacity(0.1), in: Capsule())
             .opacity(configuration.isPressed ? 0.7 : 1)
     }
 }
@@ -192,9 +193,11 @@ struct Swatches: View {
     let pick: @MainActor (LightPreset) -> Void
     /// nil: no colour of one's own here.
     let pickOwn: (@MainActor (RGB) -> Void)?
+    @ScaledMetric(relativeTo: .caption) private var scale: CGFloat = 1
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 72), spacing: 4, alignment: .top)], spacing: 8) {
+        // Fewer in a line with larger text, or a name would break in the middle of a word.
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: min(125, 72 * max(1, scale))), spacing: 4, alignment: .top)], spacing: 8) {
             ForEach(presets) { preset in
                 let isOn = isChosen(preset)
                 Button { pick(preset) } label: { Swatch(name: preset.name, colour: Color(preset.colour), isOn: isOn) }
@@ -250,6 +253,7 @@ private struct Swatch: View {
             Circle().fill(colour).frame(width: 36, height: 36).padding(5)
                 .overlay { if isOn { Circle().strokeBorder(Color.bright, lineWidth: 2) } }
             Text(name).font(.caption).multilineTextAlignment(.center).foregroundStyle(isOn ? Color.bright : Color.dim)
+                .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         }
         .frame(maxWidth: .infinity, minHeight: 72, alignment: .top)
         .contentShape(Rectangle())
@@ -269,6 +273,7 @@ private struct OwnColour: View {
                 .labelsHidden()
                 .frame(width: 46, height: 46)
             Text("Your own").font(.caption).foregroundStyle(isOn ? Color.bright : Color.dim).accessibilityHidden(true)
+                .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         }
         .frame(maxWidth: .infinity, minHeight: 72, alignment: .top)
         .task(id: chosen) {
@@ -301,12 +306,12 @@ private struct NoteBanner: View {
         if let text = device.note ?? device.standingNote {
             Text(text)
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Color.ground)
+                .foregroundStyle(Color.bright)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
                 .frame(maxWidth: 420, alignment: .leading)
-                .background(Color.bright, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .glassPanel(radius: 20)
                 .allowsHitTesting(false)
                 .transition(.opacity)
                 .accessibilityIdentifier("note")
@@ -320,6 +325,27 @@ extension View {
         overlay(alignment: .top) {
             NoteBanner(device: device).padding(8).animation(.easeOut(duration: 0.2), value: device.note)
         }
+    }
+}
+
+/// A row that does something, with its symbol: it looks like none that only says something.
+struct ActionLabel: View {
+    let name: String
+    let symbol: String
+
+    init(_ name: String, _ symbol: String) {
+        self.name = name
+        self.symbol = symbol
+    }
+
+    var body: some View {
+        Label {
+            Text(name).foregroundStyle(Color.bright)
+        } icon: {
+            Image(systemName: symbol).foregroundStyle(Color.coral)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
     }
 }
 
@@ -337,12 +363,24 @@ struct SceneDot: View {
     }
 }
 
+private struct NoticeGround: ViewModifier {
+    let isGlass: Bool
+    let shape: RoundedRectangle
+
+    func body(content: Content) -> some View {
+        if isGlass { content.glassButton(in: shape) } else { content.background(Color.white.opacity(0.1), in: shape) }
+    }
+}
+
 /// Nobody has told the Hatch which time it is here.
 struct ZoneNotice: View {
     let device: Device
+    /// Beside the lamp, not on a panel or in a list.
+    var isAlone = false
 
     var body: some View {
         if device.zoneQuestion == .never {
+            let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
             Button { device.useZone() } label: {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Set the Hatch's clock to \(DayTime.text(DayTime.minutes(of: device.minute)))").font(.subheadline.weight(.semibold))
@@ -353,10 +391,31 @@ struct ZoneNotice: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
                 .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
-                .background(Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .modifier(NoticeGround(isGlass: isAlone, shape: shape))
             }
             .buttonStyle(.plain)
             .disabled(!device.isCurrent)
+        }
+    }
+}
+
+/// Over the lamp of the demo: what it is, and the way out of it.
+struct DemoNotice: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text("Demo without sound").font(.subheadline).foregroundStyle(Color.dim)
+            Button { if let hatch = model.current, hatch.isDemo { model.forget(hatch) } } label: {
+                Text("Find my Hatch")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.bright)
+                    .padding(.horizontal, 16)
+                    .frame(minHeight: 44)
+                    .glassButton(in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Ends the demo")
         }
     }
 }

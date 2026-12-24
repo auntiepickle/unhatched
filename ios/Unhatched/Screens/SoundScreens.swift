@@ -13,7 +13,7 @@ struct SoundsScreen: View {
     var body: some View {
         List {
             // In the page, not `searchable`: that would go into the bars, where the buttons need the room.
-            Section { SearchField(text: $search, prompt: "Search sounds") }.asRows()
+            Section { SearchField(text: $search, prompt: "Search sounds") }
             if wanted.isEmpty {
                 if let shelf = model.shelf { PlaylistRows(device: device, shelf: shelf, isAddingOnline: $isAddingOnline) }
                 everything
@@ -41,15 +41,18 @@ struct SoundsScreen: View {
         .asRows()
         sounds("Favorites", device.kept.favourites.filter { known.contains($0) })
         if recent.count > 1 { sounds("Recently played", recent.filter { known.contains($0) }) }
-        sounds(groups.first?.name ?? "", groups.first?.sounds ?? [])
-        Section {
-            ForEach(groups.dropFirst()) { group in
-                LinkRow(name: group.name, detail: "\(group.sounds.count)", screen: .soundGroup(group.name))
+        sounds(groups.count == 1 ? "All sounds" : SoundGroup.first, groups.first?.sounds ?? [])
+        if groups.count > 1 {
+            Section {
+                ForEach(groups.dropFirst()) { group in
+                    LinkRow(name: group.name, detail: "\(group.sounds.count)", picture: group.sounds.first.map { SoundKind(of: $0) },
+                            screen: .soundGroup(group.name))
+                }
+            } header: {
+                Text("All sounds").textCase(nil)
             }
-        } header: {
-            Text("All sounds").textCase(nil)
+            .asRows()
         }
-        .asRows()
     }
 
     @ViewBuilder
@@ -84,7 +87,7 @@ struct SoundsScreen: View {
     }
 }
 
-/// A search field that stands in a list.
+/// A search field that stands in a list, as a piece of glass of its own.
 struct SearchField: View {
     @Binding var text: String
     let prompt: String
@@ -105,6 +108,11 @@ struct SearchField: View {
                 .accessibilityLabel("Clear the search")
             }
         }
+        .padding(.horizontal, 16)
+        .frame(minHeight: 48)
+        .glassButton()
+        .listRowInsets(EdgeInsets())
+        .listRowBackground(Color.clear)
     }
 }
 
@@ -120,27 +128,34 @@ private struct PlaylistRows: View {
 
     private static let few = 5
 
+    /// Online music is turned on on the Hatch's own page. Until then there is nothing online to add.
+    private var hasOnline: Bool { shelf.reply?.source != nil || shelf.reply?.login == true }
+
     var body: some View {
         if shelf.reply != nil {
             let lists = shelf.lists
             Section {
                 ForEach(isShowingAll ? lists : Array(lists.prefix(Self.few))) { PlaylistLine(shelf: shelf, list: $0) }
                 if !isShowingAll, lists.count > Self.few {
-                    row("Show all \(lists.count)") { isShowingAll = true }
+                    row("Show all \(lists.count)", "chevron.down") { isShowingAll = true }
                 }
-                if shelf.canKeepOwn { row("New playlist") { model.open(.newPlaylist) } }
-                row("Add an online playlist") { isAddingOnline = true }
+                if shelf.canKeepOwn { row("New playlist", "plus") { model.open(.newPlaylist) } }
+                if hasOnline { row("Add an online playlist", "globe") { isAddingOnline = true } }
             } header: {
                 Text("Playlists").textCase(nil)
             }
             .asRows()
         }
+        if let packs = model.packs, packs.reply != nil {
+            Section {
+                LinkRow(name: "Sound packs", detail: packs.packs.isEmpty ? "Add stories" : "\(packs.packs.count)", picture: .story, screen: .packs)
+            }
+            .asRows()
+        }
     }
 
-    private func row(_ name: String, _ act: @escaping @MainActor () -> Void) -> some View {
-        Button { act() } label: {
-            Text(name).foregroundStyle(Color.bright).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-        }
+    private func row(_ name: String, _ symbol: String, _ act: @escaping @MainActor () -> Void) -> some View {
+        Button { act() } label: { ActionLabel(name, symbol) }
     }
 }
 
@@ -172,6 +187,7 @@ private struct PlaylistLine: View {
     private var name: some View {
         HStack(spacing: 12) {
             if !list.isOwn { Cover(address: list.cover, others: shelf.pictures(of: list.id), size: 40) }
+            if list.isPack { SoundPicture(kind: .story, size: 40) }
             VStack(alignment: .leading, spacing: 2) {
                 Text(list.name).fontWeight(isOn ? .semibold : .regular).foregroundStyle(Color.bright)
                 Text(isOn && shelf.isStarting ? "Starting..." : list.detail).font(.subheadline).foregroundStyle(Color.dim)
@@ -207,7 +223,7 @@ private struct OnlinePicker: View {
         NavigationStack {
             List {
                 if shelf.account?.known == true {
-                    Section { SearchField(text: $search, prompt: "Search your playlists") }.asRows()
+                    Section { SearchField(text: $search, prompt: "Search your playlists") }
                     Section { lists }.asRows()
                 } else {
                     Section { Text(words).foregroundStyle(Color.dim) }.asRows()
@@ -260,9 +276,14 @@ struct SoundGroupScreen: View {
     let name: String
 
     var body: some View {
+        let sounds = SoundGroup.offered(device.state.sounds).first { $0.name == name }?.sounds ?? []
+        let kind = SoundKind.shared(by: sounds)
         List {
-            ForEach(SoundGroup.offered(device.state.sounds).first { $0.name == name }?.sounds ?? [], id: \.self) { sound in
-                SoundLine(device: device, sound: sound)
+            Section {
+                ForEach(sounds, id: \.self) { SoundLine(device: device, sound: $0, hasPicture: kind == nil) }
+            } header: {
+                // The same picture on every row says nothing: here it is once, and large.
+                if let kind { SoundPicture(kind: kind, size: 96).frame(maxWidth: .infinity).padding(.bottom, 8) }
             }
             .asRows()
         }
@@ -273,13 +294,15 @@ struct SoundGroupScreen: View {
 private struct SoundLine: View {
     let device: Device
     let sound: String
+    var hasPicture = true
 
     var body: some View {
         let playing = device.state.nowPlaying
         let isOn = playing?.kind == .sound && playing?.name == sound, isFavourite = device.kept.favourites.contains(sound)
         HStack {
             Button { device.play(sound) } label: {
-                HStack {
+                HStack(spacing: 12) {
+                    if hasPicture { SoundPicture(sound: sound, size: 40) }
                     Text(sound).fontWeight(isOn ? .semibold : .regular).foregroundStyle(Color.bright)
                     if isOn { Image(systemName: "speaker.wave.2.fill").foregroundStyle(Color.coral).accessibilityHidden(true) }
                 }

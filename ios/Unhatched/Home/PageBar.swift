@@ -12,6 +12,10 @@ struct BarItem: Identifiable {
     var isImportant = false
     /// The open one: its symbol has the color of the app, the others are white.
     var isOn = false
+    /// Another one is open: this one steps back.
+    var isQuiet = false
+    /// It shares a piece of glass with the one before it.
+    var isJoined = false
     var isEnabled = true
     /// Beside the title in "More".
     var detail = ""
@@ -34,17 +38,18 @@ extension BarItem {
         BarItem(title: "Full screen", symbol: "arrow.up.left.and.arrow.down.right", place: place, isImportant: true) { model.toLamp() }
     }
 
-    /// The last one of every bar. It becomes Play when nothing plays, the sound has faded out, and the last tap on Stop is over.
+    /// The last one of every bar. It becomes Play when nothing plays or is about to, the sound has faded out, and the last tap on
+    /// Stop is over. A playlist can take half a minute to begin: Stop is there from the first moment, and between two songs.
     @MainActor
     static func stop(_ device: Device, _ model: AppModel) -> BarItem {
         let playing = device.state.nowPlaying
-        if playing == nil, !device.state.isFading, !model.isStopping {
+        if playing == nil, !device.state.isFading, !model.isStopping, model.shelf?.isBusy != true {
             return BarItem(title: "Play", symbol: "play.fill", isImportant: true) {
                 device.once("play") { device.playAgain() }
             }.needing(device)
         }
         let canStop = playing.map { device.state.canStop($0) } ?? true
-        return BarItem(title: "Stop", symbol: "stop.fill", isImportant: true, isEnabled: canStop) { model.stopSound() }.needing(device)
+        return BarItem(title: "Stop", symbol: "stop.fill", isImportant: true, isEnabled: canStop && device.takesStop) { model.stopSound() }
     }
 }
 
@@ -75,7 +80,9 @@ private struct PageBar: ViewModifier {
     func body(content: Content) -> some View {
         var items: [BarItem] = [BarItem.fullScreen(model, .pinned)]
         items.append(contentsOf: actions)
-        items.append(BarItem.stop(device, model))
+        // A page that has something to play itself has the only Play: a second one beside it would start another sound.
+        let last = BarItem.stop(device, model)
+        if last.symbol != "play.fill" || !actions.contains(where: { $0.symbol == last.symbol }) { items.append(last) }
         return content.bars(items)
     }
 }

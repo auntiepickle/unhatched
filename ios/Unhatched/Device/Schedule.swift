@@ -49,22 +49,26 @@ extension HatchState {
         return "\(light) \(sound) until \(DayTime.text(up)), unless you change something."
     }
 
-    var scheduleSummary: String {
-        let evening = "At bedtime \(bedtimeLight.atBedtime), the clock goes dark and your sound starts. "
+    /// What happens in the evening and in the morning, point by point.
+    var schedulePoints: [String] { ["At bedtime \(bedtimeLight.atBedtime), the clock goes dark and your sound starts."] + morningPoints }
+
+    /// Also when a playlist takes the place of the bedtime sound.
+    var morningPoints: [String] {
         let morning = wakeLight.isOn
-            ? "At wake-up time your sound goes off, \(wakeLight.atWakeTime) over a minute and the clock comes back. The light stays on until you turn it off."
-            : "At wake-up time the light and your sound go off and the clock comes back."
-        return evening + morning + (has(ID.bedtimeVolume) ? "" : " It plays at the volume the Hatch is set to then.")
+            ? "At wake-up time the sound goes off, \(wakeLight.atWakeTime) over a minute and the clock comes back. The light stays on until you turn it off."
+            : "At wake-up time the light and the sound go off and the clock comes back."
+        return [morning] + (has(ID.bedtimeVolume) ? [] : ["It plays at the volume the Hatch is set to then."])
     }
 
     /// It runs only at its exact minute, so a bedtime that has passed starts tomorrow. nil: there is nothing to say.
     func scheduleNote(at minute: Int, turnedOn: Bool) -> String? {
         guard let bed = minutes(ID.bedtime), let up = minutes(ID.wakeTime) else { return nil }
+        let isOn = turnedOn ? "The schedule is on now, also for wake-up at \(DayTime.text(up)). " : ""
         if bed > up, minute < up {
-            return "The next bedtime is at \(DayTime.text(bed)). For the rest of this night, go back to the lamp and tap Bedtime under Scenes."
+            return isOn + "The next bedtime is at \(DayTime.text(bed)). For the rest of this night, tap Bedtime under Scenes."
         }
         if minute >= bed, bed > up || minute < up {
-            return "It's past \(DayTime.text(bed)), so this starts tomorrow. For tonight, go back to the lamp and tap Bedtime under Scenes."
+            return isOn + "It's past \(DayTime.text(bed)), so this starts tomorrow. For tonight, tap Bedtime under Scenes."
         }
         return turnedOn ? "The schedule is on now: \(DayTime.text(bed)) to \(DayTime.text(up)), every day." : nil
     }

@@ -30,9 +30,11 @@ struct LoginView: View {
                         .focused($focus, equals: .password)
                         .onSubmit(logIn)
                 } header: {
-                    Text("\(model.current?.name ?? "Your Hatch") asks who you are.").textCase(nil)
+                    Text("\(model.current?.name ?? "Your Hatch") has a password").textCase(nil)
                 } footer: {
-                    Text("The name and password that were set for this Hatch. They stay on this iPhone. If you forget a password that was set on the Hatch's page: hold Volume + and Brightness + on the Hatch together for ten seconds. That removes it.")
+                    Points(verbatim: ["Use the name and password that were set on the Hatch's page.", "They stay on this iPhone.",
+                                      "Forgot them? Hold Volume + and Brightness + on the Hatch together for ten seconds. That removes the password."],
+                           isSmall: true)
                 }
                 .listRowBackground(Color.surface)
 
@@ -40,7 +42,7 @@ struct LoginView: View {
                     Button(isAsking ? "Asking the Hatch" : "Log in", action: logIn)
                         .disabled(isAsking || user.isEmpty)
                 } footer: {
-                    if let problem { Text(problem).font(.callout).foregroundStyle(Color.coral) }
+                    if let problem { Text(problem).font(.callout).foregroundStyle(Color.bright) }
                 }
                 .listRowBackground(Color.surface)
             }

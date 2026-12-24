@@ -39,7 +39,7 @@ struct ScheduleScreen: View {
                 bedtimeSound
                 LevelRow.number(device, "Bedtime volume", ID.bedtimeVolume, by: 2, within: 1...100)
             } footer: {
-                Text(summary)
+                Points(verbatim: points, isSmall: true)
             }
             .asRows()
             if state.has(ID.storyLight) {
@@ -55,9 +55,9 @@ struct ScheduleScreen: View {
         .onAppear { model.shelf?.refresh() }
     }
 
-    private var summary: String {
-        guard let night, let list = nightList else { return device.state.scheduleSummary }
-        return device.state.scheduleSummary(with: list, minutes: night.minutes)
+    private var points: [String] {
+        guard let night, let list = nightList else { return device.state.schedulePoints }
+        return device.state.schedulePoints(with: list, minutes: night.minutes)
     }
 
     /// Slide through the day and see what the Hatch will do. Only a picture: it changes nothing.
@@ -115,7 +115,7 @@ struct ScheduleScreen: View {
     private func chose(_ tag: String) {
         let minutes = night?.minutes ?? model.shelf?.reply?.minutes ?? BedtimeList.usual
         if let id = SoundTag.list(in: tag) {
-            setNight(BedtimeList(id: id, minutes: minutes))
+            setNight(BedtimeList(id: id, minutes: BedtimeList.minutes(for: model.shelf?.list(id), now: minutes)))
         } else {
             if night != nil { setNight(BedtimeList(id: "", minutes: minutes)) }
             setSound(tag)
@@ -165,7 +165,7 @@ private struct BedtimeSoundRow: View {
     var body: some View {
         Picker("Bedtime sound", selection: Binding<String>(get: { tag }, set: { choose($0) })) {
             if isGone { Text("A playlist that is gone").tag(tag) }
-            ForEach(lists) { list in Text(SoundTag.name(list.name)).tag(SoundTag.of(list.id)) }
+            ForEach(lists) { list in Text(SoundTag.name(list.name, isPack: list.isPack)).tag(SoundTag.of(list.id)) }
             ForEach(sound.options, id: \.self) { Text($0).tag($0) }
         }
         .pickerStyle(.navigationLink)
@@ -196,6 +196,15 @@ struct BedtimeList: Equatable, Sendable {
     var minutes: Int
 
     static let usual = 30
+
+    /// How long this list plays at first. One of the Hatch's own says itself how long each sound plays, so it plays whole. A
+    /// pack or an online one has hours of stories.
+    static func minutes(for list: ShelfList?, now: Int?) -> Int {
+        guard let list else { return now ?? usual }
+        if list.isOwn, !list.isPack { return 0 }
+        guard let now, now > 0 else { return usual }
+        return now
+    }
 
     /// For POST /playlists. The Hatch takes missing minutes for 0, the whole playlist, so they always go along.
     var form: [(String, String)] { [("do", "bedtime"), ("id", id), ("minutes", String(minutes))] }
@@ -231,22 +240,22 @@ extension HatchState {
         return new
     }
 
-    /// As `scheduleSummary`, with a playlist in place of the bedtime sound.
-    func scheduleSummary(with list: ShelfList, minutes length: Int) -> String {
-        var text = "At bedtime \(bedtimeLight.atBedtime), the clock goes dark and \(list.name) plays"
+    /// As `schedulePoints`, with a playlist in place of the bedtime sound.
+    func schedulePoints(with list: ShelfList, minutes length: Int) -> [String] {
+        let evening = "At bedtime \(bedtimeLight.atBedtime), the clock goes dark and \(list.name) plays"
+        var points: [String] = []
         if length > 0 {
-            text += " for \(length) minutes. "
-            text += list.isOwn ? "Then your sound takes over. " : "The story or song that is on may finish, then your sound takes over. "
+            points.append(evening + " for \(length) minutes.")
+            points.append(list.isOwn && !list.isPack ? "Then your sound takes over." : "The story or song that is on may finish, then your sound takes over.")
+        } else if list.goesOnAllNight {
+            points.append(evening + " until wake-up time.")
         } else {
-            text += list.goesOnAllNight ? " until wake-up time. " : ". When it is over, your sound takes over. "
+            points.append(evening + ".")
+            points.append("When it is over, your sound takes over.")
         }
-        text += "If the playlist can't start, your sound starts instead. "
-        if wakeLight.isOn {
-            text += "At wake-up time the sound goes off, \(wakeLight.atWakeTime) over a minute and the clock comes back. The light stays on until you turn it off."
-        } else {
-            text += "At wake-up time the light and the sound go off and the clock comes back."
-        }
-        return text + (has(ID.bedtimeVolume) ? "" : " It plays at the volume the Hatch is set to then.")
+        if list.isPack { points.append("Each night goes on after the last story.") }
+        points.append("If it can't start, your sound starts instead.")
+        return points + morningPoints
     }
 }
 

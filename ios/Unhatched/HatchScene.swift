@@ -220,6 +220,18 @@ struct KeptOnPhone: Codable, Equatable, Sendable {
 
     var lastSound: String? { recentSounds.first }
 
+    /// The playlist that was on last, unless a single sound has played since.
+    var lastList: HatchScene.List? {
+        get { read(HatchScene.List.self, "unhatched_last_list") }
+        set { if let newValue { write(newValue, "unhatched_last_list") } else { items["unhatched_last_list"] = nil } }
+    }
+
+    /// Where this phone looks for sound packs, besides our own collection.
+    var packLinks: [String] {
+        get { read([String].self, "unhatched_pack_links") ?? [] }
+        set { write(newValue, "unhatched_pack_links") }
+    }
+
     mutating func remember(_ sound: String) {
         recentSounds = Array(([sound] + recentSounds.filter { $0 != sound }).prefix(8))
     }

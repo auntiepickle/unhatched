@@ -141,7 +141,7 @@ final class OwnPlaylistTests: XCTestCase {
 
     /// The Hatch refuses more than 2,048 bytes.
     func testTheLongestFormIsShortEnough() {
-        let longest = SoundGroup.all.flatMap { $0.sounds }.max { $0.count < $1.count } ?? ""
+        let longest = "Breathing With Light No Count"
         let family = String(repeating: "\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}", count: 30)
         for name in [String(repeating: "\u{e4}", count: 30), family] {
             let list = OwnPlaylist(id: "own-1a2b3c4d", name: name, rows: Array(repeating: Row(sound: longest, minutes: 90), count: OwnPlaylist.most), end: .again)
@@ -223,6 +223,24 @@ final class ShelfTests: XCTestCase {
         XCTAssertEqual(shelf.line, "From Quiet Piano")
     }
 
+    /// The Hatch gets the names of a list one by one. Each is shown as soon as it is there, and none goes away again.
+    func testNamesComeOneByOne() async {
+        await open(Answer.old())
+        let ask = "GET /playlists?tracks=333"
+        func songs(_ state: String, _ one: String, _ two: String) -> String {
+            #"{"id":"333","state":"\#(state)","tracks":[{"id":"track:a","name":"\#(one)","s":60},{"id":"track:b","name":"\#(two)","s":0}]}"#
+        }
+        way.set(ask, songs("loading", "One", ""))
+        let reading = Task { await self.shelf.showRows(of: "333") }
+        await wait("the first name") { self.shelf.rows["333"]?.rows.first?.name == "One" }
+        way.set(ask, songs("loading", "", "Two"))
+        await wait("the second name") { self.shelf.rows["333"]?.rows.last?.name == "Two" }
+        XCTAssertEqual(shelf.rows["333"]?.rows.first?.name, "One", "It stays")
+        way.set(ask, songs("ready", "One", "Two"))
+        await reading.value
+        XCTAssertEqual(shelf.rows["333"]?.state, "ready")
+    }
+
     func testHowFarASongIs() {
         XCTAssertEqual(SongTime(length: 270, left: 200, passed: 5)?.played, 75)
         XCTAssertEqual(SongTime(length: 270, left: 10, passed: 60)?.played, 270, "Not past its end")
@@ -270,7 +288,26 @@ final class ShelfTests: XCTestCase {
         XCTAssertEqual(shelf.title, "Rain")
         XCTAssertEqual(shelf.line, "From Sleepy, 18 min left")
         XCTAssertEqual(shelf.homeLine, "Rain, 18 min left")
+        XCTAssertEqual(shelf.lineInList, "Rain, 18 min left")
+        XCTAssertTrue(shelf.isBusy)
         XCTAssertEqual(shelf.own("own-1a2b3c4d")?.rows.map { $0.minutes }, [0, 30, 30])
+    }
+
+    /// Between two songs, and before the name of the first one, nothing seems to play. The list is on all the same.
+    func testAListIsOnBeforeItsSongIsNamed() async {
+        await open(Answer.new(now: "own-1a2b3c4d", at: #"{"n":1,"id":"Rain","left":1080}"#))
+        await shelf.showRows(of: "own-1a2b3c4d")
+        report([Report.sound("Off"), Report.playing("idle")])
+        XCTAssertNil(device.state.nowPlaying)
+        XCTAssertTrue(shelf.isBusy, "so the button is Stop")
+        XCTAssertEqual(shelf.homeLine, "Rain, 18 min left")
+        XCTAssertEqual(shelf.lineInList, "Rain, 18 min left")
+        way.set("GET /playlists", Answer.new())
+        device.stopSound()
+        XCTAssertFalse(shelf.isBusy, "it is over at once")
+        XCTAssertEqual(shelf.homeLine, "")
+        await wait("read") { self.shelf.reply?.now == "" }
+        XCTAssertFalse(shelf.isBusy)
     }
 
     func testFirmwareWithoutPlaylists() async {
@@ -402,6 +439,51 @@ final class ShelfTests: XCTestCase {
         device.play("Rain")
         await wait("a sound") { self.hatch.posts == ["/select/Sound/set?option=Rain"] }
         XCTAssertFalse(shelf.isPaused)
+    }
+
+    /// Play brings back the playlist that was on, until a single sound has played.
+    func testPlayStartsTheLastListAgain() async {
+        await open(Answer.new(now: piano, at: #"{"n":0,"id":"track:a","left":100}"#))
+        XCTAssertEqual(device.kept.lastList?.id, piano)
+        way.set("GET /playlists", Answer.new())
+        shelf.refresh()
+        await wait("it is over") { self.shelf.current == nil }
+        XCTAssertEqual(shelf.playStarts, "Quiet Piano")
+        way.set("do=play", Answer.new(state: "connecting"))
+        device.playAgain()
+        await wait("asked") { self.way.posts == ["do=play&id=" + piano] }
+        device.play("Rain")
+        XCTAssertNil(device.kept.lastList)
+        XCTAssertNil(shelf.lastToPlay)
+    }
+
+    /// At night Play never begins hours of stories; and a list that cannot start is not tried for ever.
+    func testWhatPlayDoesNotStart() async {
+        await open(Answer.new(now: piano, at: #"{"n":0,"id":"track:a","left":100}"#), hour: 2)
+        way.set("GET /playlists", Answer.new())
+        shelf.refresh()
+        await wait("it is over") { self.shelf.current == nil }
+        XCTAssertEqual(shelf.lastToPlay?.id, piano, "The clock is on: it is no night yet")
+        report([#"{"name_id":"switch/Clock Display","id":"switch-clock_display","value":false,"state":"OFF"}"#])
+        XCTAssertNil(shelf.lastToPlay)
+        report([#"{"name_id":"switch/Clock Display","id":"switch-clock_display","value":true,"state":"ON"}"#])
+        way.set("do=play", Answer.new(state: "gone"))
+        device.playAgain()
+        XCTAssertTrue(shelf.isStarting)
+        await wait("given up") { self.device.kept.lastList == nil }
+        XCTAssertFalse(shelf.isStarting)
+    }
+
+    /// A playlist for bedtime is nothing while the schedule is off.
+    func testAtBedtime() async throws {
+        await open(Answer.new())
+        report([#"{"name_id":"switch/Schedule","id":"switch-schedule","value":false,"state":"OFF"}"#])
+        way.set("do=bedtime", Answer.new())
+        let own = try XCTUnwrap(shelf.list("own-1a2b3c4d"))
+        shelf.playAtBedtime(own, true)
+        await wait("the schedule") { !self.hatch.posts.isEmpty }
+        XCTAssertEqual(way.posts, ["do=bedtime&id=own-1a2b3c4d&minutes=0"])
+        XCTAssertEqual(hatch.posts, ["/switch/Schedule/turn_on"])
     }
 
     func testASceneStartsItsList() async {

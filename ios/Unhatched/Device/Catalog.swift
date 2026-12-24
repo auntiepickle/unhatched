@@ -34,56 +34,58 @@ struct LightPreset: Hashable, Identifiable, Sendable {
     }
 }
 
+/// Sounds that belong together. The app has no list of its own: what the Hatch offers is sorted by the words in the names, so
+/// the sounds of a pack find their place, too.
 struct SoundGroup: Hashable, Identifiable, Sendable {
     let name: String
     let sounds: [String]
 
     var id: String { name }
 
-    static let all = [
-        SoundGroup(name: "Basics", sounds: ["Water", "White Noise", "Ocean", "Rain", "Wind", "Crickets", "Heartbeat", "Dryer", "Birds",
-            "Brahms", "Twinkle", "Rock-a-bye"]),
-        SoundGroup(name: "Noise", sounds: ["White Noise", "Brown Noise", "Brown Noise 2", "Pink Noise", "Pink Noise 2",
-            "Pink Noise 2 (2021)", "Soft White Noise", "White Noise (2019)"]),
-        SoundGroup(name: "Nature", sounds: ["Beach", "Beach Ambience", "Calm Ocean", "Calm Sea", "Campfire", "Campfire Lake 2",
-            "Cascading Waterfalls", "Crashing Ocean Waves", "Forest Ambience", "Forest Lake", "Forest Lake (2022)", "Forest Rain",
-            "Forest Song", "Forest Waterfall", "Frozen Rain", "Lazy River", "Mid Distance Waves", "Mighty River", "Morning River",
-            "Mountain Alps", "Mountain Stream", "Mountain Waterfall", "Raging Sea", "River Creek", "Sea Waves", "Sea Wind",
-            "Small Waterfall", "Sunny Beach", "Swamp", "Water Seawaves", "Wide River", "Wild River"]),
-        SoundGroup(name: "Rain", sounds: ["Heavy Rain", "Light Rain", "Rain Canvas", "Rain Car", "Rain Lake", "Rain Leaves",
-            "Rain On Metal Roof", "Rain Roof", "Rainstorm", "Spring Rain", "Steady Rain", "Tropical Rain", "Urban Rain"]),
-        SoundGroup(name: "Wind and storms", sounds: ["Arctic Wind", "Blizzard", "Isolated Thunder", "Sand Storm", "Snowstorm",
-            "Thunderstorm", "Thunderstorm Wind", "Wind City Park", "Wind Tent"]),
-        SoundGroup(name: "Birds and night", sounds: ["Birds Chirping", "Birds City Park", "Cartoon Bird", "Morning Birds", "Owl",
-            "Sparrows Tweeting", "Summer Night", "Summer Night 2", "Village Birds", "Warm Winter Night", "Woodland Birds",
-            "Night Tranquility"]),
-        SoundGroup(name: "Fans and machines", sounds: ["AC Fan", "Airplane", "Airplane Cabin", "Crowd", "Dishwasher", "Fan",
-            "Fan Noise", "Hair Dryer", "Hair Dryer 2", "Highway", "Industrial Vacuum Cleaner", "Inside Train", "Loud Fan Noise",
-            "Shower", "Vacuum", "Vacuum Cleaner", "Washer", "Water Sprinkler"]),
-        SoundGroup(name: "Music and bells", sounds: ["Bamboo Wind Chimes", "Bells", "Big Singing Bowl", "Big Singing Bowl (2020)",
-            "Chinese Bell", "Chimes A", "Chimes B", "Forged Singing Bowl", "Large Bamboo Wind Chimes", "Low Singing Bowl",
-            "Medium Singing Bowl", "Old Clock Chimes", "Quiet Singing Bowl", "Thin Singing Bowl", "Tibetan Bells",
-            "Tibetan Singing Bowl", "Wind Chimes", "Wooden Wind Chimes", "Zen Alarm"]),
-        SoundGroup(name: "Meditation", sounds: ["Breathe With Light Exhale", "Breathe With Light Inhale", "Breathe With Light Pause",
-            "Breathing With Light Count", "Breathing With Light No Count", "Eternal Space", "Ethnic Atmosphere",
-            "Meditation Background", "Meditative Flute"]),
-        SoundGroup(name: "Alarms", sounds: ["Alarm Beep", "Alarm Ring", "Alarm Signal"]),
-        SoundGroup(name: "Heartbeats", sounds: ["Heartbeat 75", "Heartbeat 90", "Heartbeat 105", "Heartbeat Blood Pumping",
-            "Mom Heartbeat"]),
-        SoundGroup(name: "Fireplace", sounds: ["Fireplace", "Fireplace (2020)"]),
+    static let first = "Basics"
+    static let alarms = "Alarms"
+
+    private static let kinds: [(name: String, kinds: Set<SoundKind>)] = [
+        ("Noise", [.noise]),
+        ("Rain and storms", [.rain, .thunder]),
+        ("Water", [.water, .ocean, .beach, .river, .waterfall]),
+        ("Wind and snow", [.wind, .snow]),
+        ("Forest and fire", [.forest, .mountain, .fire]),
+        ("Birds and night", [.birds, .owl, .night]),
+        ("Fans and machines", [.fan, .laundry, .hairdryer, .vacuum, .spray, .plane, .train, .road, .crowd]),
+        ("Heartbeats", [.heart]),
+        ("Music and bells", [.lullaby, .chimes, .bell, .bowl, .clock]),
+        ("Breathing and meditation", [.breathing, .meditation, .space]),
     ]
+    /// One of each comes first in the list, and over the lamp until the family has favorites of its own.
+    private static let usualKinds: [SoundKind] = [.water, .noise, .rain, .ocean, .heart, .fan, .wind, .night, .birds, .lullaby]
+    /// So few need no groups.
+    private static let few = 16
 
-    /// Offered over the lamp until the family has favorites of its own.
-    static let usual = ["Water", "White Noise", "Rain", "Ocean", "Heartbeat", "Brown Noise"]
-
-    /// The groups with only the sounds that this Hatch has, and what none of them names at the end.
-    static func offered(_ options: [String]) -> [SoundGroup] {
-        let known = Set(options)
-        var groups = all.map { SoundGroup(name: $0.name, sounds: $0.sounds.filter(known.contains)) }
-        let named = Set(all.flatMap(\.sounds))
-        groups.append(SoundGroup(name: "More", sounds: options.filter { $0 != "Off" && !named.contains($0) }))
-        return groups.filter { !$0.sounds.isEmpty }
+    static func usual(_ options: [String]) -> [String] {
+        var firsts: [SoundKind: String] = [:]
+        for sound in options where sound != "Off" && !isAlarm(sound) {
+            let kind = SoundKind(of: sound)
+            if firsts[kind] == nil { firsts[kind] = sound }
+        }
+        return usualKinds.compactMap { firsts[$0] }
     }
+
+    /// The groups that this Hatch has sounds for. A sound of the first one is in its own group as well.
+    static func offered(_ options: [String]) -> [SoundGroup] {
+        let sounds = options.filter { $0 != "Off" }
+        guard sounds.count > few else { return sounds.isEmpty ? [] : [SoundGroup(name: first, sounds: sounds)] }
+        var groups: [String: [String]] = [:]
+        for sound in sounds {
+            let kind = SoundKind(of: sound)
+            let name = isAlarm(sound) ? alarms : kinds.first { $0.kinds.contains(kind) }?.name ?? "More"
+            groups[name, default: []].append(sound)
+        }
+        let names = kinds.map(\.name) + [alarms, "More"]
+        return [SoundGroup(name: first, sounds: usual(options))] + names.compactMap { name in groups[name].map { SoundGroup(name: name, sounds: $0) } }
+    }
+
+    static func isAlarm(_ sound: String) -> Bool { sound.localizedCaseInsensitiveContains("alarm") }
 }
 
 /// What the clock can show instead of the time.

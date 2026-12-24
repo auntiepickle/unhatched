@@ -8,6 +8,13 @@ final class PlayerUITests: XCTestCase {
 
     override func setUp() {
         continueAfterFailure = false
+        // What a test before it, or on another phone, has left on the stand-in is gone: its packs, own playlists and what plays.
+        let isClean = expectation(description: "The stand-in is as new")
+        URLSession.shared.dataTask(with: URL(string: "http://localhost:8080/test/clean")!) { _, answer, problem in
+            print("Clean stand-in: \((answer as? HTTPURLResponse)?.statusCode ?? 0) \(problem?.localizedDescription ?? "")")
+            isClean.fulfill()
+        }.resume()
+        wait(for: [isClean], timeout: 30)
     }
 
     /// Looking at a playlist changes nothing; its button plays it; a tap on a song goes there; another sound ends it.
@@ -40,7 +47,11 @@ final class PlayerUITests: XCTestCase {
         tap(app.buttons["Next"].firstMatch)
         expectText("player-title", "Quiet Piece No. 4")
 
-        tap(app.buttons["Sounds"].firstMatch)
+        tap(app.buttons["Stop after this one"].firstMatch)        // always in sight
+        expectText("player-line", "Stops after this one")
+        tap(app.buttons["Stop after this one"].firstMatch)
+        expectText("player-line", "From Quiet Piano")
+        tap(app.buttons["All sounds"].firstMatch)
         waitFor(app.navigationBars["Sounds"])
         find("Rain")
         waitFor(app.buttons["Rain"].firstMatch)
@@ -84,9 +95,11 @@ final class PlayerUITests: XCTestCase {
         waitFor(app.navigationBars["Playlist"])
         expectText("player-title", name)
 
+        waitFor(app.buttons["Play playlist"].firstMatch)
+        XCTAssertFalse(app.buttons["Play"].exists, "One Play is enough")
         tap(app.buttons["Play playlist"].firstMatch)
         waitFor(app.buttons["1, Rain, playing"].firstMatch)
-        expectText("player-line", "From \(name), 30 min left")
+        expectText("player-line", "Rain, 30 min left")
         tap(app.buttons["2, Brahms"].firstMatch)
         waitFor(app.buttons["2, Brahms, playing"].firstMatch)
         picture("playlist-own")
@@ -100,6 +113,47 @@ final class PlayerUITests: XCTestCase {
         app.buttons["Tap again to remove it"].firstMatch.tap()
         waitFor(app.navigationBars["Sounds"])
         XCTAssertTrue(row(name).waitForNonExistence(timeout: patience))
+    }
+
+    /// A link, a pack, its stories, and away with it.
+    @MainActor
+    func testASoundPack() {
+        open("packs")
+        waitFor(app.navigationBars["Sound packs"])
+        let link = app.textFields["pack-link"].firstMatch
+        reach(link)
+        link.tap()
+        link.typeText("http://localhost:8080/shop\n")
+        reach(app.buttons["Add Seaside Tales"].firstMatch)
+        picture("packs-offered")
+        app.buttons["Add Seaside Tales"].firstMatch.tap()
+
+        let pack = row("Seaside Tales, 3 stories")
+        waitFor(pack)                               // it comes in by itself
+        picture("packs-on-the-hatch")
+        reach(pack)
+        pack.tap()
+        waitFor(app.navigationBars["Sound pack"])
+        waitFor(app.buttons.matching(NSPredicate(format: "label BEGINSWITH '3, Fog on the Pier'")).firstMatch)
+        let night = app.switches["Play it at bedtime"].firstMatch
+        waitFor(night)
+        night.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        waitFor(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'The next night starts with 1. The Paper Boat.'")).firstMatch)
+        picture("pack-at-bedtime")
+        night.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        waitFor(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Starts every day at'")).firstMatch)
+        tap(app.buttons["Play stories"].firstMatch)
+        waitFor(app.buttons["1, The Paper Boat, playing"].firstMatch)
+        XCTAssertFalse(app.buttons["Play"].exists, "A story is on: the button is Stop, also before its name has come")
+        picture("pack-plays")
+        tap(app.buttons["Stop"].firstMatch)
+        goBack(from: "Sound pack")
+
+        tap(app.buttons["Options for Seaside Tales"].firstMatch)
+        tap(app.buttons["Remove"].firstMatch)
+        waitFor(app.staticTexts["Its stories are deleted from the Hatch's memory card. You can add the pack again."].firstMatch)
+        tap(app.buttons["Remove"].firstMatch)
+        waitFor(app.buttons["Add Seaside Tales"].firstMatch)
     }
 
     @MainActor
@@ -123,10 +177,15 @@ final class PlayerUITests: XCTestCase {
     // MARK: - Steps
 
     @MainActor
-    private func openSounds(_ more: String...) {
+    private func open(_ name: String, _ more: [String] = []) {
         XCUIDevice.shared.orientation = .portrait
-        app.launchArguments = ["-testHost", "localhost:8080", "-testLogin", "hatch:test", "-testOpen", "sound", "-testReset", "-testRest", "600"] + more
+        app.launchArguments = ["-testHost", "localhost:8080", "-testLogin", "hatch:test", "-testOpen", name, "-testReset", "-testRest", "600"] + more
         app.launch()
+    }
+
+    @MainActor
+    private func openSounds(_ more: String...) {
+        open("sound", more)
         let all = app.buttons["All sounds"].firstMatch
         waitFor(all)
         reach(all)
@@ -148,6 +207,8 @@ final class PlayerUITests: XCTestCase {
         let field = app.textFields.matching(identifier: "search").allElementsBoundByIndex.last { $0.isHittable } ?? app.textFields["search"].firstMatch
         waitFor(field)
         field.tap()
+        // The first keyboard of a slow machine takes its time, and typing does not wait for it.
+        if !app.keyboards.firstMatch.waitForExistence(timeout: 40) { field.tap() }
         field.typeText(text + "\n")
     }
 
@@ -161,15 +222,17 @@ final class PlayerUITests: XCTestCase {
 
     @MainActor
     private func goBack(from name: String) {
-        // In the Duo's side column the button is not part of the bar, and has no words.
-        let known = [app.navigationBars[name].buttons.firstMatch, app.buttons["BackButton"].firstMatch]
-        if let back = known.first(where: { $0.exists && $0.isHittable }) {
+        // In the Duo's side column the button is not part of the bar, and has no words. A page below has one at the same place:
+        // the one in front comes last.
+        let inColumn = app.buttons.matching(identifier: "BackButton").allElementsBoundByIndex.reversed()
+        let back = ([app.navigationBars[name].buttons.firstMatch] + inColumn).first { $0.exists && $0.isHittable }
+        if let back {
             back.tap()
         } else {
             let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
             edge.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5)))
         }
-        XCTAssertTrue(app.navigationBars[name].waitForNonExistence(timeout: patience), "\(name) is still open")
+        XCTAssertTrue(app.navigationBars[name].waitForNonExistence(timeout: patience), "\(name) is still open after \(back == nil ? "the swipe" : "the tap")")
         sleep(1)
     }
 
@@ -184,6 +247,9 @@ final class PlayerUITests: XCTestCase {
     @MainActor
     private func tap(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         waitFor(element, file: file, line: line)
+        // A button that has something for the Hatch waits until it answers, and these machines are slow.
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: element)
+        XCTAssertEqual(XCTWaiter().wait(for: [ready], timeout: patience), .completed, "\(element) stays disabled", file: file, line: line)
         element.tap()
     }
 

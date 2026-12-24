@@ -13,9 +13,25 @@ final class UnhatchedUITests: XCTestCase {
 
     // MARK: - The tests
 
+    /// Without a Hatch: what somebody sees who only wants to know what this is.
+    @MainActor
+    func testDemo() {
+        launch()
+        waitFor(app.staticTexts["Before you start"])
+        app.buttons["Got it"].tap()
+        tap(app.buttons["Try the app without a Hatch"])
+        waitForLamp()
+        picture("demo")
+        tap(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Find my Hatch'")).firstMatch)
+        waitFor(app.staticTexts["Let's find your Hatch"])
+    }
+
     @MainActor
     func testFirstRunByAddress() {
         launch()
+        waitFor(app.staticTexts["Before you start"])
+        picture("before-you-start")
+        app.buttons["Got it"].tap()
         waitFor(app.staticTexts["Let's find your Hatch"])
         picture("first-run")
         app.buttons["Find my Hatch"].tap()
@@ -183,12 +199,52 @@ final class UnhatchedUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(element("lamp").frame.height, 159)
     }
 
+    /// The panels are glass over the lamp's light. The pictures show whether their words can be read over the brightest one.
+    @MainActor
+    func testGlassOverTheLamp() {
+        launch(home + ["-testOpen", "light"])
+        let level = app.sliders["Brightness"].firstMatch
+        waitFor(level)
+        level.adjust(toNormalizedSliderPosition: 1)
+        sleep(2)
+        picture("glass-light")
+        launch(home + ["-testOpen", "sound"])
+        waitFor(app.buttons["All sounds"].firstMatch)
+        sleep(2)
+        picture("glass-sound")
+        let play = app.buttons["Play"].firstMatch, stop = app.buttons["Stop"].firstMatch
+        if stop.exists { tap(stop) }                // a test before this one has left it on
+        tap(play)                                   // the bars beside a panel take a tap, too
+        waitFor(stop)
+        tap(stop)
+        waitFor(play)
+
+        launch(home)
+        waitForLamp()
+        tap(play)
+        let line = element("playing")               // at rest it says what plays, and leads there
+        if !app.buttons["All sounds"].exists {      // the open iPhone Duo has its tools there instead
+            waitFor(line)
+            sleep(1)
+            picture("glass-rest")
+            waitFor(stop)                           // the line says before, too, what Play would start
+            line.tap()
+            waitFor(app.navigationBars["Player"])
+        }
+
+        launch(home + ["-testOpen", "light"])       // as it was
+        waitFor(level)
+        level.adjust(toNormalizedSliderPosition: 0.15)
+        tap(stop)
+        waitFor(play)
+    }
+
     /// Each way to start, while the Hatch plays already. The app once measured its home without end then, and never showed it.
     @MainActor
     func testStartsWhileItPlays() {
         launch(home)
         waitForLamp()
-        if app.buttons["Play"].firstMatch.exists { app.buttons["Play"].firstMatch.tap() }
+        if app.buttons["Play"].firstMatch.exists { tap(app.buttons["Play"].firstMatch) }
         waitFor(app.buttons["Stop"].firstMatch)
         launch(home)
         waitForLamp()
@@ -209,7 +265,7 @@ final class UnhatchedUITests: XCTestCase {
     func testTheSevenButtons() {
         launch(home)
         waitForLamp()
-        if app.buttons["Play"].firstMatch.exists { app.buttons["Play"].firstMatch.tap() }
+        if app.buttons["Play"].firstMatch.exists { tap(app.buttons["Play"].firstMatch) }
         waitFor(app.buttons["Stop"].firstMatch)     // the stand-in plays now
         sleep(1)
         report("bars-1-rest")
@@ -292,6 +348,7 @@ final class UnhatchedUITests: XCTestCase {
     @MainActor
     func testFoundOnTheNetwork() throws {
         launch("-testWebPort", "8080")
+        tap(app.buttons["Got it"])
         tap(app.buttons["Find my Hatch"])
         allowLocalNetwork()
         let found = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Nursery Hatch'")).firstMatch
@@ -305,6 +362,11 @@ final class UnhatchedUITests: XCTestCase {
     @MainActor
     func testLargestText() {
         launch("-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL")
+        let gotIt = app.buttons["Got it"]
+        waitFor(gotIt)
+        picture("before-you-start-largest-text")
+        for _ in 0..<6 where !gotIt.isHittable { app.swipeUp() }
+        gotIt.tap()
         waitFor(app.staticTexts["Let's find your Hatch"])
         picture("first-run-largest-text")
         let find = app.buttons["Find my Hatch"]
@@ -312,6 +374,20 @@ final class UnhatchedUITests: XCTestCase {
         find.tap()
         waitFor(app.buttons["Type its address instead"])
         picture("looking-largest-text")
+    }
+
+    /// What a parent has to know can be read again, and so can what the app does with what it knows.
+    @MainActor
+    func testSafetyAndPrivacy() {
+        launch(home + ["-testOpen", "settings"])
+        tap(app.buttons["App settings"].firstMatch)
+        tap(app.buttons["Sound and your baby"].firstMatch)
+        waitFor(app.navigationBars["Sound and your baby"])
+        picture("safety")
+        goBack(from: "Sound and your baby")
+        tap(app.buttons["Privacy"].firstMatch)
+        waitFor(app.navigationBars["Privacy"])
+        picture("privacy")
     }
 
     // MARK: - Steps
@@ -352,15 +428,17 @@ final class UnhatchedUITests: XCTestCase {
 
     @MainActor
     private func goBack(from name: String) {
-        // In the Duo's side column the button is not part of the bar, and has no words.
-        let known = [app.navigationBars[name].buttons.firstMatch, app.buttons["BackButton"].firstMatch]
-        if let back = known.first(where: { $0.exists && $0.isHittable }) {
+        // In the Duo's side column the button is not part of the bar, and has no words. A page below has one at the same place:
+        // the one in front comes last.
+        let inColumn = app.buttons.matching(identifier: "BackButton").allElementsBoundByIndex.reversed()
+        let back = ([app.navigationBars[name].buttons.firstMatch] + inColumn).first { $0.exists && $0.isHittable }
+        if let back {
             back.tap()
         } else {
             let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
             edge.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5)))
         }
-        XCTAssertTrue(app.navigationBars[name].waitForNonExistence(timeout: patience), "\(name) is still open")
+        XCTAssertTrue(app.navigationBars[name].waitForNonExistence(timeout: patience), "\(name) is still open after \(back == nil ? "the swipe" : "the tap")")
         sleep(1)
     }
 
@@ -391,12 +469,17 @@ final class UnhatchedUITests: XCTestCase {
     @MainActor
     private func tap(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         waitFor(element, file: file, line: line)
+        // A button that has something for the Hatch waits until it answers, and these machines are slow.
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: element)
+        XCTAssertEqual(XCTWaiter().wait(for: [ready], timeout: patience), .completed, "\(element) stays disabled", file: file, line: line)
         element.tap()
     }
 
     @MainActor
     private func type(_ text: String, into field: XCUIElement) {
         field.tap()
+        // The first keyboard of a slow machine takes its time, and typing does not wait for it.
+        if !app.keyboards.firstMatch.waitForExistence(timeout: 40) { field.tap() }
         field.typeText(text)
     }
 

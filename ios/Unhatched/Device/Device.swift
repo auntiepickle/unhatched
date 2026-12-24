@@ -78,10 +78,19 @@ final class Device {
         zoneRuleAt = now
     }
 
+    /// Only in this iPhone.
+    var isDemo: Bool { client.address == .demo }
+
     // MARK: - The connection
 
     /// Reports arrive, and they are not from before the phone was asleep.
     var isCurrent: Bool { listening.isOnline == true && !state.isStale }
+
+    /// What is shown is not confirmed yet, and nothing has failed.
+    var isConnecting: Bool { !isCurrent && listening.isOnline != false }
+
+    /// Stop is sent at once, also in the first moment after the app was opened: at worst nothing plays any more.
+    var takesStop: Bool { state.isKnown && listening.isOnline != false }
 
     /// What stands on the screen for as long as the Hatch cannot be reached.
     var standingNote: String? {
@@ -399,7 +408,14 @@ final class Device {
     // MARK: - Sound
 
     /// The play button brings back what played last.
-    var lastSound: String { kept.lastSound ?? "Water" }
+    var lastSound: String {
+        if let last = kept.lastSound { return last }
+        let known = state.sounds
+        return known.isEmpty || known.contains("Water") ? "Water" : known.first { $0 != "Off" } ?? "Water"
+    }
+
+    /// The playlist that was on last, for the play button. nil: a single sound has played since.
+    func keepLastList(_ list: HatchScene.List?) { keep { $0.lastList = list } }
 
     /// Everything that starts or stops something begins with this, so that the last tap wins.
     func chose() -> Int {
@@ -418,7 +434,7 @@ final class Device {
         return mine == choice
     }
 
-    /// The Play of the bars: a paused playlist goes on, else the last sound starts.
+    /// The Play of the bars: a paused playlist goes on, else what played last starts again, a playlist or a sound.
     func playAgain() {
         if let resumeList, resumeList() { return }
         play(lastSound)
@@ -426,6 +442,7 @@ final class Device {
 
     func play(_ sound: String) {
         let mine = chose()
+        keepLastList(nil)
         tried = Tried(name: sound, at: clock())
         guard let volume = state.quieterVolume(at: DayTime.minutes(of: clock())) else {
             choose(ID.sound, sound)
@@ -450,6 +467,10 @@ final class Device {
             let all = kept.favourites
             kept.favourites = all.contains(sound) ? all.filter { $0 != sound } : all + [sound]
         }
+    }
+
+    func keepPackLink(_ link: String, isKept: Bool) {
+        keep { $0.packLinks = $0.packLinks.filter { $0 != link } + (isKept ? [link] : []) }
     }
 
     // MARK: - Clock
@@ -505,6 +526,13 @@ final class Device {
     func runSchedule(_ on: Bool) {
         let sent = turn(ID.schedule, on: on)
         Task { if await sent.value, on { tellSchedule(turnedOn: false) } }
+    }
+
+    /// A playlist for bedtime is nothing without the schedule, so that comes on with it.
+    func startSchedule() {
+        guard state.has(ID.schedule), !state.isOn(ID.schedule) else { return }
+        let sent = turn(ID.schedule, on: true)
+        Task { if await sent.value { tellSchedule(turnedOn: true) } }
     }
 
     private func tellSchedule(turnedOn: Bool) {

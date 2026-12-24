@@ -149,7 +149,7 @@ private struct CurrentHatch {
 
     init() throws {
         let store = HatchStore()
-        guard let hatch = store.current else { throw HatchError.notSetUp }
+        guard let hatch = store.current, !hatch.isDemo else { throw HatchError.notSetUp }
         kept = store.kept(for: hatch.id)
         client = HatchClient(address: hatch.address, login: Keychain.login(for: hatch.id))
     }
@@ -162,7 +162,7 @@ private struct CurrentHatch {
         let state = await reports()
         var commands: [Command] = []
         if let volume = state.quieterVolume(at: DayTime.minutes(of: .now)) { commands.append(.volume(Int(volume.rounded()))) }
-        commands.append(.sound(sound))
+        commands.append(.sound(SoundKind.nearest(to: sound, in: state.sounds)))
         try await run(commands)
     }
 

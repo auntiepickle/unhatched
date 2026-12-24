@@ -10,7 +10,6 @@ struct UnhatchedApp: App {
             RootView()
                 .environment(AppModel.shared)
                 .preferredColorScheme(.dark)
-                .fontDesign(.rounded)
                 .tint(.coral)
         }
     }

@@ -25,7 +25,9 @@ private struct HomeBar: ViewModifier {
         var items: [BarItem] = model.panel == nil ? [] : [BarItem.fullScreen(model, .leading)]
         for panel in Panel.allCases {
             let isImportant = panel == .sound || (panel == .light && model.panel == nil)
-            items.append(BarItem(title: panel.title, symbol: panel.symbol, isImportant: isImportant, isOn: panel == model.panel && !model.isUnfolded) {
+            let hasOne = model.panel != nil && !model.isUnfolded, isOn = hasOne && panel == model.panel
+            items.append(BarItem(title: panel.title, symbol: panel.symbol, isImportant: isImportant, isOn: isOn, isQuiet: hasOne && !isOn,
+                                 isJoined: panel != Panel.allCases.first) {
                 model.open(panel)
             }.needing(device))
         }
@@ -41,7 +43,7 @@ private struct HomeBar: ViewModifier {
         var items: [BarItem] = []
         if Shelf.hasScreens { items.append(link(.player, "music.note.list")) }
         if state.hasTimer { items.append(link(.timer, "timer", left > 0 ? "Off in \(left) min" : "")) }
-        if state.has(ID.schedule) { items.append(link(.schedule, "moon")) }
+        if state.has(ID.schedule) { items.append(link(.schedule, "calendar.badge.clock")) }
         if state.has(HatchButton.tap.entity) { items.append(link(.buttons, "hand.tap")) }
         items.append(link(.settings, "gearshape", state.hasUpdate ? "Update ready" : ""))
         return items

@@ -65,7 +65,7 @@ struct MusicScreen: View {
     /// It is off, or the firmware is older and does not say.
     private var without: some View {
         Section {
-            Points(["The Hatch plays its own sounds and playlists.", "Online music is off. It is turned on on the Hatch's own page: Settings, \"Music\"."])
+            Points(["Online music is off.", "Turn it on on the Hatch's own page: Settings, \"Music\".", "Then online playlists show here and under Sounds."])
         }
         .asRows()
     }
@@ -83,7 +83,7 @@ struct MusicScreen: View {
         return Section {
             Button("Copy new files to the card") { device.send(ID.cardCopy, "press") }
         } footer: {
-            Text(words.isEmpty ? "Needs Home Assistant with files for the Hatch." : words)
+            Text(words.isEmpty ? "Copies files from the home server that this Hatch is set up with." : words)
         }
         .asRows()
     }
@@ -97,7 +97,7 @@ enum MusicWords {
     static func copying(_ status: String) -> String {
         if status.isEmpty || status == "idle" { return "" }
         if status == "fetching index" { return "Looking for new files..." }
-        if status.hasPrefix("error: no index") { return "No files to copy were found. Is Home Assistant on?" }
+        if status.hasPrefix("error: no index") { return "No files to copy were found. Is your home server on?" }
         if status.hasPrefix("error: SD") { return "The Hatch can't find its memory card." }
         guard let count = status.range(of: "[0-9]+/[0-9]+", options: .regularExpression) else { return status }
         let parts: [String] = status[count].split(separator: "/").map(String.init)

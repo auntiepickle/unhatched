@@ -99,13 +99,23 @@ extension Shelf {
         let state = phase
         if state == .paused { return state.words() }
         if isStarting { return line }
-        guard device.state.nowPlaying != nil else { return "" }
+        guard device.state.nowPlaying != nil || isBusy else { return "" }
         let timer = device.state.minutesLeft
         var left: [Int] = timer > 0 ? [timer] : []
         if lastList?.isOwn == true, let minutesLeft { left.append(minutesLeft) }
         guard let first = left.min() else { return title }
         return ShelfState.playing.words(sound: title, minutesLeft: first)
     }
+
+    /// The same on the list's own page, which has the list's name above it: "The Paper Boat, 4 min left".
+    var lineInList: String {
+        guard phase == .playing else { return line }
+        let left = lastList?.isOwn == true ? ownLeft : ""
+        return (track.flatMap { $0.name.isEmpty ? nil : $0.name } ?? "Playing") + left
+    }
+
+    /// What the play button starts: the playlist or the sound that was on last.
+    var playStarts: String { lastToPlay?.name ?? device.lastSound }
 
     /// The song or the sound of the list that is on, as far as the Hatch has told it.
     var track: TrackReply.Track? {

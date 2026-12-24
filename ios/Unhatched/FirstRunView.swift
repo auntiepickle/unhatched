@@ -1,12 +1,22 @@
 import SwiftUI
 
-/// The very first screen. It says what iOS is about to ask, before iOS asks it.
+/// The very first screens: what a parent has to know, and what iOS is about to ask, before iOS asks it.
 struct FirstRunView: View {
+    @Environment(AppModel.self) private var model
     @State private var isLooking = false
+    @AppStorage(Safety.key) private var knowsSafety = false
 
     var body: some View {
         if isLooking {
             FindHatchView()
+        } else if !knowsSafety {
+            LampScreen {
+                Text("Before you start").asTitle()
+                Points(Safety.points)
+                Text(Safety.more).font(.footnote).foregroundStyle(Color.dim)
+                Button("Got it") { knowsSafety = true }
+                    .buttonStyle(WideButton())
+            }
         } else {
             LampScreen {
                 Text("Let's find your Hatch").asTitle()
@@ -14,9 +24,22 @@ struct FirstRunView: View {
                         "When iOS asks about devices on your local network, tap Allow."], isNumbered: true)
                 Button("Find my Hatch") { isLooking = true }
                     .buttonStyle(WideButton())
+                Button("Try the app without a Hatch") { model.startDemo() }
+                    .buttonStyle(WideButton(isQuiet: true))
             }
         }
     }
+}
+
+/// Sound next to a small child. Shown once at the first start, and always in the app's settings.
+enum Safety {
+    static let key = "knowsSafety"
+    static let points: [LocalizedStringKey] = [
+        "Loud or long-playing sound can harm a baby's hearing.",
+        "Keep the Hatch far from your child, never in or on the crib.",
+        "Use the lowest volume that works, and let the sound stop by itself.",
+    ]
+    static let more: LocalizedStringKey = "The volume is a number from 0 to 100, not decibels. This app is not a baby monitor."
 }
 
 /// The same search for one more Hatch, from the app's settings.
@@ -48,7 +71,7 @@ struct FindHatchView: View {
             ForEach(model.finder.found) { hatch in
                 Button { model.add(hatch) } label: {
                     VStack(spacing: 2) {
-                        Text(hatch.name)
+                        Text("Use \(hatch.name)")
                         Text(hatch.address.text).font(.footnote).opacity(0.7)
                     }
                 }
@@ -119,7 +142,7 @@ struct AddressField: View {
             .onSubmit(connect)
             .padding(.horizontal, 16)
             .frame(minHeight: 52)
-            .background(Color.surface2, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .glassButton()
             .onAppear { isFocused = true }
         if let problem {
             Text(problem).font(.callout).foregroundStyle(Color.coral)

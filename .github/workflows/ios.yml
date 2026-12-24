@@ -51,7 +51,7 @@ jobs:
 
       - name: Start the stand-in Hatch
         run: |
-          nohup python3 tests/webui/standin.py --port 8080 --user hatch --password test --state rgb > standin.log 2>&1 &
+          nohup python3 -u tests/webui/standin.py --port 8080 --user hatch --password test --state rgb > standin.log 2>&1 &
           for _ in {1..30}; do
             curl -fsS -m 2 -u hatch:test -o /dev/null http://localhost:8080/ && break
             sleep 1

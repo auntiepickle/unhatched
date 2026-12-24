@@ -11,6 +11,7 @@ struct LampStage: View {
 
     var body: some View {
         GeometryReader { _ in
+            if model.screens.isEmpty { RoomLight(light: shownLight, place: place).transition(.opacity) }
             LampView(lamp: model.lamp, light: shownLight, clock: clock, isNight: device.state.isDark, hint: hint,
                      adjust: { brighten($0) }) { touched($0) }
                 .frame(width: place.width, height: place.height)
@@ -23,6 +24,7 @@ struct LampStage: View {
         .accessibilitySortPriority(1)
         .animation(isStill ? nil : .easeInOut(duration: 0.35), value: place)
         .animation(.easeInOut(duration: 0.25), value: isSeen)
+        .animation(.easeInOut(duration: 0.25), value: model.screens.isEmpty)
     }
 
     private var isResting: Bool { model.screens.isEmpty && model.panel == nil }
@@ -68,5 +70,30 @@ struct LampStage: View {
             light.level = percent / 100
         }
         return light
+    }
+}
+
+/// The lamp lights the room that it stands in: a pool of its own light, wide and dim, behind it and behind the glass.
+private struct RoomLight: View {
+    let light: LampLight
+    let place: CGRect
+
+    /// The eye sees half the light as nearly as bright, so a dim lamp still lights its corner.
+    private var strength: Double {
+        guard light.isOn else { return 0 }
+        let level: Double = min(1, max(0, light.level)), third: Double = 1.0 / 3.0
+        return 0.18 * pow(level, third)
+    }
+
+    var body: some View {
+        let colour = Color(light.isWhite ? RGB.warmWhite : light.colour)
+        RadialGradient(stops: [.init(color: colour, location: 0), .init(color: colour.opacity(0.45), location: 0.4), .init(color: colour.opacity(0), location: 1)],
+                       center: .center, startRadius: 0, endRadius: max(1, place.height * 1.15))
+            .frame(width: max(1, place.height * 2.3), height: max(1, place.height * 2.3))
+            .position(x: place.midX, y: place.minY + place.height * 0.45)
+            .opacity(strength)
+            .animation(.easeInOut(duration: 0.35), value: light)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
