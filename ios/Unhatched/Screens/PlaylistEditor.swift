@@ -257,7 +257,6 @@ private struct SoundPicker: View {
                 } footer: {
                     if isFull { Text("A playlist can have \(OwnPlaylist.most) sounds.") }
                 }
-                .asRows()
                 groups
             }
             .scrollDismissesKeyboard(.immediately)

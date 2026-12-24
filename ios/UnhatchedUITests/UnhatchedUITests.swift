@@ -183,6 +183,39 @@ final class UnhatchedUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(element("lamp").frame.height, 159)
     }
 
+    /// The panels are glass over the lamp's light. The pictures show whether their words can be read over the brightest one.
+    @MainActor
+    func testGlassOverTheLamp() {
+        launch(home + ["-testOpen", "light"])
+        let level = app.sliders["Brightness"].firstMatch
+        waitFor(level)
+        level.adjust(toNormalizedSliderPosition: 1)
+        sleep(2)
+        picture("glass-light")
+        launch(home + ["-testOpen", "sound"])
+        waitFor(app.buttons["All sounds"].firstMatch)
+        sleep(2)
+        picture("glass-sound")
+
+        launch(home)
+        waitForLamp()
+        if app.buttons["Play"].firstMatch.exists { app.buttons["Play"].firstMatch.tap() }
+        let line = element("playing")               // at rest it says what plays, and leads there
+        if !app.buttons["All sounds"].exists {      // the open iPhone Duo has its tools there instead
+            waitFor(line)
+            sleep(1)
+            picture("glass-rest")
+            line.tap()
+            waitFor(app.navigationBars["Player"])
+        }
+
+        launch(home + ["-testOpen", "light"])       // as it was
+        waitFor(level)
+        level.adjust(toNormalizedSliderPosition: 0.15)
+        tap(app.buttons["Stop"].firstMatch)
+        waitFor(app.buttons["Play"].firstMatch)
+    }
+
     /// Each way to start, while the Hatch plays already. The app once measured its home without end then, and never showed it.
     @MainActor
     func testStartsWhileItPlays() {

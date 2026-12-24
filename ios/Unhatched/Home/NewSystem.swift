@@ -1,7 +1,7 @@
 import SwiftUI
 
-// What iOS has only since version 27, in one place, each with what the app does without it. Nothing else in the app asks for
-// a version. The bars are drawn from plain data (`BarItem`), because a toolbar's builder takes "if #available" only since iOS
+// What iOS has only since version 26 or 27, in one place, each with what the app does without it. Nothing else in the app asks
+// for a version. The bars are drawn from plain data (`BarItem`), because a toolbar's builder takes "if #available" only since iOS
 // 17.5, and the app starts at 17.0: a view's builder takes it, so the choice is made there.
 
 extension EnvironmentValues {
@@ -19,6 +19,55 @@ extension GeometryProxy {
         return []
     }
 }
+
+// MARK: - Glass
+
+// Glass is for what lies over the lamp or takes a finger. Lists stay plain, and glass never lies on glass: a chip on a panel is
+// only a lighter spot. iOS itself makes it solid for those who have asked for less transparency.
+
+/// Pieces of glass that belong together: they flow into each other when one takes the place of another.
+struct GlassGroup<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        if #available(iOS 26.0, *) {
+            GlassEffectContainer(spacing: 8) { content }
+        } else {
+            content
+        }
+    }
+}
+
+extension View {
+    /// A panel over the lamp's light. A little of the room's dark is in it, so that words stay easy to read over a bright lamp.
+    @ViewBuilder
+    func glassPanel(radius: CGFloat = 30) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        if #available(iOS 26.0, *) {
+            glassEffect(.regular.tint(Color.ground.opacity(0.35)), in: shape)
+        } else {
+            background(.ultraThinMaterial, in: shape)
+        }
+    }
+
+    /// Something to tap, or to type into: it answers the finger. `tint` fills it for the one thing to do.
+    @ViewBuilder
+    func glassButton(tint: Color? = nil, in shape: some Shape = Capsule()) -> some View {
+        if #available(iOS 26.0, *) {
+            contentShape(shape).glassEffect(.regular.tint(tint).interactive(), in: shape)
+        } else {
+            contentShape(shape).background(tint ?? Color.surface2, in: shape)
+        }
+    }
+
+    /// The same piece of glass, whatever shape it has at the moment.
+    @ViewBuilder
+    func sameGlass(_ name: String, in space: Namespace.ID) -> some View {
+        if #available(iOS 26.0, *) { glassEffectID(name, in: space) } else { self }
+    }
+}
+
+// MARK: - Bars
 
 extension View {
     /// The buttons of the bars, in their order, and what is always behind "More".

@@ -17,7 +17,7 @@ extension UIColor {
     static let ground = UIColor(named: "Ground") ?? .black
 }
 
-/// The app's button: light on dark for the one thing to do, quiet for the others.
+/// The app's button: bright glass for the one thing to do, clear glass for the others.
 struct WideButton: ButtonStyle {
     var isQuiet = false
     @Environment(\.isEnabled) private var isEnabled
@@ -30,8 +30,8 @@ struct WideButton: ButtonStyle {
             .padding(.horizontal, 20)
             .padding(.vertical, 14)
             .frame(maxWidth: .infinity, minHeight: 52)
-            .background(isQuiet ? Color.surface2 : Color.bright, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .opacity(isEnabled ? (configuration.isPressed ? 0.75 : 1) : 0.45)
+            .glassButton(tint: isQuiet ? nil : Color.bright)
+            .opacity(isEnabled ? 1 : 0.45)
     }
 }
 

@@ -118,7 +118,7 @@ struct HatchToggle: View {
     }
 }
 
-/// One of several short choices.
+/// One of several short choices. It lies on a panel of glass or in a list, so it is not glass itself.
 struct ChipStyle: ButtonStyle {
     var isOn = false
 
@@ -130,7 +130,7 @@ struct ChipStyle: ButtonStyle {
             .foregroundStyle(isOn ? Color.ground : Color.bright)
             .padding(.horizontal, 12)
             .frame(minWidth: 46, minHeight: 46)
-            .background(isOn ? Color.bright : Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .background(isOn ? Color.bright : Color.white.opacity(0.1), in: Capsule())
             .opacity(configuration.isPressed ? 0.7 : 1)
     }
 }
@@ -306,7 +306,7 @@ private struct NoteBanner: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
                 .frame(maxWidth: 420, alignment: .leading)
-                .background(Color.bright, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .glassButton(tint: Color.bright, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                 .allowsHitTesting(false)
                 .transition(.opacity)
                 .accessibilityIdentifier("note")
@@ -337,12 +337,24 @@ struct SceneDot: View {
     }
 }
 
+private struct NoticeGround: ViewModifier {
+    let isGlass: Bool
+    let shape: RoundedRectangle
+
+    func body(content: Content) -> some View {
+        if isGlass { content.glassButton(in: shape) } else { content.background(Color.white.opacity(0.1), in: shape) }
+    }
+}
+
 /// Nobody has told the Hatch which time it is here.
 struct ZoneNotice: View {
     let device: Device
+    /// Beside the lamp, not on a panel or in a list.
+    var isAlone = false
 
     var body: some View {
         if device.zoneQuestion == .never {
+            let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
             Button { device.useZone() } label: {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Set the Hatch's clock to \(DayTime.text(DayTime.minutes(of: device.minute)))").font(.subheadline.weight(.semibold))
@@ -353,7 +365,7 @@ struct ZoneNotice: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
                 .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
-                .background(Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .modifier(NoticeGround(isGlass: isAlone, shape: shape))
             }
             .buttonStyle(.plain)
             .disabled(!device.isCurrent)

@@ -119,7 +119,7 @@ struct AddressField: View {
             .onSubmit(connect)
             .padding(.horizontal, 16)
             .frame(minHeight: 52)
-            .background(Color.surface2, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .glassButton()
             .onAppear { isFocused = true }
         if let problem {
             Text(problem).font(.callout).foregroundStyle(Color.coral)

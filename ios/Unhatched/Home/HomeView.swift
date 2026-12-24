@@ -1,8 +1,8 @@
 import SwiftUI
 import UIKit
 
-/// One place: the lamp, above everything. Each page says how much room iOS's bars leave it, and `Pose` works out from that
-/// where the lamp and the page stand.
+/// One place: the lamp, above all pages, and the home's panel over the lamp's light. Each page says how much room iOS's bars
+/// leave it, and `Pose` works out from that where the lamp, the panel and the page stand.
 struct HomeView: View {
     let device: Device
     @Environment(AppModel.self) private var model
@@ -18,7 +18,7 @@ struct HomeView: View {
         GeometryReader { window in
             let pose = self.pose(in: window), moment = self.moment
             NavigationStack(path: path) {
-                HomePage(device: device, need: $need) { keep($0, of: .home) }
+                HomePage(device: device) { keep($0, of: .home) }
                     .navigationDestination(for: Screen.self) { screen in
                         ScreenPage(device: device, screen: screen) { keep($0, of: .screen(screen)) }
                     }
@@ -26,6 +26,7 @@ struct HomeView: View {
             .overlay {
                 LampStage(device: device, place: pose.lamp(moment, need: need), isSeen: pose.isLampSeen(moment))
             }
+            .overlay { HomeFront(device: device, pose: pose, need: $need) }
             .onChange(of: pose.fold != nil, initial: true) { _, isOpen in model.unfolded(isOpen) }
             .overlay { if model.screens.isEmpty { notes(in: pose.isWide ? pose.page(moment, need: need) : pose.free) } }
         }
@@ -95,32 +96,46 @@ private final class LastTouch {
     var at = Date.now
 }
 
-/// The lowest page: at rest an empty room for the lamp and one line, else a panel beside the lamp or below it.
+/// The lowest page: iOS's bars, and an empty room for what lies over it.
 private struct HomePage: View {
     let device: Device
-    @Binding var need: CGFloat
     let measured: (Pose.Room) -> Void
-    @Environment(AppModel.self) private var model
-    @Environment(\.accessibilityReduceMotion) private var isStill
-    @State private var room: Pose.Room?
 
     var body: some View {
-        let pose = room.map { Pose($0) }
-        let moment: Pose.Moment = model.panel == nil ? .rest : .panel
-        var least: CGFloat = 0
-        if let pose, pose.isWide { least = pose.page(moment, need: need).height }
-        return content(least: least)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .padding(pose?.padding(moment, need: need) ?? EdgeInsets())
-            .animation(isStill ? nil : .easeInOut(duration: 0.25), value: model.panel)
-            .onRoomChange { new in
-                room = new
-                measured(new)
-            }
+        Color.clear
+            .onRoomChange { measured($0) }
             .background(Color.ground.ignoresSafeArea())
             .navigationTitle(device.name.isEmpty ? "Your Hatch" : device.name)
             .navigationBarTitleDisplayMode(.inline)
             .homeBar(device)
+    }
+}
+
+/// What lies on the home beside the lamp or below it: at rest one line, else a panel. It is above the lamp and not in the page,
+/// because glass shows only what is behind it, and here that is the lamp's light. A screen that opens takes its place.
+private struct HomeFront: View {
+    let device: Device
+    let pose: Pose
+    /// How high it is, for the lamp to give way.
+    @Binding var need: CGFloat
+    @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var isStill
+    @Namespace private var glass
+
+    var body: some View {
+        let page = pose.page(model.panel == nil ? .rest : .panel, need: need)
+        GeometryReader { _ in
+            ZStack {
+                if model.screens.isEmpty {
+                    content(least: pose.isWide ? page.height : 0).transition(.opacity)
+                }
+            }
+            .frame(width: page.width, height: page.height, alignment: .top)
+            .offset(x: page.minX, y: page.minY)
+        }
+        .ignoresSafeArea()
+        .animation(isStill ? nil : .easeInOut(duration: 0.25), value: model.panel)
+        .animation(isStill ? nil : .easeInOut(duration: 0.25), value: model.screens.isEmpty)
     }
 
     /// Beside the lamp it stands in the middle, `least` high; below the lamp it begins at the top. It scrolls only when the
@@ -128,14 +143,20 @@ private struct HomePage: View {
     private func content(least: CGFloat) -> some View {
         ScrollViewReader { place in
             ScrollView {
-                Group {
-                    if let panel = model.panel {
-                        if model.isUnfolded { allPanels } else { PanelView(device: device, panel: panel).id(panel) }
-                    } else {
-                        RestLine(device: device)
+                GlassGroup {
+                    VStack(spacing: 0) {
+                        if let panel = model.panel {
+                            if model.isUnfolded {
+                                allPanels
+                            } else {
+                                PanelView(device: device, panel: panel).id(panel).onGlass().sameGlass("front", in: glass)
+                            }
+                        } else {
+                            RestLine(device: device, glass: glass)
+                        }
                     }
                 }
-                .padding(.horizontal, 20)
+                .padding(.horizontal, 10)
                 .padding(.vertical, 4)
                 .frame(maxWidth: 520)
                 .onHeightChange { new in if abs(new - need) >= 0.5 { need = new } }
@@ -151,29 +172,45 @@ private struct HomePage: View {
 
     /// The open iPhone Duo shows every tool at once. The buttons at the side go to theirs.
     private var allPanels: some View {
-        VStack(alignment: .leading, spacing: 28) {
+        VStack(spacing: 12) {
             ForEach(Panel.allCases) { panel in
-                PanelView(device: device, panel: panel, hasNotice: panel == Panel.allCases.first).id(panel)
+                PanelView(device: device, panel: panel, hasNotice: panel == Panel.allCases.first).onGlass().id(panel)
             }
         }
     }
 }
 
-/// What plays, and for how long: all there is beside the resting lamp.
+private extension View {
+    func onGlass() -> some View { padding(.horizontal, 16).padding(.vertical, 10).glassPanel() }
+}
+
+/// What plays, and for how long: all there is beside the resting lamp. A tap leads to it.
 private struct RestLine: View {
     let device: Device
+    let glass: Namespace.ID
     @Environment(AppModel.self) private var model
 
     var body: some View {
         VStack(spacing: 8) {
-            ZoneNotice(device: device)
-            Text(words)
-                .font(.headline)
-                .foregroundStyle(Color.bright)
-                .multilineTextAlignment(.center)
-                .frame(minHeight: 44)
-                .accessibilityHidden(words.isEmpty)
+            ZoneNotice(device: device, isAlone: true)
+            if words.isEmpty {
+                Color.clear.frame(height: 44)
+            } else {
+                Button { if Shelf.hasScreens { model.open(Screen.player) } else { model.open(Panel.sound) } } label: {
+                    Text(words)
+                        .font(.headline)
+                        .foregroundStyle(Color.bright)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 8)
+                        .frame(minHeight: 44)
+                        .glassButton(in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .disabled(!device.isCurrent)
+                .sameGlass("front", in: glass)
                 .accessibilityIdentifier("playing")
+            }
         }
     }
 

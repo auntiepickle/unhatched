@@ -13,7 +13,7 @@ struct SoundsScreen: View {
     var body: some View {
         List {
             // In the page, not `searchable`: that would go into the bars, where the buttons need the room.
-            Section { SearchField(text: $search, prompt: "Search sounds") }.asRows()
+            Section { SearchField(text: $search, prompt: "Search sounds") }
             if wanted.isEmpty {
                 if let shelf = model.shelf { PlaylistRows(device: device, shelf: shelf, isAddingOnline: $isAddingOnline) }
                 everything
@@ -84,7 +84,7 @@ struct SoundsScreen: View {
     }
 }
 
-/// A search field that stands in a list.
+/// A search field that stands in a list, as a piece of glass of its own.
 struct SearchField: View {
     @Binding var text: String
     let prompt: String
@@ -105,6 +105,11 @@ struct SearchField: View {
                 .accessibilityLabel("Clear the search")
             }
         }
+        .padding(.horizontal, 16)
+        .frame(minHeight: 48)
+        .glassButton()
+        .listRowInsets(EdgeInsets())
+        .listRowBackground(Color.clear)
     }
 }
 
@@ -207,7 +212,7 @@ private struct OnlinePicker: View {
         NavigationStack {
             List {
                 if shelf.account?.known == true {
-                    Section { SearchField(text: $search, prompt: "Search your playlists") }.asRows()
+                    Section { SearchField(text: $search, prompt: "Search your playlists") }
                     Section { lists }.asRows()
                 } else {
                     Section { Text(words).foregroundStyle(Color.dim) }.asRows()
