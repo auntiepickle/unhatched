@@ -407,6 +407,7 @@ final class Shelf {
         let state = ShelfState(text: reply.state)
         if state.isTrouble || state == .fallback {
             self.wish = nil
+            forgetLast(wish.id)
             tell(line)
         } else if reply.now == wish.id, !state.isOnTheWay {
             // The song that played before the tap is still on. Any other one counts: the Hatch leaves out what it cannot play.
@@ -517,6 +518,7 @@ final class Shelf {
                 complain("This playlist has changed. Tap the song again.")
                 await readRows(of: id)
             } else {
+                if case .code = outcome { forgetLast(id) }
                 complain(problem(outcome))
             }
         }
@@ -527,6 +529,11 @@ final class Shelf {
         let list = [("do", "play"), ("id", id)]
         guard let row, let tracks = rows[id]?.rows, tracks.indices.contains(row) else { return list }
         return list + [("n", String(row)), ("track", tracks[row].id ?? tracks[row].name)]
+    }
+
+    /// It could not start: the next Play gives a sound, and not the same failure again.
+    private func forgetLast(_ id: String) {
+        if device.kept.lastList?.id == id { device.keepLastList(nil) }
     }
 
     private func drop(_ choice: Int) {
@@ -548,8 +555,13 @@ final class Shelf {
         return true
     }
 
-    /// The playlist that Play starts, if it is one.
-    var lastToPlay: ShelfList? { device.kept.lastList.flatMap { list($0.id) } }
+    /// The playlist that Play starts, if it is one. In the dark of the night not a pack or an online one: that would be hours of
+    /// stories from the first one on, with no end. There Play gives the sound.
+    var lastToPlay: ShelfList? {
+        guard let list = device.kept.lastList.flatMap({ list($0.id) }) else { return nil }
+        let isNight = device.state.isDark && device.state.isNight(at: DayTime.minutes(of: device.now))
+        return isNight && (list.isPack || !list.isOwn) ? nil : list
+    }
 
     func pausePlaying() { go("pause") }
     func next() { go("next") }

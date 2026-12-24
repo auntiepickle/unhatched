@@ -68,6 +68,7 @@ struct ScreenView: View {
     var body: some View {
         page
             .scrollContentBackground(.hidden)
+            .contentMargins(.horizontal, 16, for: .scrollContent)       // as the panels of the home and the player's head
             .clearLowerEdge()
             .background(Color.ground.ignoresSafeArea())
             .navigationTitle(screen.title)

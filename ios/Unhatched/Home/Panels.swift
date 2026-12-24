@@ -115,7 +115,12 @@ private struct SoundPanel: View {
         ChipGrid(minimum: 100) {
             ForEach(lists) { list in
                 let isOn = model.shelf?.current == list.id
-                Button { device.once("list") { if !isOn { model.shelf?.play(list.id) } } } label: {
+                Button {
+                    device.once("list") {
+                        guard let shelf = model.shelf else { return }
+                        if isOn { shelf.resumeIfPaused() } else { shelf.play(list.id) }
+                    }
+                } label: {
                     Label(list.name, systemImage: "music.note.list").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(ChipStyle(isOn: isOn))

@@ -458,13 +458,17 @@ private struct AtBedtime: View {
                 HatchToggle("Play it at bedtime", isOn: isOn) { shelf.playAtBedtime(list, $0) }
                 if isOn, device.state.has(ID.schedule) { LinkRow(name: "Schedule", detail: time ?? "Off", screen: .schedule) }
             } footer: {
-                Text(isOn ? words(list, reply) : "Starts every day at \(clock), in place of the bedtime sound.")
+                Text(isOn ? words(list, reply) : "Starts every day at \(clock), in place of the bedtime sound." + alsoSchedule)
             }
             .asRows()
         }
     }
 
     private var clock: String { device.state.minutes(ID.bedtime).map { DayTime.text($0) } ?? "bedtime" }
+
+    private var alsoSchedule: String {
+        device.state.has(ID.schedule) && !device.state.isOn(ID.schedule) ? " This turns the schedule on, wake-up time included." : ""
+    }
 
     /// nil: the schedule is off.
     private var time: String? { device.state.isOn(ID.schedule) ? clock : nil }

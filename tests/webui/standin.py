@@ -866,6 +866,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if get and path.startswith(Packs.SHOP):          # somebody's server on the internet, not the Hatch
             text = hatch.packs.shop(path)
             return self.send(200, "text/plain; charset=utf-8", text) if text else self.send(404, "text/plain", "Not Found")
+        if get and path == "/test/clean":                # not of the Hatch either: the app's tests begin with it
+            with hatch.lock:
+                for which in [l["id"] for l in hatch.shelf.own] + ["pack-" + p["id"] for p in hatch.packs.v]:
+                    hatch.shelf.post("remove", {"id": which}.get)
+            return self.send(200, "text/plain", "clean")
         if path == "/spotify_info":                      # the one address without a login: a Spotify app cannot send one
             return self.spotify(post)
         control = domain in ORDER and path.startswith(f"/{domain}/") and (get or (post and domain not in READ_ONLY))

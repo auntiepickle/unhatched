@@ -180,6 +180,8 @@ final class PacksTests: XCTestCase {
         await packs.refresh()
         XCTAssertFalse(packs.hasRoom(for: found.packs[0]))
         XCTAssertTrue(packs.hasRoom(for: found.packs[1]), "Its link does not say how large it is")
+        let absurd = PackOffer(id: "a", name: "A", bytes: .max, place: found.packs[0].place)
+        XCTAssertFalse(packs.hasRoom(for: absurd))
     }
 
     func testLinksThatFail() async {

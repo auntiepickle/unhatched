@@ -30,7 +30,8 @@ struct HomeView: View {
                 LampStage(device: device, place: pose.lamp(moment, need: need), isSeen: pose.isLampSeen(moment))
             }
             .overlay { HomeFront(device: device, pose: pose, room: need, need: $need) }
-            .onChange(of: self.need) { _, new in if model.panel != nil, new > highest { highest = new } }
+            .onChange(of: self.need) { _, new in if model.panel != nil, !model.isUnfolded, new > highest { highest = new } }
+            .onChange(of: model.panel == nil) { highest = 0 }
             .onChange(of: window.size) { highest = 0 }
             .onChange(of: typeSize) { highest = 0 }
             .onChange(of: pose.fold != nil, initial: true) { _, isOpen in model.unfolded(isOpen) }

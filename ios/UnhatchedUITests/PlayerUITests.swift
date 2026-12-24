@@ -8,6 +8,13 @@ final class PlayerUITests: XCTestCase {
 
     override func setUp() {
         continueAfterFailure = false
+        // What a test before it, or on another phone, has left on the stand-in is gone: its packs, own playlists and what plays.
+        let isClean = expectation(description: "The stand-in is as new")
+        URLSession.shared.dataTask(with: URL(string: "http://localhost:8080/test/clean")!) { _, answer, problem in
+            print("Clean stand-in: \((answer as? HTTPURLResponse)?.statusCode ?? 0) \(problem?.localizedDescription ?? "")")
+            isClean.fulfill()
+        }.resume()
+        wait(for: [isClean], timeout: 30)
     }
 
     /// Looking at a playlist changes nothing; its button plays it; a tap on a song goes there; another sound ends it.
@@ -127,7 +134,7 @@ final class PlayerUITests: XCTestCase {
         reach(pack)
         pack.tap()
         waitFor(app.navigationBars["Sound pack"])
-        waitFor(row("3, Fog on the Pier"))
+        waitFor(app.buttons.matching(NSPredicate(format: "label BEGINSWITH '3, Fog on the Pier'")).firstMatch)
         let night = app.switches["Play it at bedtime"].firstMatch
         waitFor(night)
         night.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
