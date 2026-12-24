@@ -13,7 +13,7 @@ struct SettingsScreen: View {
                 LinkRow(name: "Clock", detail: state.isDark ? "Off" : FaceGroup.label(state.value(ID.face, or: "Clock")), screen: .clock)
                 LinkRow(name: "Scenes", detail: ownScenes, screen: .scenes)
                 if state.has(ID.zone) { LinkRow(name: "Time zone", detail: zone, screen: .zones) }
-                LinkRow(name: "Music", detail: "Spotify, memory card", screen: .music)
+                LinkRow(name: "Music", detail: model.shelf?.reply?.source?.name ?? "", screen: .music)
                 LinkRow(name: "Buttons", screen: .buttons)
                 LinkRow(name: "This Hatch", detail: state.hasUpdate ? "Update ready" : "", screen: .hatch)
                     .accessibilityIdentifier("more-settings")           // for the UI tests

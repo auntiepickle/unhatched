@@ -176,6 +176,7 @@ private struct PlaylistLine: View {
                 Text(list.name).fontWeight(isOn ? .semibold : .regular).foregroundStyle(Color.bright)
                 Text(isOn && shelf.isStarting ? "Starting..." : list.detail).font(.subheadline).foregroundStyle(Color.dim)
             }
+            .multilineTextAlignment(.leading)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
@@ -231,7 +232,7 @@ private struct OnlinePicker: View {
     }
 
     private var words: String {
-        if shelf.reply?.login == false { return ShelfState.noLogin.words(hatch: device.name.isEmpty ? "Hatch" : device.name) }
+        if shelf.reply?.login == false { return ShelfState.noLogin.words() }
         return isDone ? "The Hatch did not get your playlists. Try again in a few minutes." : "Getting your playlists..."
     }
 

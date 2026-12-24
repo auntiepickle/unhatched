@@ -124,11 +124,11 @@ final class UnhatchedUITests: XCTestCase {
 
     @MainActor
     func testAPanelGoesAwayByItself() throws {
-        launch(home + ["-testRest", "4"])
+        launch(home + ["-testRest", "20"])       // long enough for a slow machine to open the panel first
         waitForLamp()
         if min(app.frame.width, app.frame.height) >= 600 { throw XCTSkip("An open iPhone Duo keeps its tools beside the lamp") }
         openPanel("Sound", with: "All sounds")
-        XCTAssertTrue(app.buttons["All sounds"].firstMatch.waitForNonExistence(timeout: patience), "Nobody has touched it for four seconds")
+        XCTAssertTrue(app.buttons["All sounds"].firstMatch.waitForNonExistence(timeout: patience), "Nobody has touched it for twenty seconds")
         waitForLamp()
         launch(home + ["-testRest", "2", "-testOpen", "settings"])
         waitFor(app.navigationBars["Settings"])
@@ -181,6 +181,26 @@ final class UnhatchedUITests: XCTestCase {
         sleep(1)
         picture("panel-largest-text")
         XCTAssertGreaterThanOrEqual(element("lamp").frame.height, 159)
+    }
+
+    /// Each way to start, while the Hatch plays already. The app once measured its home without end then, and never showed it.
+    @MainActor
+    func testStartsWhileItPlays() {
+        launch(home)
+        waitForLamp()
+        if app.buttons["Play"].firstMatch.exists { app.buttons["Play"].firstMatch.tap() }
+        waitFor(app.buttons["Stop"].firstMatch)
+        launch(home)
+        waitForLamp()
+        picture("starts-while-it-plays")
+        launch(home + ["-testOpen", "sound"])
+        waitFor(app.buttons["All sounds"].firstMatch)
+        launch(home + ["-testOpen", "settings"])
+        waitFor(app.navigationBars["Settings"])
+        launch(home)
+        waitForLamp()
+        tap(app.buttons["Stop"].firstMatch)
+        waitFor(app.buttons["Play"].firstMatch)
     }
 
     /// Section 6 of, "Try first": the bars at rest, in a panel and on a screen that was opened, with

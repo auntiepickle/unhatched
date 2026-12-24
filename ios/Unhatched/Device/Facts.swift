@@ -4,19 +4,20 @@ import Foundation
 
 /// What plays, whoever has started it.
 struct NowPlaying: Equatable, Sendable {
-    enum Kind: Equatable, Sendable { case sound, spotify, card, other }
+    enum Kind: Equatable, Sendable { case sound, online, card, other }
 
     var kind: Kind
     var name: String
 
-    /// The Hatch's own text: "loop|Water", "spotify|Title - Artist", "card|path|start|tag", "stream|playing", "idle".
+    /// The Hatch's own text: "loop|Water", "card|path|start|tag", "stream|playing", "idle"; any
+    /// other first word is an online source's, with "Title - Artist".
     init?(report: String) {
         let parts = report.split(separator: "|", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
         guard parts.count == 2, !parts[0].isEmpty, parts[0] != "loop" else { return nil }
         switch parts[0] {
-        case "spotify": self.init(kind: .spotify, name: parts[1].isEmpty ? "Music" : parts[1])
         case "card": self.init(kind: .card, name: Self.story(parts[1]))
-        default: self.init(kind: .other, name: "Music or a story")
+        case "stream": self.init(kind: .other, name: "Music or a story")
+        default: self.init(kind: .online, name: parts[1].isEmpty ? "Music" : parts[1])
         }
     }
 
@@ -27,7 +28,7 @@ struct NowPlaying: Equatable, Sendable {
 
     /// "Title - Artist" in its two parts; anything else has only the first.
     var parts: (title: String, by: String) {
-        guard kind == .spotify, let dash = name.range(of: " - ", options: .backwards) else { return (name, "") }
+        guard kind == .online, let dash = name.range(of: " - ", options: .backwards) else { return (name, "") }
         return (String(name[..<dash.lowerBound]), String(name[dash.upperBound...]))
     }
 

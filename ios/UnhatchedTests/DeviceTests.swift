@@ -241,7 +241,7 @@ final class HatchStateTests: XCTestCase {
     func testNowPlaying() {
         XCTAssertNil(NowPlaying(report: "idle"))
         XCTAssertNil(NowPlaying(report: "loop|Water"))
-        XCTAssertEqual(NowPlaying(report: "spotify|Lullaby - Somebody"), NowPlaying(kind: .spotify, name: "Lullaby - Somebody"))
+        XCTAssertEqual(NowPlaying(report: "spotify|Lullaby - Somebody"), NowPlaying(kind: .online, name: "Lullaby - Somebody"))
         XCTAssertEqual(NowPlaying(report: "card|RestMini_Sounds/FiveLittleMonkeys_20210218.mp3|0.0|"),
                        NowPlaying(kind: .card, name: "Five Little Monkeys"))
         XCTAssertEqual(NowPlaying(report: "stream|playing")?.kind, .other)

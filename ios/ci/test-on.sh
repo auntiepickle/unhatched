@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # test-on.sh "iPhone Duo" iphone-duo: runs the built tests on one simulator, and puts its pictures into pictures/<slug>.
+# ONLY=testLampAndLight takes one test alone. "(only Class/testOne Class/testTwo)" in MESSAGE takes these.
+# A test that fails gets one more try: these machines lose an app now and then while they start it. The failure stays in the log.
 # For .github/workflows/ios.yml, after build-for-testing with -derivedDataPath build, and with the stand-in Hatch on port 8080.
 set -euo pipefail
 device=$1 slug=$2
@@ -22,14 +24,25 @@ fi
 xcrun simctl bootstatus "$udid" -b
 trap 'xcrun simctl shutdown "$udid" || true' EXIT
 
+only=(${ONLY:+"-only-testing:UnhatchedUITests/UnhatchedUITests/$ONLY"})
+some='\(only ([A-Za-z/ ]+)\)'
+if [[ "${MESSAGE:-}" =~ $some ]]; then
+  for test in ${BASH_REMATCH[1]}; do only+=("-only-testing:UnhatchedUITests/$test"); done
+fi
+echo "Tests: ${only[*]:-all}"
+
 passed=0
 xcodebuild test-without-building -project ios/Unhatched.xcodeproj -scheme Unhatched \
   -destination "platform=iOS Simulator,id=$udid" -derivedDataPath build \
-  -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 240 \
+  ${only[@]+"${only[@]}"} -retry-tests-on-failure -test-iterations 2 -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 240 \
   -resultBundlePath "$result" | xcbeautify --renderer github-actions || passed=$?
 
+# What the app has written down about its layout.
+xcrun simctl spawn "$udid" log show --last 90m --style compact --predicate 'subsystem == "io.github.auntiepickle.unhatched"' \
+  > "$pictures/app-log.txt" || true
+
 # simctl cannot fold the iPhone Duo, but it takes pictures of each of its screens (1 = outside, 3 = inside).
-if [[ "$slug" == iphone-duo ]]; then
+if [[ "$slug" == iphone-duo && -z "${only[*]-}" ]]; then
   xcrun simctl io "$udid" enumerate > "$pictures/duo-screens.txt" || true
   xcrun simctl install "$udid" build/Build/Products/Debug-iphonesimulator/Unhatched.app || true
   for open in rest sound settings; do       # "rest" opens nothing: the lamp alone

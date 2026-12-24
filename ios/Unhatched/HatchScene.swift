@@ -19,7 +19,7 @@ struct Command: Equatable, Sendable {
     static let lightOn = Command("light", "Light", "turn_on")
     static let lightOff = Command("light", "Light", "turn_off")
     static let soundOff = sound("Off")
-    /// Stops whatever plays, Spotify and playlists too. Older firmware has no such button.
+    /// Stops whatever plays, online music and playlists too. Older firmware has no such button.
     static let stop = Command("button", "Stop Sound", "press")
     /// Bedtime as it is set under Schedule. Older firmware has no such button.
     static let startBedtime = Command("button", "Start Bedtime", "press")

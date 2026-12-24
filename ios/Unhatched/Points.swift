@@ -4,12 +4,18 @@ import SwiftUI
 
 /// Short points, one below the other, in place of a paragraph.
 struct Points: View {
-    let points: [LocalizedStringKey]
+    let points: [Text]
     /// Steps, to be done in this order.
     var isNumbered = false
 
     init(_ points: [LocalizedStringKey], isNumbered: Bool = false) {
-        self.points = points
+        self.points = points.map { Text($0) }
+        self.isNumbered = isNumbered
+    }
+
+    /// Words that the Hatch sends: shown as they come.
+    init(verbatim points: [String], isNumbered: Bool = false) {
+        self.points = points.map { Text(verbatim: $0) }
         self.isNumbered = isNumbered
     }
 
@@ -20,7 +26,7 @@ struct Points: View {
                     Text(verbatim: isNumbered ? "\(at + 1)." : "\u{2022}")
                         .foregroundStyle(Color.dim)
                         .accessibilityHidden(!isNumbered)
-                    Text(points[at]).asDetail()
+                    points[at].asDetail()
                 }
                 .accessibilityElement(children: .combine)
             }

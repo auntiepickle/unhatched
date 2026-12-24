@@ -47,7 +47,7 @@ struct PlaySound: AppIntent {
 
 struct StopSound: AppIntent {
     static let title: LocalizedStringResource = "Stop the Sound"
-    static let description = IntentDescription("Stops what plays on the Hatch, Spotify too.")
+    static let description = IntentDescription("Stops whatever plays on the Hatch.")
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let hatch = try CurrentHatch()

@@ -5,51 +5,67 @@ import SwiftUI
 struct MusicScreen: View {
     let device: Device
     @Environment(AppModel.self) private var model
-    /// What the Hatch is called in the Spotify app. That is not always its own name.
-    @State private var receiver = ""
+    @State private var isSigningOut = false
 
-    private var status: String { device.state.value(ID.receiver) }
     private var reply: ShelfReply? { model.shelf?.reply }
-
-    private var hatch: String {
-        if !receiver.isEmpty { return receiver }
-        return device.name.isEmpty ? "Hatch" : device.name
-    }
 
     var body: some View {
         List {
-            online
-            if reply?.login == false { signingIn }
+            if let source = reply?.source {
+                online(source)
+                if reply?.login == false { signingIn(source) }
+            } else if reply != nil {
+                without
+            }
             if reply != nil { playlists }
             if device.state.has(ID.cardCopy) { copying }
         }
-        .onAppear { model.shelf?.refresh() }
-        .onChange(of: status) { model.shelf?.refresh() }        // signing in is done in the other app
-        .task { await askName() }
+        .task {                                             // signing in is done in another app
+            while !Task.isCancelled {
+                model.shelf?.refresh()
+                try? await Task.sleep(for: .seconds(5))
+            }
+        }
     }
 
-    private var online: some View {
-        let words = MusicWords.status(device.state.has(ID.receiver) ? status : nil, hatch: hatch)
-        return Section {
-            Text(words.name).foregroundStyle(Color.bright)
+    private func online(_ source: Source) -> some View {
+        Section {
+            Text(source.status.name).foregroundStyle(Color.bright)
             if let login = reply?.login { FactRow(name: "Online playlists", value: login ? "Signed in" : "Not signed in") }
+            if reply?.login == true, source.canSignOut == true {
+                Button("Sign the Hatch out") { isSigningOut = true }
+                    .accessibilityIdentifier("sign-out")
+                    .confirmationDialog("Sign the Hatch out of \(source.name)?", isPresented: $isSigningOut, titleVisibility: .visible) {
+                        Button("Sign out") { Task { await model.shelf?.signOut() } }
+                        Button("Stay signed in", role: .cancel) {}
+                    } message: {
+                        Text("Online playlists stop working until you sign it in again. That only works on the Hatch's own Wi-Fi, not over a VPN.")
+                    }
+            }
         } header: {
-            Text("Spotify").textCase(nil)
+            Text(source.name).textCase(nil)
         } footer: {
             // Not signed in: how it is done stands right below.
-            if reply?.login != false || status != "ready" { Text(words.does) }
+            if reply?.login != false || source.receiver != "ready" { Text(source.status.does) }
         }
         .asRows()
     }
 
-    private var signingIn: some View {
+    private func signingIn(_ source: Source) -> some View {
         Section {
-            Points(["Turn the volume down.", "On this Wi-Fi, open the Spotify app and play anything.", "Tap the speaker icon and pick \"\(hatch)\"."],
-                   isNumbered: true)
+            Points(verbatim: source.signingIn, isNumbered: true)
         } header: {
             Text("Sign the Hatch in").textCase(nil)
         } footer: {
-            Text("Once is enough. You need Spotify Premium.")
+            if let note = source.note { Text(source.filled(note)) }
+        }
+        .asRows()
+    }
+
+    /// It is off, or the firmware is older and does not say.
+    private var without: some View {
+        Section {
+            Points(["The Hatch plays its own sounds and playlists.", "Online music is off. It is turned on on the Hatch's own page: Settings, \"Music\"."])
         }
         .asRows()
     }
@@ -71,41 +87,12 @@ struct MusicScreen: View {
         }
         .asRows()
     }
-
-    private struct Receiver: Decodable {
-        let remoteName: String
-    }
-
-    private func askName() async {
-        guard receiver.isEmpty, device.state.has(ID.receiver) else { return }
-        guard let answer = try? await device.client.ask("GET", "/spotify_info?action=getInfo"), answer.code == 200 else { return }
-        if let known = try? JSONDecoder().decode(Receiver.self, from: answer.data) { receiver = known.remoteName }
-    }
 }
 
 // MARK: - The words
 
-/// As the web page says it (`spotifyPart`, `playlistsScreen` and `cardStatus` in hatch-config.js).
+/// As the web page says it (`cardStatus` in hatch-config.js).
 enum MusicWords {
-    /// `status` is the Hatch's own word; nil: this one cannot play from there at all.
-    static func status(_ status: String?, hatch: String) -> ButtonWords.Line {
-        guard let status else { return ButtonWords.Line(name: "Not available", does: "This Hatch can't play Spotify.") }
-        switch status {
-        case "starting":
-            return ButtonWords.Line(name: "Getting ready", does: "It takes about a minute and a half after you plug the Hatch in.")
-        case "ready":
-            return ButtonWords.Line(name: "Ready", does: "Start a playlist here. Or pick \"\(hatch)\" in the Spotify app, on the same Wi-Fi.")
-        case "connected":
-            return ButtonWords.Line(name: "Connected", does: "Press play in the Spotify app.")
-        case "playing":
-            return ButtonWords.Line(name: "Playing", does: "Choose music in the Spotify app, or a playlist here.")
-        case "off-after-crash":
-            return ButtonWords.Line(name: "Turned off", does: "Spotify ran into trouble. To get it back, restart the Hatch: Settings, \"This Hatch\".")
-        default:
-            return ButtonWords.Line(name: "Not ready yet", does: "The Hatch hasn't said yet whether Spotify is ready.")
-        }
-    }
-
     /// "syncing 3/40", "done: 40/40", "stopped: 3/40"; "" while there is nothing to say.
     static func copying(_ status: String) -> String {
         if status.isEmpty || status == "idle" { return "" }

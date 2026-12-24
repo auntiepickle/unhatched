@@ -115,3 +115,40 @@ final class PoseTests: XCTestCase {
         XCTAssertEqual(pose.lamp(.rest), .zero)
     }
 }
+
+/// Measuring has to come to an end, whatever iOS answers.
+@MainActor
+final class RoomMemoryTests: XCTestCase {
+    private func room(_ height: CGFloat, top: CGFloat = 82) -> Pose.Room {
+        Pose.Room(window: CGSize(width: 466, height: 678), free: CGRect(x: 0, y: top, width: 382, height: height))
+    }
+
+    func testTheSameRoomIsToldOnce() {
+        let memory = RoomMemory()
+        XCTAssertNotNil(memory.take(room(562), at: 0))
+        XCTAssertNil(memory.take(room(562), at: 1))
+        XCTAssertNil(memory.take(room(562.3), at: 2), "Rounding is no change")
+        XCTAssertNotNil(memory.take(room(500), at: 3))
+        XCTAssertNotNil(memory.take(room(562), at: 6), "Back again later is a change")
+    }
+
+    func testToAndFroEndsWithTheSmallerOne() {
+        for first in [CGFloat(562), 500] {
+            let memory = RoomMemory()
+            var last: Pose.Room?, told = 0
+            for step in 0..<200 {
+                let height: CGFloat = step.isMultiple(of: 2) ? first : 1062 - first
+                if let new = memory.take(room(height), at: Double(step) / 1000) { last = new; told += 1 }
+            }
+            XCTAssertLessThanOrEqual(told, 6)
+            XCTAssertEqual(last?.free.height, 500)
+        }
+    }
+
+    func testWhatIsNoNumberIsLeftOut() {
+        let memory = RoomMemory()
+        XCTAssertNil(memory.take(room(.nan), at: 0))
+        XCTAssertNil(memory.take(Pose.Room(window: .zero, free: .zero), at: 0))
+        XCTAssertNotNil(memory.take(room(562), at: 0))
+    }
+}

@@ -73,6 +73,8 @@ final class PlayerUITests: XCTestCase {
         // Without dragging: the menu of a row moves it.
         tap(app.buttons["Rain, goes on"].firstMatch)
         tap(app.buttons["Move up"].firstMatch)
+        XCTAssertTrue(app.buttons["Move up"].firstMatch.waitForNonExistence(timeout: patience))
+        sleep(1)                                    // a tap while the menu goes away is lost
         expectText("playlist-summary", "Rain 30 min, then Brahms until you stop it.")
 
         // Cancel asks, and Stay stays.
@@ -106,6 +108,12 @@ final class PlayerUITests: XCTestCase {
         picture("sounds-largest-text")
         let list = row("Quiet Piano")
         reach(list)
+        // A row this tall can have its middle under the bar at the bottom, and a tap goes to the middle.
+        if list.frame.midY > app.frame.maxY - 140 {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.6))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.35)))
+            sleep(1)
+        }
         list.tap()
         waitFor(app.navigationBars["Playlist"])
         sleep(2)
@@ -117,7 +125,7 @@ final class PlayerUITests: XCTestCase {
     @MainActor
     private func openSounds(_ more: String...) {
         XCUIDevice.shared.orientation = .portrait
-        app.launchArguments = ["-testHost", "localhost:8080", "-testLogin", "hatch:test", "-testOpen", "sound", "-testReset"] + more
+        app.launchArguments = ["-testHost", "localhost:8080", "-testLogin", "hatch:test", "-testOpen", "sound", "-testReset", "-testRest", "600"] + more
         app.launch()
         let all = app.buttons["All sounds"].firstMatch
         waitFor(all)
@@ -145,8 +153,10 @@ final class PlayerUITests: XCTestCase {
 
     @MainActor
     private func reach(_ element: XCUIElement) {
+        // A list makes its rows only when they come near.
+        _ = element.waitForExistence(timeout: 5)
+        for _ in 0..<12 where !(element.exists && element.isHittable) { app.swipeUp() }
         waitFor(element)
-        for _ in 0..<8 where !element.isHittable { app.swipeUp() }
     }
 
     @MainActor
