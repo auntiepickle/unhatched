@@ -339,7 +339,7 @@ final class AppModel {
     /// The button stays Stop until two seconds after the last tap: a second tap must not start the sound again.
     func stopSound() {
         guard let device else { return }
-        device.once("play") { if device.state.nowPlaying != nil { device.stopSound() } }
+        device.once("play") { if device.state.nowPlaying != nil || shelf?.isStarting == true { device.stopSound() } }
         isStopping = true
         stopping?.cancel()
         stopping = Task {

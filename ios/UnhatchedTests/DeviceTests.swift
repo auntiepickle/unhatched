@@ -297,6 +297,7 @@ final class HatchStateTests: XCTestCase {
         XCTAssertTrue(state.plan(at: 12 * 60).hasPrefix("Nothing happens by itself until"))
         XCTAssertNotNil(state.scheduleNote(at: 20 * 60, turnedOn: false), "Tonight's bedtime has passed")
         XCTAssertNil(state.scheduleNote(at: 12 * 60, turnedOn: false))
+        XCTAssertEqual(state.scheduleNote(at: 20 * 60, turnedOn: true)?.hasPrefix("The schedule is on now, also for wake-up at "), true, "It ends the night, too")
     }
 }
 

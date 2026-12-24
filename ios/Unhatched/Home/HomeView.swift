@@ -30,7 +30,8 @@ struct HomeView: View {
                 LampStage(device: device, place: pose.lamp(moment, need: need), isSeen: pose.isLampSeen(moment))
             }
             .overlay { HomeFront(device: device, pose: pose, room: need, need: $need) }
-            .onChange(of: self.need) { _, new in if model.panel != nil, new > highest { highest = new } }
+            .onChange(of: self.need) { _, new in if model.panel != nil, !model.isUnfolded, new > highest { highest = new } }
+            .onChange(of: model.panel == nil) { highest = 0 }
             .onChange(of: window.size) { highest = 0 }
             .onChange(of: typeSize) { highest = 0 }
             .onChange(of: pose.fold != nil, initial: true) { _, isOpen in model.unfolded(isOpen) }
@@ -135,7 +136,9 @@ private struct HomeFront: View {
         GeometryReader { _ in
             ZStack {
                 if model.screens.isEmpty {
-                    content(least: pose.isWide ? page.height : 0).transition(.opacity)
+                    // The point at each side keeps the taps of the bars: a scroll view that touches the edge of the safe area
+                    // reaches below it unseen, and on the iPhone Duo it lay across the column and took the taps on Play.
+                    content(least: pose.isWide ? page.height : 0).padding(.horizontal, 1).transition(.opacity)
                 }
             }
             .frame(width: page.width, height: page.height, alignment: .top)

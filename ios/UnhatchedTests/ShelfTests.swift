@@ -438,6 +438,23 @@ final class ShelfTests: XCTestCase {
         XCTAssertNil(shelf.lastToPlay)
     }
 
+    /// At night Play never begins hours of stories; and a list that cannot start is not tried for ever.
+    func testWhatPlayDoesNotStart() async {
+        await open(Answer.new(now: piano, at: #"{"n":0,"id":"track:a","left":100}"#), hour: 2)
+        way.set("GET /playlists", Answer.new())
+        shelf.refresh()
+        await wait("it is over") { self.shelf.current == nil }
+        XCTAssertEqual(shelf.lastToPlay?.id, piano, "The clock is on: it is no night yet")
+        report([#"{"name_id":"switch/Clock Display","id":"switch-clock_display","value":false,"state":"OFF"}"#])
+        XCTAssertNil(shelf.lastToPlay)
+        report([#"{"name_id":"switch/Clock Display","id":"switch-clock_display","value":true,"state":"ON"}"#])
+        way.set("do=play", Answer.new(state: "gone"))
+        device.playAgain()
+        XCTAssertTrue(shelf.isStarting)
+        await wait("given up") { self.device.kept.lastList == nil }
+        XCTAssertFalse(shelf.isStarting)
+    }
+
     /// A playlist for bedtime is nothing while the schedule is off.
     func testAtBedtime() async throws {
         await open(Answer.new())

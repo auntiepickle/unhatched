@@ -24,6 +24,18 @@ fi
 xcrun simctl bootstatus "$udid" -b
 trap 'xcrun simctl shutdown "$udid" || true' EXIT
 
+# A simulator that has just started keeps all of the machine busy with its own services, and the first test then waits in vain
+# for the app's answer. So: start the app once, and wait until it has become quiet, three minutes at most.
+xcrun simctl install "$udid" build/Build/Products/Debug-iphonesimulator/Unhatched.app || true
+xcrun simctl launch "$udid" io.github.auntiepickle.unhatched -testReset || true
+for (( waited = 0; waited < 180; waited += 10 )); do
+  sleep 10
+  idle="$(top -l 2 -n 0 -s 3 | awk '/^CPU usage/ { idle = $7 } END { print int(idle) }')" || idle=0
+  echo "After $((waited + 10)) s the machine is ${idle:-0} % idle"
+  if (( waited >= 20 && ${idle:-0} >= 60 )); then break; fi
+done
+xcrun simctl terminate "$udid" io.github.auntiepickle.unhatched || true
+
 only=(${ONLY:+"-only-testing:UnhatchedUITests/UnhatchedUITests/$ONLY"})
 some='\(only ([A-Za-z/ ]+)\)'
 if [[ "${MESSAGE:-}" =~ $some ]]; then
@@ -32,10 +44,27 @@ if [[ "${MESSAGE:-}" =~ $some ]]; then
 fi
 echo "Tests: ${only[*]:-all}"
 
+# An app that hangs says nothing in its log. One that computes for ten seconds and more gets its stack written down.
+watch_the_app() {
+  local pid busy=0 taken=0
+  while (( taken < 8 )); do
+    sleep 5
+    pid="$(pgrep -nx Unhatched)" || { busy=0; continue; }
+    if awk -v cpu="$(ps -o %cpu= -p "$pid" || echo 0)" 'BEGIN { exit !(cpu > 80) }'; then busy=$((busy + 1)); else busy=0; fi
+    if (( busy >= 2 )); then
+      taken=$((taken + 1)) busy=0
+      sample "$pid" 2 -mayDie -file "$pictures/busy-$(date -u +%H.%M.%S).txt" > /dev/null 2>&1 || true
+    fi
+  done
+}
+watch_the_app &
+watcher=$!
+trap 'kill "$watcher" 2> /dev/null || true; xcrun simctl shutdown "$udid" || true' EXIT
+
 passed=0
 xcodebuild test-without-building -project ios/Unhatched.xcodeproj -scheme Unhatched \
   -destination "platform=iOS Simulator,id=$udid" -derivedDataPath build \
-  ${only[@]+"${only[@]}"} -retry-tests-on-failure -test-iterations 2 -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 240 \
+  ${only[@]+"${only[@]}"} -retry-tests-on-failure -test-iterations 2 -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 480 \
   -resultBundlePath "$result" | xcbeautify --renderer github-actions || passed=$?
 
 # What the app has written down about its layout.
@@ -60,6 +89,8 @@ if [[ "$slug" == iphone-duo && -z "${only[*]-}" ]]; then
 fi
 
 if [[ -d "$result" ]]; then
+  # Each test with its result and the words of its failure: the step's own log cannot be read before the whole run is over.
+  xcrun xcresulttool get test-results tests --path "$result" > "$pictures/results.json" || true
   xcrun xcresulttool export attachments --path "$result" --output-path "exported/$slug"
   jq -r '.[].attachments[] | [.exportedFileName, .suggestedHumanReadableName] | @tsv' "exported/$slug/manifest.json" |
     while IFS=$'\t' read -r file name; do

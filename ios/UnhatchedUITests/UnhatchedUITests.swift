@@ -212,16 +212,22 @@ final class UnhatchedUITests: XCTestCase {
         waitFor(app.buttons["All sounds"].firstMatch)
         sleep(2)
         picture("glass-sound")
+        let play = app.buttons["Play"].firstMatch, stop = app.buttons["Stop"].firstMatch
+        if stop.exists { tap(stop) }                // a test before this one has left it on
+        tap(play)                                   // the bars beside a panel take a tap, too
+        waitFor(stop)
+        tap(stop)
+        waitFor(play)
 
         launch(home)
         waitForLamp()
-        if app.buttons["Play"].firstMatch.exists { tap(app.buttons["Play"].firstMatch) }
+        tap(play)
         let line = element("playing")               // at rest it says what plays, and leads there
         if !app.buttons["All sounds"].exists {      // the open iPhone Duo has its tools there instead
             waitFor(line)
             sleep(1)
             picture("glass-rest")
-            waitFor(app.buttons["Stop"].firstMatch)     // the line says before, too, what Play would start
+            waitFor(stop)                           // the line says before, too, what Play would start
             line.tap()
             waitFor(app.navigationBars["Player"])
         }
@@ -229,8 +235,8 @@ final class UnhatchedUITests: XCTestCase {
         launch(home + ["-testOpen", "light"])       // as it was
         waitFor(level)
         level.adjust(toNormalizedSliderPosition: 0.15)
-        tap(app.buttons["Stop"].firstMatch)
-        waitFor(app.buttons["Play"].firstMatch)
+        tap(stop)
+        waitFor(play)
     }
 
     /// Each way to start, while the Hatch plays already. The app once measured its home without end then, and never showed it.
