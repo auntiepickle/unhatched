@@ -40,7 +40,7 @@ struct ShelfReply: Decodable, Equatable, Sendable {
     var at: Place?
     var ownMax: Int?
     var own: [Own]?
-    /// nil: no add-on has brought one, or the firmware is older than add-ons.
+    /// nil: it is off, or the firmware is older and does not say.
     var source: Source?
 }
 

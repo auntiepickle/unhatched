@@ -1,6 +1,6 @@
 import Foundation
 
-/// The online source of music that an add-on has brought to the Hatch (docs/addons.md in the firmware). Everything the app shows or
+/// The online source of music that somebody has turned on on the Hatch's own page (docs/spotify.md). Everything the app shows or
 /// says about one comes from the Hatch, so a new one needs no new app.
 struct Source: Decodable, Equatable, Sendable {
     /// Where pictures are. `list` takes a playlist's `image`; `song` is a question, and its answer names the picture.

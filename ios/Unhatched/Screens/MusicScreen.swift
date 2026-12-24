@@ -62,10 +62,10 @@ struct MusicScreen: View {
         .asRows()
     }
 
-    /// Older firmware says nothing about its source either, and may well have one.
+    /// It is off, or the firmware is older and does not say.
     private var without: some View {
         Section {
-            Points(["The Hatch plays its own sounds and playlists.", "Online music comes with an add-on, if its firmware has one."])
+            Points(["The Hatch plays its own sounds and playlists.", "Online music is off. It is turned on on the Hatch's own page: Settings, \"Music\"."])
         }
         .asRows()
     }
