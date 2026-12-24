@@ -207,6 +207,8 @@ final class PlayerUITests: XCTestCase {
         let field = app.textFields.matching(identifier: "search").allElementsBoundByIndex.last { $0.isHittable } ?? app.textFields["search"].firstMatch
         waitFor(field)
         field.tap()
+        // The first keyboard of a slow machine takes its time, and typing does not wait for it.
+        if !app.keyboards.firstMatch.waitForExistence(timeout: 40) { field.tap() }
         field.typeText(text + "\n")
     }
 
@@ -220,15 +222,17 @@ final class PlayerUITests: XCTestCase {
 
     @MainActor
     private func goBack(from name: String) {
-        // In the Duo's side column the button is not part of the bar, and has no words.
-        let known = [app.navigationBars[name].buttons.firstMatch, app.buttons["BackButton"].firstMatch]
-        if let back = known.first(where: { $0.exists && $0.isHittable }) {
+        // In the Duo's side column the button is not part of the bar, and has no words. A page below has one at the same place:
+        // the one in front comes last.
+        let inColumn = app.buttons.matching(identifier: "BackButton").allElementsBoundByIndex.reversed()
+        let back = ([app.navigationBars[name].buttons.firstMatch] + inColumn).first { $0.exists && $0.isHittable }
+        if let back {
             back.tap()
         } else {
             let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
             edge.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5)))
         }
-        XCTAssertTrue(app.navigationBars[name].waitForNonExistence(timeout: patience), "\(name) is still open")
+        XCTAssertTrue(app.navigationBars[name].waitForNonExistence(timeout: patience), "\(name) is still open after \(back == nil ? "the swipe" : "the tap")")
         sleep(1)
     }
 
