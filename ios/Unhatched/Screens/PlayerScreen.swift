@@ -36,7 +36,7 @@ struct PlayerScreen: View {
             list
         } else {
             list.listHead {
-                PlayerHead(device: device, shelf: shelf, id: id, isPanel: true).padding(.horizontal, 16).padding(.bottom, 8)
+                PlayerHead(device: device, shelf: shelf, id: id, isPanel: true).padding(.horizontal, 15).padding(.bottom, 8)
             }
         }
     }

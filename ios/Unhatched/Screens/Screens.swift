@@ -68,7 +68,10 @@ struct ScreenView: View {
     var body: some View {
         page
             .scrollContentBackground(.hidden)
-            .contentMargins(.horizontal, 16, for: .scrollContent)       // as the panels of the home and the player's head
+            // 16 points at each side, as the panels of the home and the player's head. One of them lies outside the list: a list
+            // that touches the edge of the safe area reaches below it, and its cards then end under the iPhone Duo's column.
+            .contentMargins(.horizontal, 15, for: .scrollContent)
+            .padding(.horizontal, 1)
             .clearLowerEdge()
             .background(Color.ground.ignoresSafeArea())
             .navigationTitle(screen.title)
