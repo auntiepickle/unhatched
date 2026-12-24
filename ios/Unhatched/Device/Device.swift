@@ -1,5 +1,6 @@
 import Accessibility
 import Foundation
+import OSLog
 import Observation
 
 /// The Hatch on the screen: listens to it, sends what is asked for, and says how much of what it knows is true. The screens
@@ -436,6 +437,7 @@ final class Device {
 
     /// The Play of the bars: a paused playlist goes on, else what played last starts again, a playlist or a sound.
     func playAgain() {
+        Logger(subsystem: "io.github.auntiepickle.unhatched", category: "tap").notice("playAgain, current \(self.isCurrent), last \(self.lastSound, privacy: .public)")
         if let resumeList, resumeList() { return }
         play(lastSound)
     }

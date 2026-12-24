@@ -233,6 +233,34 @@ final class UnhatchedUITests: XCTestCase {
         waitFor(app.buttons["Play"].firstMatch)
     }
 
+    /// Which part of the home takes the tap on Play away?
+    @MainActor
+    func testPlayAtRest() {
+        var said: [String] = []
+        for front in ["inset", "clip", "edges", "all"] {
+            for panel in ["rest", "sound"] {
+                launch(home + ["-testFront", front, "-testOpen", panel])
+                let play = app.buttons["Play"].firstMatch, stop = app.buttons["Stop"].firstMatch
+                waitFor(play)
+                sleep(3)
+                var line = "\(front) \(panel):"
+                play.tap()
+                line += " Play \(stop.waitForExistence(timeout: 5) ? "ok" : "nothing"),"
+                if stop.exists { stop.tap(); line += " Stop \(play.waitForExistence(timeout: 12) ? "ok" : "nothing")," }
+                app.buttons["Clock"].firstMatch.tap()
+                line += " Clock \(app.buttons["All faces"].firstMatch.waitForExistence(timeout: 5) ? "ok" : "nothing"),"
+                app.buttons["Light"].firstMatch.tap()
+                line += " Light \(app.sliders["Brightness"].firstMatch.waitForExistence(timeout: 5) ? "ok" : "nothing")"
+                said.append(line)
+            }
+        }
+        let note = XCTAttachment(string: said.joined(separator: "\n"))
+        note.name = "play-at-rest"
+        note.lifetime = .keepAlways
+        add(note)
+        XCTAssertFalse(said.joined().contains("nothing"), said.joined(separator: " | "))
+    }
+
     /// Each way to start, while the Hatch plays already. The app once measured its home without end then, and never showed it.
     @MainActor
     func testStartsWhileItPlays() {

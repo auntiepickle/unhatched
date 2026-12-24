@@ -1,3 +1,4 @@
+import OSLog
 import SwiftUI
 
 // What iOS has only since version 26 or 27, in one place, each with what the app does without it. Nothing else in the app asks
@@ -60,13 +61,15 @@ extension View {
         }
     }
 
-    /// What stands still over a list: the rows go under it, and iOS makes them fade there.
-    @ViewBuilder
+    /// What stands still over a list: the rows go under it and fade there. Not with iOS's own `safeAreaBar`: its blur reached far
+    /// below the head and hid the first rows (seen on the iPhone Duo, iOS 27.1).
     func listHead<Head: View>(@ViewBuilder _ head: () -> Head) -> some View {
-        if #available(iOS 26.0, *) {
-            safeAreaBar(edge: .top, spacing: 0, content: head)
-        } else {
-            safeAreaInset(edge: .top, spacing: 0, content: head)
+        safeAreaInset(edge: .top, spacing: 0) {
+            head().background {
+                LinearGradient(stops: [.init(color: .ground, location: 0), .init(color: .ground, location: 0.5), .init(color: .ground.opacity(0), location: 1)],
+                               startPoint: .top, endPoint: .bottom)
+                    .allowsHitTesting(false)
+            }
         }
     }
 
@@ -111,10 +114,14 @@ private struct Bars: ViewModifier {
 
 private struct BarButton: View {
     let item: BarItem
+    private static let log = Logger(subsystem: "io.github.auntiepickle.unhatched", category: "tap")
 
     var body: some View {
         // Only a plain button with a title and a symbol: iOS leaves any other view lying across.
-        Button(item.title, systemImage: item.symbol, action: item.act)
+        Button(item.title, systemImage: item.symbol) {
+            Self.log.notice("bar button \(item.title, privacy: .public)")
+            item.act()
+        }
             .symbolVariant(.fill)
             .fontWeight(.semibold)
             .tint(item.isOn || item.place == .confirming ? Color.coral : item.isQuiet ? Color.dim : Color.bright)
@@ -139,11 +146,15 @@ private struct MoreItems: View {
 }
 
 private extension [BarItem] {
-    /// Between two buttons of the lower bar that do not belong together. One that is alone there stands at the end, too:
-    /// Stop and Play have the same place on every screen.
+    /// Between two buttons of the lower bar that do not belong together.
     func hasSpacer(before at: Int) -> Bool {
-        guard at < count, self[at].place == .bottom, !self[at].isJoined else { return false }
-        return at > 0 && self[at - 1].place == .bottom || filter { $0.place == .bottom }.count == 1
+        guard at > 0, at < count, !self[at].isJoined else { return false }
+        return self[at].place == .bottom && self[at - 1].place == .bottom
+    }
+
+    /// The only button of the lower bar. It stands at the end: Stop and Play have the same place on every screen.
+    func isAlone(_ at: Int) -> Bool {
+        at < count && self[at].place == .bottom && filter { $0.place == .bottom }.count == 1
     }
 }
 
@@ -184,7 +195,7 @@ private struct NewBar: ToolbarContent {
 
     @ToolbarContentBuilder
     private func place(_ at: Int) -> some ToolbarContent {
-        if isSpread, items.hasSpacer(before: at) {
+        if isSpread, items.hasSpacer(before: at) || items.isAlone(at) {
             ToolbarSpacer(.flexible, placement: .bottomBar)
         } else if !isSpread, !isOneBar, at > 1, at == items.count - 1, items.hasSpacer(before: at) {
             ToolbarSpacer(.fixed, placement: .bottomBar)            // in the column Stop has a piece of glass of its own, too
@@ -241,7 +252,7 @@ private struct OldBar: ToolbarContent {
 
     @ToolbarContentBuilder
     private func place(_ at: Int) -> some ToolbarContent {
-        if isSpread, items.hasSpacer(before: at) {
+        if isSpread, items.hasSpacer(before: at) || items.isAlone(at) {
             ToolbarItem(placement: .bottomBar) { Spacer() }
         }
         if at < items.count {

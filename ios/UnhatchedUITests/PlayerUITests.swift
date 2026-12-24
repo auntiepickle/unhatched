@@ -127,7 +127,7 @@ final class PlayerUITests: XCTestCase {
         reach(pack)
         pack.tap()
         waitFor(app.navigationBars["Sound pack"])
-        waitFor(row("3, Fog on the Pier"))
+        waitFor(app.buttons.matching(NSPredicate(format: "label BEGINSWITH '3, Fog on the Pier'")).firstMatch)
         let night = app.switches["Play it at bedtime"].firstMatch
         waitFor(night)
         night.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()

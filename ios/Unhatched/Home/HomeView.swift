@@ -27,10 +27,11 @@ struct HomeView: View {
                     }
             }
             .overlay {
-                LampStage(device: device, place: pose.lamp(moment, need: need), isSeen: pose.isLampSeen(moment))
+                if TestArguments.front != "nolamp" { LampStage(device: device, place: pose.lamp(moment, need: need), isSeen: pose.isLampSeen(moment)) }
             }
-            .overlay { HomeFront(device: device, pose: pose, room: need, need: $need) }
-            .onChange(of: self.need) { _, new in if model.panel != nil, new > highest { highest = new } }
+            .overlay { if TestArguments.front != "none" { HomeFront(device: device, pose: pose, room: need, need: $need) } }
+            .onChange(of: self.need) { _, new in if model.panel != nil, !model.isUnfolded, new > highest { highest = new } }
+            .onChange(of: model.panel == nil) { highest = 0 }
             .onChange(of: window.size) { highest = 0 }
             .onChange(of: typeSize) { highest = 0 }
             .onChange(of: pose.fold != nil, initial: true) { _, isOpen in model.unfolded(isOpen) }
@@ -134,8 +135,15 @@ private struct HomeFront: View {
         let page = pose.page(model.panel == nil ? .rest : .panel, need: room)
         GeometryReader { _ in
             ZStack {
-                if model.screens.isEmpty {
-                    content(least: pose.isWide ? page.height : 0).transition(.opacity)
+                if TestArguments.front == "noscroll" {
+                    RestLine(device: device, glass: glass)
+                } else if model.screens.isEmpty {
+                    switch TestArguments.front {
+                    case "inset": content(least: pose.isWide ? page.height : 0).padding(.horizontal, 1).transition(.opacity)
+                    case "clip": content(least: pose.isWide ? page.height : 0).clipped().contentShape(Rectangle()).transition(.opacity)
+                    case "edges": content(least: pose.isWide ? page.height : 0).ignoresSafeArea().transition(.opacity)
+                    default: content(least: pose.isWide ? page.height : 0).transition(.opacity)
+                    }
                 }
             }
             .frame(width: page.width, height: page.height, alignment: .top)

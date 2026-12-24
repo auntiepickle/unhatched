@@ -22,6 +22,9 @@ enum TestArguments {
     /// Both only until the pictures have answered section 6 of the design.
     static var bar: String? { value(after: "-testBar") }
 
+    /// -testFront none, noscroll or nolamp: without this part of the home, to find what takes a tap away from the bars.
+    static var front: String? { value(after: "-testFront") }
+
     private static func has(_ name: String) -> Bool { arguments.contains(name) }
 
     private static func value(after name: String) -> String? {

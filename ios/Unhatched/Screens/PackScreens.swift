@@ -30,10 +30,12 @@ struct PacksScreen: View {
 
     private var isRemoving: Binding<Bool> { Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }) }
 
-    /// A link to one pack has done its work when the pack is on the Hatch.
+    /// A link to one pack has done its work when the pack is on the Hatch, or on its way.
     private func isShown(_ collection: PackCollection) -> Bool {
-        collection.packs.count > 1 || !collection.packs.allSatisfy { packs.pack($0.id) != nil }
+        collection.packs.count > 1 || !collection.packs.allSatisfy { isDone($0) }
     }
+
+    private func isDone(_ offer: PackOffer) -> Bool { packs.pack(offer.id).map { $0.isWhole || $0.isUnderWay } ?? false }
 
     // MARK: - On the Hatch
 
@@ -136,13 +138,14 @@ struct PacksScreen: View {
                 } else {
                     Text(here.n > 0 ? "\(here.on) of \(here.n)" : "Added").font(.subheadline).foregroundStyle(Color.dim).monospacedDigit()
                 }
-            } else {
+            }
+            if !isDone(offer) {
                 Button { Task { await packs.add(offer) } } label: {
                     Image(systemName: "plus.circle").font(.title2).foregroundStyle(Color.bright).frame(width: 44, height: 44).contentShape(Rectangle())
                 }
                 .disabled(packs.asking.contains(offer.id) || !hasRoom)
                 .opacity(hasRoom ? 1 : 0.4)
-                .accessibilityLabel("Add \(offer.name)")
+                .accessibilityLabel(here == nil ? "Add \(offer.name)" : "Load the rest of \(offer.name)")
             }
         }
         .buttonStyle(.borderless)

@@ -50,11 +50,25 @@ enum SoundKind: String, CaseIterable, Sendable {
         (.noise, ["noise", "static", "hum"]),
     ]
 
+    /// The rules by their words, for a quick answer: a list asks for each of its hundred and more sounds whenever it is drawn.
+    private static let ruleOfWord: [String: Int] = {
+        var known: [String: Int] = [:]
+        for (at, rule) in rules.enumerated() { for word in rule.1 where known[word] == nil && !word.contains(" ") { known[word] = at } }
+        return known
+    }()
+    private static let phrases: [(text: String, rule: Int)] = rules.enumerated().flatMap { at, rule in
+        rule.1.filter { $0.contains(" ") }.map { (text: " " + $0 + " ", rule: at) }
+    }
+
     /// By whole words: a "train" is not in "training".
     init(of name: String) {
-        let words = name.lowercased().split { !($0.isLetter || $0.isNumber) }.joined(separator: " ")
-        let text = " \(words) "
-        self = Self.rules.first { rule in rule.1.contains { text.contains(" \($0) ") } }?.0 ?? .other
+        let words = name.lowercased().split { !($0.isLetter || $0.isNumber) }.map { String($0) }
+        var first = words.compactMap { Self.ruleOfWord[$0] }.min() ?? Int.max
+        if words.count > 1 {
+            let text = " " + words.joined(separator: " ") + " "
+            for phrase in Self.phrases where phrase.rule < first && text.contains(phrase.text) { first = phrase.rule }
+        }
+        self = first == Int.max ? .other : Self.rules[first].0
     }
 
     /// The sound with this name, or the first one like it: the Hatch's files may be called something else.

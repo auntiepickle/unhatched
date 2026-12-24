@@ -63,11 +63,12 @@ extension HatchState {
     /// It runs only at its exact minute, so a bedtime that has passed starts tomorrow. nil: there is nothing to say.
     func scheduleNote(at minute: Int, turnedOn: Bool) -> String? {
         guard let bed = minutes(ID.bedtime), let up = minutes(ID.wakeTime) else { return nil }
+        let isOn = turnedOn ? "The schedule is on now, also for wake-up at \(DayTime.text(up)). " : ""
         if bed > up, minute < up {
-            return "The next bedtime is at \(DayTime.text(bed)). For the rest of this night, tap Bedtime under Scenes."
+            return isOn + "The next bedtime is at \(DayTime.text(bed)). For the rest of this night, tap Bedtime under Scenes."
         }
         if minute >= bed, bed > up || minute < up {
-            return "It's past \(DayTime.text(bed)), so this starts tomorrow. For tonight, tap Bedtime under Scenes."
+            return isOn + "It's past \(DayTime.text(bed)), so this starts tomorrow. For tonight, tap Bedtime under Scenes."
         }
         return turnedOn ? "The schedule is on now: \(DayTime.text(bed)) to \(DayTime.text(up)), every day." : nil
     }

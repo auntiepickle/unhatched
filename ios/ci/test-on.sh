@@ -32,6 +32,23 @@ if [[ "${MESSAGE:-}" =~ $some ]]; then
 fi
 echo "Tests: ${only[*]:-all}"
 
+# An app that hangs says nothing in its log. One that computes for ten seconds and more gets its stack written down.
+watch_the_app() {
+  local pid busy=0 taken=0
+  while (( taken < 8 )); do
+    sleep 5
+    pid="$(pgrep -nx Unhatched)" || { busy=0; continue; }
+    if awk -v cpu="$(ps -o %cpu= -p "$pid" || echo 0)" 'BEGIN { exit !(cpu > 80) }'; then busy=$((busy + 1)); else busy=0; fi
+    if (( busy >= 2 )); then
+      taken=$((taken + 1)) busy=0
+      sample "$pid" 2 -mayDie -file "$pictures/busy-$(date -u +%H.%M.%S).txt" > /dev/null 2>&1 || true
+    fi
+  done
+}
+watch_the_app &
+watcher=$!
+trap 'kill "$watcher" 2> /dev/null || true; xcrun simctl shutdown "$udid" || true' EXIT
+
 passed=0
 xcodebuild test-without-building -project ios/Unhatched.xcodeproj -scheme Unhatched \
   -destination "platform=iOS Simulator,id=$udid" -derivedDataPath build \

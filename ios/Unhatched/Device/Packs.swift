@@ -224,7 +224,7 @@ final class Packs {
     /// The Hatch keeps 200 MB of its card free. Nobody knows when it has not counted, or the link does not say.
     func hasRoom(for offer: PackOffer) -> Bool {
         guard let free = reply?.free, let bytes = offer.bytes else { return true }
-        return bytes + 200_000_000 < free
+        return bytes < free - 200_000_000        // the link's number can be any: nothing is added to it
     }
     var isFull: Bool { packs.count >= reply?.max ?? 8 }
 
@@ -242,7 +242,7 @@ final class Packs {
     }
 
     func add(_ offer: PackOffer) async {
-        guard await ask(for: offer.id, from: offer.place) else { return }
+        guard await ask(for: offer.id, from: offer.place) else { return }          // also the rest of one, from a new place
         device.say("The Hatch loads \(offer.name) whenever no sound plays. You can put the phone away.")
     }
 
@@ -258,7 +258,7 @@ final class Packs {
         let answer = try? await way.ask("POST", "/packs", form: form)
         if take(answer) { return true }
         switch answer?.code {
-        case 400 where place == nil: device.say("The Hatch doesn't know where this pack came from. Use its link again.")
+        case 400 where place == nil: device.say("The Hatch doesn't know where this pack came from. Look at its link below, and load the rest there.")
         case 409: device.say("The Hatch has room for \(reply?.max ?? 8) sound packs. Remove one first.")
         case 507: device.say("There is not enough room on the Hatch's card.")
         case 500: device.say("The Hatch is still looking at its card. Try again in a moment.")
