@@ -235,6 +235,9 @@ final class PlayerUITests: XCTestCase {
     @MainActor
     private func tap(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         waitFor(element, file: file, line: line)
+        // A button that has something for the Hatch waits until it answers, and these machines are slow.
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: element)
+        XCTAssertEqual(XCTWaiter().wait(for: [ready], timeout: patience), .completed, "\(element) stays disabled", file: file, line: line)
         element.tap()
     }
 

@@ -215,7 +215,7 @@ final class UnhatchedUITests: XCTestCase {
 
         launch(home)
         waitForLamp()
-        if app.buttons["Play"].firstMatch.exists { app.buttons["Play"].firstMatch.tap() }
+        if app.buttons["Play"].firstMatch.exists { tap(app.buttons["Play"].firstMatch) }
         let line = element("playing")               // at rest it says what plays, and leads there
         if !app.buttons["All sounds"].exists {      // the open iPhone Duo has its tools there instead
             waitFor(line)
@@ -238,7 +238,7 @@ final class UnhatchedUITests: XCTestCase {
     func testStartsWhileItPlays() {
         launch(home)
         waitForLamp()
-        if app.buttons["Play"].firstMatch.exists { app.buttons["Play"].firstMatch.tap() }
+        if app.buttons["Play"].firstMatch.exists { tap(app.buttons["Play"].firstMatch) }
         waitFor(app.buttons["Stop"].firstMatch)
         launch(home)
         waitForLamp()
@@ -259,7 +259,7 @@ final class UnhatchedUITests: XCTestCase {
     func testTheSevenButtons() {
         launch(home)
         waitForLamp()
-        if app.buttons["Play"].firstMatch.exists { app.buttons["Play"].firstMatch.tap() }
+        if app.buttons["Play"].firstMatch.exists { tap(app.buttons["Play"].firstMatch) }
         waitFor(app.buttons["Stop"].firstMatch)     // the stand-in plays now
         sleep(1)
         report("bars-1-rest")
@@ -461,6 +461,9 @@ final class UnhatchedUITests: XCTestCase {
     @MainActor
     private func tap(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         waitFor(element, file: file, line: line)
+        // A button that has something for the Hatch waits until it answers, and these machines are slow.
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: element)
+        XCTAssertEqual(XCTWaiter().wait(for: [ready], timeout: patience), .completed, "\(element) stays disabled", file: file, line: line)
         element.tap()
     }
 
