@@ -303,6 +303,8 @@ final class Shelf {
     private var isOn: Bool { openWish == nil && current != nil }
     var isStarting: Bool { openWish != nil }
     var isPaused: Bool { phase == .paused }
+    /// A list is at it, also in the moment between two songs, or before the name of the first one: then `nowPlaying` is nil.
+    var isBusy: Bool { isStarting || isOn && !isPaused && !phase.isTrouble && phase != .ended }
 
     /// What the Hatch does with its playlists now.
     var phase: ShelfState {

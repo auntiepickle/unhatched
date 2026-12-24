@@ -39,11 +39,11 @@ extension BarItem {
     }
 
     /// The last one of every bar. It becomes Play when nothing plays or is about to, the sound has faded out, and the last tap on
-    /// Stop is over. A playlist can take half a minute to begin: Stop is there from the first moment.
+    /// Stop is over. A playlist can take half a minute to begin: Stop is there from the first moment, and between two songs.
     @MainActor
     static func stop(_ device: Device, _ model: AppModel) -> BarItem {
         let playing = device.state.nowPlaying
-        if playing == nil, !device.state.isFading, !model.isStopping, model.shelf?.isStarting != true {
+        if playing == nil, !device.state.isFading, !model.isStopping, model.shelf?.isBusy != true {
             return BarItem(title: "Play", symbol: "play.fill", isImportant: true) {
                 device.once("play") { device.playAgain() }
             }.needing(device)

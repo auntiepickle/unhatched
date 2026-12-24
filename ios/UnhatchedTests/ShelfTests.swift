@@ -288,7 +288,26 @@ final class ShelfTests: XCTestCase {
         XCTAssertEqual(shelf.title, "Rain")
         XCTAssertEqual(shelf.line, "From Sleepy, 18 min left")
         XCTAssertEqual(shelf.homeLine, "Rain, 18 min left")
+        XCTAssertEqual(shelf.lineInList, "Rain, 18 min left")
+        XCTAssertTrue(shelf.isBusy)
         XCTAssertEqual(shelf.own("own-1a2b3c4d")?.rows.map { $0.minutes }, [0, 30, 30])
+    }
+
+    /// Between two songs, and before the name of the first one, nothing seems to play. The list is on all the same.
+    func testAListIsOnBeforeItsSongIsNamed() async {
+        await open(Answer.new(now: "own-1a2b3c4d", at: #"{"n":1,"id":"Rain","left":1080}"#))
+        await shelf.showRows(of: "own-1a2b3c4d")
+        report([Report.sound("Off"), Report.playing("idle")])
+        XCTAssertNil(device.state.nowPlaying)
+        XCTAssertTrue(shelf.isBusy, "so the button is Stop")
+        XCTAssertEqual(shelf.homeLine, "Rain, 18 min left")
+        XCTAssertEqual(shelf.lineInList, "Rain, 18 min left")
+        way.set("GET /playlists", Answer.new())
+        device.stopSound()
+        XCTAssertFalse(shelf.isBusy, "it is over at once")
+        XCTAssertEqual(shelf.homeLine, "")
+        await wait("read") { self.shelf.reply?.now == "" }
+        XCTAssertFalse(shelf.isBusy)
     }
 
     func testFirmwareWithoutPlaylists() async {

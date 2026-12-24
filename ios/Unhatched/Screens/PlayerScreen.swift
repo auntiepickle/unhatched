@@ -127,7 +127,7 @@ private struct PlayerHead: View {
     }
 
     private var line: String {
-        if isLive { return shelf.line }
+        if isLive { return id == nil ? shelf.line : shelf.lineInList }
         // It was tapped here and did not start: say why.
         if shelf.phase.isTrouble, shelf.lastList?.id == id { return shelf.line }
         return list?.detail ?? ""

@@ -384,7 +384,7 @@ final class UnhatchedUITests: XCTestCase {
         tap(app.buttons["Sound and your baby"].firstMatch)
         waitFor(app.navigationBars["Sound and your baby"])
         picture("safety")
-        app.navigationBars["Sound and your baby"].buttons.firstMatch.tap()
+        goBack(from: "Sound and your baby")
         tap(app.buttons["Privacy"].firstMatch)
         waitFor(app.navigationBars["Privacy"])
         picture("privacy")
