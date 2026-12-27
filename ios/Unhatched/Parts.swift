@@ -323,7 +323,7 @@ extension View {
     /// The Hatch's messages, over whatever stands here.
     func withNotes(of device: Device) -> some View {
         overlay(alignment: .top) {
-            NoteBanner(device: device).padding(8).animation(.easeOut(duration: 0.2), value: device.note)
+            NoteBanner(device: device).padding(8).animation(.answer, value: device.note)
         }
     }
 }
