@@ -172,6 +172,7 @@ struct PacksScreen: View {
                     }
                     .labelStyle(.titleOnly)
                     .buttonBorderShape(.capsule)
+                    .controlSize(.large)
                 } else {
                     Button("Look", action: look).buttonStyle(.bordered).disabled(isLooking)
                 }

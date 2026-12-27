@@ -218,7 +218,7 @@ private struct RestLine: View {
                         .padding(.horizontal, 20)
                         .padding(.vertical, 8)
                         .frame(minHeight: 44)
-                        .glassButton(in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                        .glassButton(isDark: true, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
                 }
                 .buttonStyle(.plain)
                 .disabled(!device.isCurrent)

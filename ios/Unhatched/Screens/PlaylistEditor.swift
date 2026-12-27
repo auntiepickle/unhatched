@@ -268,6 +268,9 @@ private struct SoundPicker: View {
             }
             .scrollDismissesKeyboard(.immediately)
             .scrollContentBackground(.hidden)
+            // As in ScreenView: a list must not touch the edge of the safe area.
+            .contentMargins(.horizontal, 15, for: .scrollContent)
+            .padding(.horizontal, 1)
             .background(Color.ground.ignoresSafeArea())
             .navigationTitle("Add sounds")
             .navigationBarTitleDisplayMode(.inline)

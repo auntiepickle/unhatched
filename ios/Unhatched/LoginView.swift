@@ -32,17 +32,19 @@ struct LoginView: View {
                 } header: {
                     Text("\(model.current?.name ?? "Your Hatch") has a password").textCase(nil)
                 } footer: {
-                    Points(verbatim: ["Use the name and password that were set on the Hatch's page.", "They stay on this iPhone.",
-                                      "Forgot them? Hold Volume + and Brightness + on the Hatch together for ten seconds. That removes the password."],
-                           isSmall: true)
+                    VStack(alignment: .leading, spacing: 12) {
+                        // Here and not below the button: the keyboard is up, and it would hide it.
+                        if let problem { Text(problem).font(.callout).foregroundStyle(Color.bright) }
+                        Points(verbatim: ["Use the name and password that were set on the Hatch's page.", "They stay on this iPhone.",
+                                          "Forgot them? Hold Volume + and Brightness + on the Hatch together for ten seconds. That removes the password."],
+                               isSmall: true)
+                    }
                 }
                 .listRowBackground(Color.surface)
 
                 Section {
                     Button(isAsking ? "Asking the Hatch" : "Log in", action: logIn)
                         .disabled(isAsking || user.isEmpty)
-                } footer: {
-                    if let problem { Text(problem).font(.callout).foregroundStyle(Color.bright) }
                 }
                 .listRowBackground(Color.surface)
             }

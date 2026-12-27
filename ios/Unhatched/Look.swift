@@ -41,7 +41,7 @@ struct WideButton: ButtonStyle {
             .padding(.horizontal, 20)
             .padding(.vertical, 14)
             .frame(maxWidth: .infinity, minHeight: 52)
-            .glassButton(tint: isQuiet ? nil : Color.bright)
+            .glassButton(tint: isQuiet ? nil : Color.bright, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
             .opacity(isEnabled ? 1 : 0.45)
     }
 }

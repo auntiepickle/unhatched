@@ -15,6 +15,8 @@ struct SoundsScreen: View {
             // In the page, not `searchable`: that would go into the bars, where the buttons need the room.
             Section { SearchField(text: $search, prompt: "Search sounds") }
             if wanted.isEmpty {
+                // First, so that the lower buttons do not lie on it when the page opens.
+                volume
                 if let shelf = model.shelf { PlaylistRows(device: device, shelf: shelf, isAddingOnline: $isAddingOnline) }
                 everything
             } else {
@@ -31,14 +33,17 @@ struct SoundsScreen: View {
         }
     }
 
-    @ViewBuilder
-    private var everything: some View {
-        let known = device.state.sounds, groups = SoundGroup.offered(known)
+    private var volume: some View {
         Section {
             LevelRow.number(device, "Volume", ID.volume, by: 2)
             if device.state.hasTimer { LinkRow(name: "Sleep timer", detail: timer, screen: .timer) }
         }
         .asRows()
+    }
+
+    @ViewBuilder
+    private var everything: some View {
+        let known = device.state.sounds, groups = SoundGroup.offered(known)
         sounds("Favorites", device.kept.favourites.filter { known.contains($0) })
         if recent.count > 1 { sounds("Recently played", recent.filter { known.contains($0) }) }
         sounds(groups.count == 1 ? "All sounds" : SoundGroup.first, groups.first?.sounds ?? [])
@@ -102,7 +107,7 @@ struct SearchField: View {
                 .accessibilityIdentifier("search")
             if !text.isEmpty {
                 Button { text = "" } label: {
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(Color.dim).frame(width: 44, height: 32).contentShape(Rectangle())
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(Color.dim).frame(width: 44, height: 44).contentShape(Rectangle())
                 }
                 .buttonStyle(.borderless)
                 .accessibilityLabel("Clear the search")
@@ -230,6 +235,9 @@ private struct OnlinePicker: View {
                 }
             }
             .scrollContentBackground(.hidden)
+            // As in ScreenView: a list must not touch the edge of the safe area.
+            .contentMargins(.horizontal, 15, for: .scrollContent)
+            .padding(.horizontal, 1)
             .background(Color.ground.ignoresSafeArea())
             .navigationTitle("Online playlists")
             .navigationBarTitleDisplayMode(.inline)
@@ -312,7 +320,8 @@ private struct SoundLine: View {
             .accessibilityAddTraits(isOn ? .isSelected : [])
             Button { device.toggleFavourite(sound) } label: {
                 Image(systemName: isFavourite ? "star.fill" : "star").foregroundStyle(isFavourite ? Color.coral : Color.dim)
-                    .frame(width: 44, height: 32).contentShape(Rectangle())
+                    .frame(width: 44, height: 44).contentShape(Rectangle())
+                    .padding(.vertical, -6)             // into the row's own margin, which stays as low as it was
             }
             .accessibilityLabel(isFavourite ? "Remove \(sound) from favorites" : "Add \(sound) to favorites")
         }
