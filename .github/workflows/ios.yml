@@ -69,6 +69,7 @@ jobs:
 
       - name: Test on iPhone Duo
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        timeout-minutes: 45      # a phone that hangs must not take the time of the others
         run: ios/ci/test-on.sh "iPhone Duo" iphone-duo
 
       - name: Upload the pictures of iPhone Duo
@@ -105,6 +106,7 @@ jobs:
 
       - name: Test on iPhone 17e
         if: ${{ !cancelled() && steps.build.outcome == 'success' && env.ONLY == '' }}
+        timeout-minutes: 45      # a phone that hangs must not take the time of the others
         run: ios/ci/test-on.sh "iPhone 17e" iphone-17e
 
       - name: Upload the pictures of iPhone 17e
@@ -117,6 +119,7 @@ jobs:
 
       - name: Test on iPhone 18 Pro Max
         if: ${{ !cancelled() && steps.build.outcome == 'success' && env.ONLY == '' }}
+        timeout-minutes: 45      # a phone that hangs must not take the time of the others
         run: ios/ci/test-on.sh "iPhone 18 Pro Max" iphone-18-pro-max
 
       - name: Upload the pictures of iPhone 18 Pro Max

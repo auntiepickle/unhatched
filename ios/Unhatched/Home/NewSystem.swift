@@ -66,9 +66,11 @@ extension View {
     func listHead<Head: View>(@ViewBuilder _ head: () -> Head) -> some View {
         safeAreaInset(edge: .top, spacing: 0) {
             head().background {
-                LinearGradient(stops: [.init(color: .ground, location: 0), .init(color: .ground, location: 0.9), .init(color: .ground.opacity(0), location: 1)],
-                               startPoint: .top, endPoint: .bottom)
-                    .allowsHitTesting(false)
+                VStack(spacing: 0) {
+                    Color.ground
+                    LinearGradient(colors: [.ground, .ground.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 14)
+                }
+                .allowsHitTesting(false)
             }
         }
     }

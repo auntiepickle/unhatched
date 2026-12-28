@@ -294,7 +294,7 @@ private struct OwnColour: View {
             if isOn {
                 Circle().strokeBorder(Color.bright, lineWidth: 2)
             } else {
-                Image(systemName: "eyedropper").font(.body.weight(.semibold)).foregroundStyle(Color.bright)
+                Image(systemName: "eyedropper").font(.system(size: 17, weight: .semibold)).foregroundStyle(Color.bright)      // the disc does not grow either
             }
         }
     }
