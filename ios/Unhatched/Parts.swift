@@ -272,6 +272,7 @@ private struct OwnColour: View {
             ColorPicker("Your own color", selection: Binding(get: { chosen ?? Color(colour) }, set: { chosen = $0 }), supportsOpacity: false)
                 .labelsHidden()
                 .frame(width: 46, height: 46)
+                .overlay { cover.allowsHitTesting(false).accessibilityHidden(true) }
             Text("Your own").font(.caption).foregroundStyle(isOn ? Color.bright : Color.dim).accessibilityHidden(true)
                 .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         }
@@ -282,6 +283,19 @@ private struct OwnColour: View {
             if Task.isCancelled { return }
             pick(RGB(chosen))
             self.chosen = nil
+        }
+    }
+
+    /// iOS draws its button as a ring of all colours, red and orange too, which must not shine in a child's room.
+    private var cover: some View {
+        ZStack {
+            Circle().fill(Color.surface).padding(2)
+            Circle().fill(isOn ? chosen ?? Color(colour) : Color.surface2).frame(width: 36, height: 36)
+            if isOn {
+                Circle().strokeBorder(Color.bright, lineWidth: 2)
+            } else {
+                Image(systemName: "eyedropper").font(.system(size: 17, weight: .semibold)).foregroundStyle(Color.bright)      // the disc does not grow either
+            }
         }
     }
 }
@@ -311,7 +325,8 @@ private struct NoteBanner: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
                 .frame(maxWidth: 420, alignment: .leading)
-                .glassPanel(radius: 20)
+                // Not glass: it often lies on glass, and what is below would show through its words.
+                .background(Color.surface2, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                 .allowsHitTesting(false)
                 .transition(.opacity)
                 .accessibilityIdentifier("note")
@@ -323,7 +338,7 @@ extension View {
     /// The Hatch's messages, over whatever stands here.
     func withNotes(of device: Device) -> some View {
         overlay(alignment: .top) {
-            NoteBanner(device: device).padding(8).animation(.easeOut(duration: 0.2), value: device.note)
+            NoteBanner(device: device).padding(8).animation(.answer, value: device.note)
         }
     }
 }
@@ -342,7 +357,7 @@ struct ActionLabel: View {
         Label {
             Text(name).foregroundStyle(Color.bright)
         } icon: {
-            Image(systemName: symbol).foregroundStyle(Color.coral)
+            Image(systemName: symbol).fontWeight(.semibold).foregroundStyle(Color.coral)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())

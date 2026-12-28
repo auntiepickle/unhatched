@@ -28,7 +28,7 @@ struct RootView: View {
                 FirstRunView()
             }
         }
-        .animation(.easeOut(duration: 0.25), value: model.link)
+        .animation(.change, value: model.link)
         .sheet(item: $model.sheet) { sheet in
             Group {
                 switch sheet {
@@ -71,7 +71,7 @@ private struct ConnectingView: View {
                 .transition(.opacity)
             }
         }
-        .animation(.easeOut(duration: 0.4), value: isSlow)
+        .animation(.light, value: isSlow)
         .task {
             try? await Task.sleep(for: .seconds(2))
             isSlow = true

@@ -138,6 +138,41 @@ final class UnhatchedUITests: XCTestCase {
         waitFor(app.buttons["Add another Hatch"])
     }
 
+    /// The screens that no other test opens, for their pictures.
+    @MainActor
+    func testMoreScreens() {
+        launch(home + ["-testOpen", "settings"])
+        waitFor(app.navigationBars["Settings"])
+        for name in ["Buttons", "Music", "This Hatch"] {
+            tap(row(name))
+            waitFor(app.navigationBars[name])
+            sleep(1)
+            picture("screen-\(name)")
+            goBack(from: name)
+        }
+        tap(row("Scenes"))
+        waitFor(app.navigationBars["Scenes"])
+        tap(row("Night Light"))
+        waitFor(app.navigationBars["Edit scene"])
+        sleep(1)
+        picture("scene-editor")
+
+        launch(home + ["-testOpen", "sound"])
+        tap(app.buttons["All sounds"].firstMatch)
+        waitFor(app.navigationBars["Sounds"])
+        tap(row("Sleep timer"))
+        waitFor(app.navigationBars["Sleep timer"])
+        sleep(1)
+        picture("screen-Sleep timer")
+        goBack(from: "Sleep timer")
+        let online = app.buttons["Add an online playlist"].firstMatch
+        for _ in 0..<4 where !(online.exists && online.isHittable) { app.swipeUp() }
+        tap(online)
+        waitFor(app.navigationBars["Online playlists"])
+        sleep(2)
+        picture("online-picker")
+    }
+
     @MainActor
     func testAPanelGoesAwayByItself() throws {
         launch(home + ["-testRest", "20"])       // long enough for a slow machine to open the panel first
@@ -413,6 +448,12 @@ final class UnhatchedUITests: XCTestCase {
         waitFor(app.buttons[name].firstMatch, file: file, line: line)
         if !app.buttons[link].firstMatch.waitForExistence(timeout: 2) { app.buttons[name].firstMatch.tap() }
         waitFor(app.buttons[link].firstMatch, file: file, line: line)
+    }
+
+    /// A row of the list in front, by the beginning of what VoiceOver says.
+    @MainActor
+    private func row(_ start: String) -> XCUIElement {
+        app.collectionViews.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch
     }
 
     @MainActor

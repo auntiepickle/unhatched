@@ -145,8 +145,8 @@ private struct HomeFront: View {
             .offset(x: page.minX, y: page.minY)
         }
         .ignoresSafeArea()
-        .animation(isStill ? nil : .easeInOut(duration: 0.25), value: model.panel)
-        .animation(isStill ? nil : .easeInOut(duration: 0.25), value: model.screens.isEmpty)
+        .animation(isStill ? nil : .change, value: model.panel)
+        .animation(isStill ? nil : .change, value: model.screens.isEmpty)
     }
 
     /// Beside the lamp it stands in the middle, `least` high; below the lamp it begins at the top. It scrolls only when the
@@ -176,7 +176,7 @@ private struct HomeFront: View {
             .scrollBounceBehavior(.basedOnSize)
             .onChange(of: model.jumps) {
                 guard model.isUnfolded, let panel = model.panel else { return }
-                withAnimation(isStill ? nil : .easeInOut(duration: 0.25)) { place.scrollTo(panel, anchor: .top) }
+                withAnimation(isStill ? nil : .change) { place.scrollTo(panel, anchor: .top) }
             }
         }
     }
@@ -218,7 +218,7 @@ private struct RestLine: View {
                         .padding(.horizontal, 20)
                         .padding(.vertical, 8)
                         .frame(minHeight: 44)
-                        .glassButton(in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                        .glassButton(isDark: true, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
                 }
                 .buttonStyle(.plain)
                 .disabled(!device.isCurrent)

@@ -12,6 +12,17 @@ extension Color {
     static let coral = Color(red: 0xff / 255, green: 0xc3 / 255, blue: 0xd6 / 255)
 }
 
+/// Every movement of the app: one curve that ends softly and never swings past its end, and three lengths. The lamp's own
+/// fading and turning is in LampMotion.
+extension Animation {
+    /// An answer to a finger: a note, a row that moves.
+    static let answer = Animation.easeOut(duration: 0.2)
+    /// Another panel or screen.
+    static let change = Animation.easeOut(duration: 0.25)
+    /// The lamp and its light: slower, as light is in a dark room.
+    static let light = Animation.easeOut(duration: 0.4)
+}
+
 extension UIColor {
     /// #16141b, also on the launch screen.
     static let ground = UIColor(named: "Ground") ?? .black
@@ -30,7 +41,7 @@ struct WideButton: ButtonStyle {
             .padding(.horizontal, 20)
             .padding(.vertical, 14)
             .frame(maxWidth: .infinity, minHeight: 52)
-            .glassButton(tint: isQuiet ? nil : Color.bright)
+            .glassButton(tint: isQuiet ? nil : Color.bright, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
             .opacity(isEnabled ? 1 : 0.45)
     }
 }

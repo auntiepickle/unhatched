@@ -8,6 +8,7 @@ struct PlaylistEditor: View {
     /// nil: a new one.
     let id: String?
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var isStill
     /// As it was opened; nil until the Hatch has told it.
     @State private var before: OwnPlaylist? = nil
     @State private var name = ""
@@ -131,12 +132,12 @@ struct PlaylistEditor: View {
 
     private func move(_ id: UUID, by step: Int) {
         guard let at = lines.firstIndex(where: { $0.id == id }), lines.indices.contains(at + step) else { return }
-        withAnimation { lines.swapAt(at, at + step) }
+        withAnimation(isStill ? nil : .answer) { lines.swapAt(at, at + step) }
         device.speak("Now number \(at + step + 1)")
     }
 
     private func remove(_ id: UUID) {
-        withAnimation { lines.removeAll { $0.id == id } }
+        withAnimation(isStill ? nil : .answer) { lines.removeAll { $0.id == id } }
     }
 
     // MARK: - Opening and closing
@@ -267,6 +268,9 @@ private struct SoundPicker: View {
             }
             .scrollDismissesKeyboard(.immediately)
             .scrollContentBackground(.hidden)
+            // As in ScreenView: a list must not touch the edge of the safe area.
+            .contentMargins(.horizontal, 15, for: .scrollContent)
+            .padding(.horizontal, 1)
             .background(Color.ground.ignoresSafeArea())
             .navigationTitle("Add sounds")
             .navigationBarTitleDisplayMode(.inline)

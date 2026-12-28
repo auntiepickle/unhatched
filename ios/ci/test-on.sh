@@ -65,7 +65,7 @@ passed=0
 xcodebuild test-without-building -project ios/Unhatched.xcodeproj -scheme Unhatched \
   -destination "platform=iOS Simulator,id=$udid" -derivedDataPath build \
   ${only[@]+"${only[@]}"} -retry-tests-on-failure -test-iterations 2 -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 480 \
-  -resultBundlePath "$result" | xcbeautify --renderer github-actions || passed=$?
+  -resultBundlePath "$result" 2>&1 | tee "$pictures/xcodebuild.log" | xcbeautify --renderer github-actions || passed=$?
 
 # What the app has written down about its layout.
 xcrun simctl spawn "$udid" log show --last 90m --style compact --predicate 'subsystem == "io.github.auntiepickle.unhatched"' \

@@ -50,11 +50,12 @@ extension View {
         }
     }
 
-    /// Something to tap, or to type into: it answers the finger. `tint` fills it for the one thing to do.
+    /// Something to tap, or to type into: it answers the finger. `tint` fills it for the one thing to do; `isDark` is for
+    /// words over the lit lamp.
     @ViewBuilder
-    func glassButton(tint: Color? = nil, in shape: some Shape = Capsule()) -> some View {
+    func glassButton(tint: Color? = nil, isDark: Bool = false, in shape: some Shape = Capsule()) -> some View {
         if #available(iOS 26.0, *) {
-            contentShape(shape).glassEffect(.regular.tint(tint).interactive(), in: shape)
+            contentShape(shape).glassEffect(.regular.tint(isDark ? Color.ground.opacity(0.5) : tint).interactive(), in: shape)
         } else {
             contentShape(shape).background(tint ?? Color.surface2, in: shape)
         }
@@ -65,9 +66,11 @@ extension View {
     func listHead<Head: View>(@ViewBuilder _ head: () -> Head) -> some View {
         safeAreaInset(edge: .top, spacing: 0) {
             head().background {
-                LinearGradient(stops: [.init(color: .ground, location: 0), .init(color: .ground, location: 0.5), .init(color: .ground.opacity(0), location: 1)],
-                               startPoint: .top, endPoint: .bottom)
-                    .allowsHitTesting(false)
+                VStack(spacing: 0) {
+                    Color.ground
+                    LinearGradient(colors: [.ground, .ground.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 14)
+                }
+                .allowsHitTesting(false)
             }
         }
     }

@@ -70,7 +70,7 @@ struct LampView: View {
                 .frame(width: whole.width, height: whole.height)
                 .offset(x: whole.minX, y: whole.minY)
                 .opacity(lamp.picture == .ready ? 1 : 0)
-                .animation(.easeOut(duration: 0.5), value: lamp.picture)
+                .animation(.light, value: lamp.picture)
         }
     }
 

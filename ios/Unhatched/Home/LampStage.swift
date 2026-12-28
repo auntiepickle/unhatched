@@ -22,9 +22,9 @@ struct LampStage: View {
         .allowsHitTesting(isSeen)
         .accessibilityHidden(!isSeen)
         .accessibilitySortPriority(1)
-        .animation(isStill ? nil : .easeInOut(duration: 0.35), value: place)
-        .animation(.easeInOut(duration: 0.25), value: isSeen)
-        .animation(.easeInOut(duration: 0.25), value: model.screens.isEmpty)
+        .animation(isStill ? nil : .light, value: place)
+        .animation(.change, value: isSeen)
+        .animation(.change, value: model.screens.isEmpty)
     }
 
     private var isResting: Bool { model.screens.isEmpty && model.panel == nil }
@@ -92,7 +92,7 @@ private struct RoomLight: View {
             .frame(width: max(1, place.height * 2.3), height: max(1, place.height * 2.3))
             .position(x: place.midX, y: place.minY + place.height * 0.45)
             .opacity(strength)
-            .animation(.easeInOut(duration: 0.35), value: light)
+            .animation(.light, value: light)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }
